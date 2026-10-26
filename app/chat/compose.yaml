@@ -1,0 +1,65 @@
+name: personal-agent-chat
+services:
+  api:
+    image: registry.librechat.ai/librechat-ai/librechat:v0.8.8@sha256:5b706bcee1ca154a1e2987303aaeca0eb27f97919cccee4bb604226c2f8abf61
+    restart: unless-stopped
+    user: '1000:1000'
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: '3080'
+      MONGO_URI: mongodb://mongodb:27017/personal-agent-chat
+      CONFIG_PATH: /app/librechat.yaml
+      SEARCH: 'false'
+      RAG_API_URL: ''
+      ENDPOINTS: custom
+      ALLOW_EMAIL_LOGIN: 'true'
+      ALLOW_REGISTRATION: 'false'
+      ALLOW_SOCIAL_LOGIN: 'false'
+      ALLOW_SOCIAL_REGISTRATION: 'false'
+      ALLOW_PASSWORD_RESET: 'false'
+      DEBUG_LOGGING: 'false'
+      DEBUG_CONSOLE: 'false'
+      DEBUG_OPENAI: 'false'
+      DEBUG_PLUGINS: 'false'
+      AGENT_DEBUG_LOGGING: 'false'
+      LOG_TO_FILE: 'false'
+      CONSOLE_LOG_LEVEL: silent
+      APP_TITLE: Personal Agent
+      HELP_AND_FAQ_URL: ''
+    ports:
+      - '127.0.0.1:3081:3080'
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ${CHAT_RUNTIME_CONFIG:-./librechat.yaml}:/app/librechat.yaml:ro
+      - chat-uploads:/app/uploads
+      - chat-data:/app/data
+    tmpfs:
+      - /app/logs:uid=1000,gid=1000,mode=0700
+    healthcheck:
+      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:3080/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    logging:
+      driver: none
+  mongodb:
+    image: mongo:8.0.20@sha256:098862b1339f031900ca66cf8fef799e616d6324fa41b9a263f2ec899552c1ef
+    restart: unless-stopped
+    command: ['mongod', '--bind_ip_all', '--quiet']
+    volumes:
+      - chat-mongo:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    logging:
+      driver: none
+volumes:
+  chat-mongo:
+  chat-uploads:
+  chat-data:

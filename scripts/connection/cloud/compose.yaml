@@ -1,0 +1,46 @@
+name: r01-connection-cloud
+services:
+  worker:
+    build:
+      context: ..
+      dockerfile: cloud/Dockerfile
+    init: false
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=./seccomp.json
+    shm_size: 256mb
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=512m,mode=1777
+      - /home/node:rw,nosuid,nodev,size=128m,uid=1000,gid=1000,mode=0700
+    volumes:
+      - ../../../work/connection-cloud/private/access.json:/run/access.json:ro
+      - ../../../work/connection-cloud/evidence:/evidence
+    environment:
+      CONNECTION_ORIGIN: https://${CONNECTION_DOMAIN:?set a domain pointing to this VM}
+    expose: [8080]
+    pids_limit: 256
+    mem_limit: 2g
+    ulimits:
+      core: 0
+    logging:
+      driver: none
+    restart: "no"
+  https:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+      - caddy-config:/config
+    environment:
+      CONNECTION_DOMAIN: ${CONNECTION_DOMAIN}
+    depends_on: [worker]
+    logging:
+      driver: none
+    restart: "no"
+volumes:
+  tls:
+  caddy-config:

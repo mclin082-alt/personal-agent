@@ -1,0 +1,63 @@
+有的！Meta 已经上线了 Muse 的官方产品网站、产品发布文章和功能介绍，很适合用来做 AI Agent 产品分析。
+
+## 1. Meta Muse 官方网站
+
+[Meta lance l'app Muse, son agent IA personnel - iPhoneSoft](https://images.openai.com/static-rsc-4/T2r8cjtl9k2cD0P3ywy-UfXStyFsli-JaWG2VgGIHdTUqmwjGIbwSFPetU1czBKOskw92rbXnILBeoOTuyopuFFwYUixsUQl7xglfFz_aynr3-eVVJ1r14r_v-hkn97kyLP3HkDM1WsgdnYoTznG98woXx4NtpzmkNwCO3qfN8U?purpose=inline)
+
+Meta Muse — 个人 AI Agent
+
+Meta 官方产品介绍
+
+[https://ai.meta.com/muse/](https://ai.meta.com/muse/?utm_source=chatgpt.com)
+
+介绍核心功能、交互体验、使用场景、安全设计和产品演示。
+
+另一个入口是 [Muse 产品使用网站](https://muse.ai/?utm_source=chatgpt.com)，可用于体验产品。Meta 于 2026 年 9 月 8 日正式发布 Muse，并首先在美国市场推出。
+
+[image](https://www.google.com/s2/favicons?domain=https://ai.meta.com\&sz=32)
+
+Meta AI
+
++1
+
+
+
+## 2. 最值得看的官方分析资料
+
+我另外找到了三份很有价值的第一手资料：
+
+- [How We Designed Muse — 官方产品设计复盘](https://introducing.muse.ai/?utm_source=chatgpt.com)：由产品设计团队撰写，讲解交互设计、信息架构、Goals、Ideas、Artifacts、用户授权等设计决策。最推荐你先看这篇。&#x20;
+
+  [image](https://www.google.com/s2/favicons?domain=https://introducing.muse.ai\&sz=32)
+
+  Muse
+
+- [Introducing Muse — Meta 官方发布文章](https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/?utm_source=chatgpt.com)：适合分析产品定位、目标用户、核心场景和商业化方向。
+
+  [image](https://www.google.com/s2/favicons?domain=https://about.fb.com\&sz=32)
+
+  Facebook
+
+- [How We Built Safety Into Muse — 技术架构解析](https://research.meta.ai/blog/security-and-safety-for-ai-agents-our-approach-with-muse?utm_source=chatgpt.com)：详细介绍云端虚拟机、Agent 执行环境、权限管理、Sentinel 安全架构。
+
+  [image](https://www.google.com/s2/favicons?domain=https://security.muse.ai\&sz=32)
+
+  Meta AI Research
+
+
+
+## 3. 如果你准备做竞品分析，我建议重点研究这五个方面
+
+| 分析维度      | 值得研究的问题                                   |
+| --------- | ----------------------------------------- |
+| 产品定位      | 从 AI Chatbot 转向 Personal AI Agent 的差异是什么？ |
+| 核心交互      | 为什么采用持续对话、主动消息和任务状态管理？                    |
+| Agent 工作流 | 如何从用户目标拆解到后台执行、完成任务？                      |
+| 个性化体验     | Memory、Goals、Ideas 如何形成长期用户关系？            |
+| 信任与安全     | 如何通过操作记录、授权确认和隔离环境建立信任？                   |
+
+我认为 Muse 最值得研究的不是它的聊天界面，而是它把 AI 产品从「用户发起提问」转变成了「AI 持续推进用户目标」。
+
+特别推荐你阅读 How We Designed Muse：里面不仅有产品界面和设计决策，还有设计团队对 AI Agent 交互模式的思考。
+
+你如果是从 AI 产品经理或 UX 设计师 的视角研究 Muse，我也可以进一步帮你拆解它的产品架构、核心页面、用户路径、交互创新点，以及它与 ChatGPT、Manus 等 Agent 产品的差异。

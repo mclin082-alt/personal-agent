@@ -1,0 +1,49 @@
+# Overlay: paths resolve relative to app/chat/compose.yaml, the first compose file.
+services:
+  api:
+    env_file:
+      - ../../scripts/runtime-m1/private/m1.env
+    volumes:
+      - ../../scripts/runtime-m1/private/librechat.yaml:/app/librechat.yaml:ro
+  m1-broker:
+    image: registry.librechat.ai/librechat-ai/librechat:v0.8.8@sha256:5b706bcee1ca154a1e2987303aaeca0eb27f97919cccee4bb604226c2f8abf61
+    user: '${HOST_UID:?}:${HOST_GID:?}'
+    restart: unless-stopped
+    command: [node, /experiment/broker.mjs]
+    environment:
+      BRIDGE_TOKEN: '${BRIDGE_TOKEN:?}'
+      WORKER_TOKEN: '${WORKER_TOKEN:?}'
+      M1_OWNER: '${M1_OWNER:?}'
+    volumes:
+      - ../../scripts/runtime-m1/broker.mjs:/experiment/broker.mjs:ro
+      - ../../scripts/runtime-m1/private/model.env:/secrets/model.env:ro
+      - ../../scripts/runtime-m1/private/state:/state
+    networks: [default, m1-execution]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 192m
+    cpus: 0.25
+    logging: {driver: none}
+  m1-runtime:
+    image: registry.librechat.ai/librechat-ai/librechat:v0.8.8@sha256:5b706bcee1ca154a1e2987303aaeca0eb27f97919cccee4bb604226c2f8abf61
+    user: '${HOST_UID:?}:${HOST_GID:?}'
+    restart: unless-stopped
+    command: [node, /experiment/worker.mjs]
+    environment:
+      WORKER_TOKEN: '${WORKER_TOKEN:?}'
+    volumes:
+      - ../../scripts/runtime-m1/worker.mjs:/experiment/worker.mjs:ro
+      - ../../scripts/runtime-m1/private/workspace:/workspace
+    networks: [m1-execution]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    pids_limit: 80
+    mem_limit: 512m
+    cpus: 0.5
+    tmpfs: [/tmp]
+    depends_on: [m1-broker]
+    logging: {driver: none}
+networks:
+  m1-execution: {internal: true}

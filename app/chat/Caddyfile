@@ -1,0 +1,12 @@
+{
+	admin off
+}
+{$CHAT_DOMAIN} {
+	header {
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		Strict-Transport-Security "max-age=86400"
+		-Server
+	}
+	reverse_proxy api:3080
+}

@@ -1,0 +1,23 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules/
+.venv/
+work/
+secrets/
+private/
+__pycache__/
+*.pyc
+
+# Local operator evidence may include account, console or browser information.
+# Historical delivery documents keep the references; originals stay local.
+docs/delivery/evidence/
+执行日志/
+*.log
+*.tar
+*.tar.gz
+*.tgz
+*.zip

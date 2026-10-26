@@ -1,0 +1,16 @@
+# Product 文档职责
+
+本目录定义产品要解决的问题、目标用户、范围、需求与验收条件，是“**为什么做、交付什么**”的来源。
+
+## 本目录负责
+
+- `vision.md`：长期产品方向、价值主张与边界。
+- `prd-v0.1.md`：当前版本范围、用户流程、需求 ID 与验收条件。
+- 产品目标或验收口径变化时，在这里更新，并让 delivery 与 experiments 引用新的口径。
+
+## 本目录不负责
+
+- 不选择具体技术路线；当前实现方案归 [design](../design/README.md)。
+- 不保存逐次试验过程；假设、失败尝试与下一候选归 [experiments](../experiments/README.md)。
+- 不维护任务进度或测试运行记录；分别归 [Implementation Plan](../delivery/implementation-plan.md) 与 [Validation Log](../delivery/validation-log.md)。
+

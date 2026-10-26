@@ -1,0 +1,22 @@
+version: 1.3.17
+cache: false
+interface:
+  modelSelect: false
+  parameters: false
+  agents: false
+  webSearch: false
+  runCode: false
+  memories: false
+  remoteAgents: { use: false, create: false, share: false, public: false }
+  mcpServers: { use: false, create: false, share: false, public: false }
+endpoints:
+  custom:
+    - name: M0Runtime
+      apiKey: '${BRIDGE_TOKEN}'
+      baseURL: http://broker:8787/v1
+      headers:
+        X-M0-User: '{{LIBRECHAT_USER_ID}}'
+      models: { default: [m0-agent], fetch: false }
+      titleConvo: false
+      modelDisplayLabel: M0 Personal Runtime
+      dropParams: [stream_options]

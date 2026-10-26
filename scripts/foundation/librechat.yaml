@@ -1,0 +1,12 @@
+version: 1.3.17
+cache: true
+endpoints:
+  custom:
+    - name: Foundation Mock
+      apiKey: local-mock-no-credential
+      baseURL: http://foundation-mock:8080/v1
+      models:
+        default: [foundation-smoke]
+        fetch: false
+      titleConvo: false
+      modelDisplayLabel: Foundation Mock (no inference)

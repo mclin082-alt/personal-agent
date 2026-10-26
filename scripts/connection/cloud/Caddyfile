@@ -1,0 +1,12 @@
+{
+    admin off
+}
+{$CONNECTION_DOMAIN} {
+    header {
+        Cache-Control "no-store"
+        Referrer-Policy "no-referrer"
+        X-Content-Type-Options "nosniff"
+        Strict-Transport-Security "max-age=86400"
+    }
+    reverse_proxy worker:8080
+}
