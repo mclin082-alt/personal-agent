@@ -1,5 +1,9 @@
 # Implementation Plan · v0.1
 
+## GitHub 交付（2026-10-27）
+
+GH01 已完成：项目已初始化 Git 并上传 private repository [mclin082-alt/personal-agent](https://github.com/mclin082-alt/personal-agent)，默认分支 main；凭证、private / work、原始 evidence 与部署包留本地。检查、范围及云端接手限制见 [GitHub 交付](github-handoff.md)。Codex Cloud environment 尚未配置，夜间开发任务尚未启动；M0—M4 状态不变。
+
 ## Roadmap 总览
 
 更新：2026-10-26。这里是当前路线与进度总览；下方保留专项任务和历史记录。

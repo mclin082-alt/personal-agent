@@ -20,6 +20,10 @@
 
 上传仓库后，还需选择 GitHub repository 创建 / 发布 Codex Cloud environment，并发送有范围与验收条件的具体任务。本次 GitHub 上传不代表已启动夜间任务，也不代表 Cloud environment 已通过验证。
 
+## 交付状态
+
+GitHub 上传已完成：首次提交 `24bd9fb` 已成功 push 至 `origin/main`，GitHub 页面已确认 Private；Cloud environment 尚未配置。
+
 ## 本次检查
 
 首次提交前扫描候选文本中的常见 provider key、私钥、JWT、手机号和 cookie 形式，未发现匹配；secret assignment 命中经核查为合成 fixture 或变量引用。确认暂存区无 `.env`、private、work 或 evidence 文件。规则扫描存在覆盖边界，不构成完整安全审计。
