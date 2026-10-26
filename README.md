@@ -67,7 +67,7 @@ personal-agent/
 
 AGENTS.md 面向参与开发的 coding agent，规定工作方式、项目约束和必读文档。接手项目时，先读取 AGENTS.md，再按其指引阅读 README、PRD 和实施计划，了解当前状态。不同工具是否自动加载 AGENTS.md 取决于其实现；不支持自动加载时，需明确要求它读取。应用运行时的 personal agent 配置将在代码接入后另行定义。
 
-目录变化时同步更新本节；app/chat/ 已用于 C01 独立部署。work/ 为本地验证工作区，不纳入未来父级仓库。
+目录变化时同步更新本节；app/chat/ 已用于 C01 独立部署。work/ 为本地验证工作区，由当前仓库的 .gitignore 排除。
 
 ## 从这里开始
 
@@ -117,4 +117,4 @@ D01 的本地底座与 mock smoke 已通过。D02 需在固定版本上检查双
 
 ## 代码位置与版本管理
 
-计划使用 app/ 保存正式产品代码。D01 先在被忽略的 work/LibreChat/ 保留独立 shallow clone 与固定 tag，未修改上游 tracked 文件；父目录未初始化 Git。D02 决策后再确定正式 fork/import 与文档仓库组织，保留上游历史。
+当前项目已初始化 Git 并上传 private GitHub repository，app/ 保存聊天部署配置与适配代码。D01 的 work/LibreChat/ 保留独立 shallow clone 与固定 tag，由父级仓库忽略，未修改上游 tracked 文件；正式 fork/import 方式仍待后续决策，保留上游历史。
