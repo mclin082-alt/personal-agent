@@ -4,6 +4,10 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-03 · ADR 0012 接受，补充架构图
+
+用户以「满足当前需求，并能演进到 Muse 式个人 Agent」为条件接受 ADR 0012；评估写入 ADR 的 Fit 节。[Stage 1 架构](../design/stage1-architecture.md) 新增 5 张 Mermaid 图（运行时、代码组成、通知 → 任务流程、任务状态、演进路线），PNG 渲染在 `docs/design/diagrams/`。注册门槛（邀请制或开放）与登录方式仍待用户决定。仅文档，未写代码。
+
 ## 2026-11-03 · Stage 1 代码架构草案（N03）
 
 N03 草案完成，待用户确认：[Stage 1 架构](../design/stage1-architecture.md)（模块化单体、状态机、数据模型、渠道适配器、目录、S0–S7 构建顺序）与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Proposed，TypeScript + PostgreSQL）。PRD F09 补充跟进规则：只问一次，无回应自动归档为 Unverified。微信连接机制改为在 MVP S6 用真实账号验证。仅文档，未写代码、未执行检查。

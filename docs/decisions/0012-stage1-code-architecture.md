@@ -1,6 +1,6 @@
 # ADR 0012 · Stage 1 代码架构：TypeScript 模块化单体
 
-日期：2026-11-03。状态：**Proposed**（等待用户确认技术栈与目录结构）。
+日期：2026-11-03。状态：**Accepted**（2026-11-03）。用户的接受条件是：本架构满足当前用户需求，并能演进到 Muse 式个人 Agent；评估见下方「Fit」节。
 关联：[ADR 0009](0009-shared-system-first.md)（共享系统、自建精简系统）、[Stage 1 架构设计](../design/stage1-architecture.md)、[PRD v0.2](../product/prd-v0.2.md)。
 
 ## Context
@@ -24,6 +24,30 @@ ADR 0009 决定自建精简系统并由 AI coding agent 编写代码，但没有
 5. **渠道以 `ChannelAdapter` 接口隔离**，微信连接机制的不确定性封装在适配器内，在 MVP 中用真实账号验证。
 6. **目录：** pnpm workspace，`app/web`、`app/server`、`packages/domain`、`deploy/`。`app/chat`（C01）保留原样，不加入 workspace。
 7. **L01 复用方式：按规则重写，不搬代码。** 复用其规则（持久接收、去重键、owner 校验、未知结果不自动重放、中断转人工核查），用 PostgreSQL 事务实现，替代 L01 的单文件 state + lock。
+
+## Fit：是否满足需求、能否演进
+
+**当前用户需求（PRD v0.2）：** F01–F12 都有对应模块（见 [设计 §3](../design/stage1-architecture.md#3-模块)）。学生关心的几件事都由这套结构直接支持：
+
+- 转发即可，不必安装：微信适配器与 App 进入同一收件箱；
+- 截止时间正确：提取结果需学生确认，状态由状态机决定；
+- 不打扰：跟进只问一次，无回应自动归档；
+- 提醒可靠：持久队列，重启不丢、不重发。
+
+**演进到 Muse 式个人 Agent（见 [设计 §14](../design/stage1-architecture.md#14-向-muse-式个人-agent-演进)）：**
+
+| Muse 式能力 | 怎样加入 | 结论 |
+| --- | --- | --- |
+| 长期 memory | 新增 `memory` 模块，同一数据库 | 不需要重构 |
+| 原生 App | 新前端调用同一 JSON API | 不需要重构；前提是 `api` 保持纯 JSON |
+| 代办外部动作（Book、Pay） | 新增 `agent` 模块，沿用 L01 的确认与 action grant 规则 | 不需要重构 |
+| 每用户隔离执行环境（Tier 2 / 3） | 作为独立 runtime 服务，由 `worker` 调度 | 新增服务，不改核心模块 |
+| 更大规模 | 拆出 `worker` / 微信网关，`api` 水平扩展 | 按模块边界拆分 |
+
+**本架构不擅长的地方：**
+
+- 如果某一天需要大量 Python 专用库（本地模型推理、复杂数据处理），要以独立服务的方式加入；
+- 模块化单体依赖边界纪律，需要在 review 和测试中维持。
 
 ## Alternatives
 

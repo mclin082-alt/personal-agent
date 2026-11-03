@@ -99,4 +99,4 @@ App 内直接发送  ──┼──▶ 同一个收件箱 ──▶   • 任�
 1. 微信回复是否直接完成确认，还是只回「已收到」、在 App 中确认？
 2. 登录方式：手机号验证码、邀请码或其他。
 3. 对外开放前的合规：生成式 AI 应用登记、App 备案、是否需要公司主体（见 [research](../research/china-app-filing-and-notifications.md)）。
-4. 系统架构与多微信连接的承载方式：代码架构草案见 [Stage 1 架构](../design/stage1-architecture.md) 与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Proposed）；微信连接机制在 MVP 中用真实账号验证。
+4. 系统架构与多微信连接的承载方式：代码架构草案见 [Stage 1 架构](../design/stage1-architecture.md) 与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Accepted）；微信连接机制在 MVP 中用真实账号验证。

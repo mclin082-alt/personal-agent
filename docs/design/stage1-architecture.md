@@ -1,7 +1,7 @@
 # Stage 1 代码架构 · 学生事务助理 v0.2
 
-日期：2026-11-03。状态：**设计草案（Proposed）**，尚无代码。对应任务：[N03](../delivery/implementation-plan.md#当前计划--学生事务助理-v022026-11-03)。
-依据：[PRD v0.2](../product/prd-v0.2.md)、[ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md)；技术栈与 repo 结构的选择理由见 [ADR 0012](../decisions/0012-stage1-code-architecture.md)。
+日期：2026-11-03。状态：**目标设计（ADR 0012 Accepted）**，尚无代码。对应任务：[N03](../delivery/implementation-plan.md#当前计划--学生事务助理-v022026-11-03)。
+依据：[PRD v0.2](../product/prd-v0.2.md)、[ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md)；技术栈与 repo 结构的选择理由见 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Accepted）。
 
 文档职责：说明 v0.2 系统准备怎样落地（模块、数据、状态、目录、构建顺序）。本文所有内容均为**建议**；实现与验证状态以 delivery 为准。
 
@@ -17,19 +17,118 @@
 
 ## 2. 总体结构
 
-```text
-                ┌──────────── worker 进程 ────────────┐
-微信 ──▶ WeChat adapter ─┐                             │
-                         │                             │
-App (PWA) ──▶ api 进程 ──┼──▶ inbox ──▶ understanding ──▶ proposal ──(学生确认)──▶ tasks
-                         │      │         (Qwen-VL)                               │
-                         │      └─ 去重                                           ▼
-                         │                                         reminders / follow-up
-                         │                                         (调度、ICS、Web Push、
-                         │                                          「完成了吗」、自动归档)
-                         └──── 回复（微信 / App 对话）◀──────────────────────────┘
+图的 PNG 版本在 [diagrams/](diagrams/)；以下 Mermaid 为源文件，修改时两者同步。
 
-存储：PostgreSQL（业务数据 + 任务队列）· 文件存储（截图 / 文件，私有）
+### 2.1 运行时：系统由哪些部分组成
+
+```mermaid
+flowchart TB
+  subgraph STU["学生的手机"]
+    direction LR
+    WX["微信 AI 联系人"]
+    PWA["手机 Web App（PWA）"]
+    CAL["手机自带日历"]
+  end
+  subgraph HOST["云主机（Docker Compose）"]
+    CADDY["Caddy（HTTPS）"]
+    subgraph API["api 进程"]
+      R["HTTP 路由<br/>会话 → user_id"]
+    end
+    subgraph WORKER["worker 进程"]
+      GW["微信连接管理器"]
+      J["后台 job<br/>理解 / 提醒 / 跟进"]
+    end
+    PG[("PostgreSQL<br/>业务数据 + 任务队列")]
+    FS[("文件存储<br/>截图 / 文件")]
+  end
+  subgraph EXT["外部服务"]
+    direction LR
+    QWEN["通义千问 Qwen-VL"]
+    APNS["Apple 推送服务"]
+  end
+  PWA -->|HTTPS JSON| CADDY --> R
+  WX <-->|官方 AI 渠道| GW
+  PWA -.->|下载 ICS| CAL
+  R --> PG
+  R --> FS
+  GW --> PG
+  J --> PG
+  J -->|提取任务| QWEN
+  J -->|Web Push| APNS
+```
+
+### 2.2 代码：仓库里的代码怎样组成
+
+```mermaid
+flowchart LR
+  subgraph WEB["app/web（React PWA）"]
+    PAGES["pages<br/>登录 · 对话 · 任务 · 日历 · 设置"]
+  end
+  subgraph SERVER["app/server（Node + Fastify）"]
+    ENTRY["入口<br/>main-api.ts · main-worker.ts"]
+    subgraph IN["入口模块"]
+      identity["identity<br/>邀请 · 登录 · UserScope"]
+      channels["channels<br/>App / 微信适配器"]
+    end
+    subgraph CORE["核心流程模块"]
+      inbox["inbox<br/>收件 · 去重 · 对话"]
+      understanding["understanding<br/>提取 → proposal"]
+      tasks["tasks<br/>确认 · 列表 · 日历"]
+      reminders["reminders<br/>调度 · ICS · Push"]
+      followup["followup<br/>完成了吗 · 归档"]
+    end
+    subgraph SUP["支撑模块"]
+      privacy["privacy<br/>删除"]
+      pilot["pilot<br/>指标"]
+    end
+    PLATFORM["platform/<br/>config · db · logger（脱敏）<br/>auth · jobs · storage · llm"]
+  end
+  DOMAIN["packages/domain<br/>状态机 · 证据等级 · zod schema<br/>（无 IO）"]
+  PAGES -->|HTTP JSON| ENTRY
+  ENTRY --> identity
+  ENTRY --> channels
+  channels --> inbox --> understanding --> tasks --> reminders
+  followup --> tasks
+  followup --> channels
+  tasks --> DOMAIN
+  CORE --> PLATFORM
+  SUP --> PLATFORM
+  PAGES -.->|共享类型| DOMAIN
+```
+
+箭头表示「调用」。依赖规则：模块可以用 `platform` 与 `domain`；`domain` 不依赖任何东西；模块之间只调用对方的 `index.ts`；任务状态只能经 `tasks` → `domain` 状态机改变。
+
+### 2.3 一条通知怎样变成任务
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor S as 学生
+  participant CH as channels（微信 / App）
+  participant IN as inbox
+  participant UN as understanding
+  participant Q as Qwen-VL
+  participant TK as tasks + 状态机
+  participant RM as reminders / followup
+  S->>CH: 转发「高数作业周五 23:59 交」
+  CH->>IN: InboundMessage（user_id 来自会话 / 连接）
+  IN->>IN: 去重 → 保存（Captured）
+  IN-->>UN: job（只带 message_id）
+  UN->>Q: 文字 / 图片
+  Q-->>UN: JSON
+  UN->>UN: 校验 → TaskProposal（Understood）
+  UN->>CH: 回复「高数作业，周五 23:59 截止，对吗？」
+  S->>CH: 对
+  CH->>TK: 确认（actor = user）
+  TK->>TK: 状态机 → Planned
+  TK->>RM: 安排提醒
+  RM-->>S: 截止前提醒（App / Push / 手机日历）
+  RM-->>S: 截止后问一次「完成了吗」
+  alt 学生回「好了」
+    S->>TK: actor = user → Completed（User-Confirmed）
+  else 3 天无回应
+    RM->>TK: actor = system → Archived（Unverified）
+  end
 ```
 
 ## 3. 模块
@@ -74,6 +173,27 @@ PRD 生命周期跨越三个实体，不全在 `tasks` 表里：
 | Follow-up | 学生说「没做成」 | user | Failed | — |
 | Follow-up | 询问后 N 天无回应（默认 3 天，可配置） | system | Archived | Unverified |
 | 任一非终止状态 | 取消 | user | Cancelled | — |
+
+```mermaid
+stateDiagram-v2
+  [*] --> Planned: 学生确认 proposal
+  Planned --> Planned: 修改 / 延期
+  Planned --> InProgress: 学生说开始了（可选）
+  Planned --> FollowUp: 到截止时间（system）
+  InProgress --> FollowUp: 到截止时间（system）
+  Planned --> Completed: 学生说做完了
+  InProgress --> Completed: 学生说做完了
+  FollowUp --> Completed: 学生说做完了
+  FollowUp --> Failed: 学生说没做成
+  FollowUp --> Archived: N 天无回应（system）
+  Planned --> Cancelled: 学生取消
+  InProgress --> Cancelled: 学生取消
+  FollowUp --> Cancelled: 学生取消
+  Completed --> [*]
+  Failed --> [*]
+  Archived --> [*]
+  Cancelled --> [*]
+```
 
 - Verified Success 需要可核验的外部证据（例如提交成功截图），首版只预留字段，不自动判定。
 - `Archived` 是对 Task Catalog 生命周期的补充，表示「已过期、未确认」，不等于完成（见 PRD F09）。
@@ -130,7 +250,7 @@ interface ChannelAdapter {
 ## 7. 理解（understanding）
 
 - 输入：消息正文、图片（经签名 URL 或 base64 传给模型）、消息到达时间、用户时区（默认 Asia/Shanghai）。
-- 调用：`llm` 模块统一封装 Qwen（含视觉），要求 JSON 输出；输出经 zod 校验，失败重试一次，仍失败则回复「没看懂，请补充」。
+- 调用：`platform/llm` 统一封装 Qwen（含视觉），要求 JSON 输出；输出经 zod 校验，失败重试一次，仍失败则回复「没看懂，请补充」。
 - 规则：相对时间（「下周五」）以消息到达时间换算；缺失字段为空，不编造；任一关键字段置信度低于阈值时生成追问，而不是猜测。
 - 评测：`app/server/eval/` 放合成通知样本（作业、调课、快递，文字与截图），用脚本统计截止时间 / 地点的提取准确率，作为 pilot「提取错误率」的基线。样本只用合成内容。
 
@@ -157,7 +277,7 @@ app/
     src/
       main-api.ts            # api 进程入口
       main-worker.ts         # worker 进程入口
-      platform/              # config、db、logger（脱敏）、auth、jobs、storage、errors
+      platform/              # config、db、logger（脱敏）、auth、jobs、storage、llm、errors
       modules/
         identity/ inbox/ understanding/ tasks/ reminders/
         followup/ channels/ privacy/ pilot/
@@ -215,3 +335,26 @@ deploy/
 2. 微信回复能否直接完成确认（PRD 待定问题 1）：架构两种都支持（确认是一个 user 事件，可来自任何渠道）；S6 前决定。
 3. 部署地区与合规主体：S7 前决定。
 4. PostgreSQL RLS 是否首版启用：S1 决定。
+
+## 14. 向 Muse 式个人 Agent 演进
+
+本架构为后续阶段预留了扩展点；以下是方向，不是已接受的计划。
+
+```mermaid
+flowchart LR
+  S1["Stage 1（现在）<br/>通知 → 任务 → 提醒 → 跟进<br/>Web + 微信"]
+  S2["Stage 2<br/>+ memory 模块：长期偏好、课表、常用地点<br/>+ iPhone 原生 App（复用同一 API）"]
+  S3["Stage 3<br/>+ agent 模块：模型调用工具<br/>代办 Book / Pay 等（确认 + action grant）"]
+  S4["Stage 4（Tier 2 / 3）<br/>+ 每用户隔离执行环境<br/>独立 runtime 服务，由 worker 调度"]
+  S1 --> S2 --> S3 --> S4
+```
+
+| 未来能力 | 在本架构中的位置 | 需要保持的前提 |
+| --- | --- | --- |
+| 长期 memory | 新增 `memory` 模块；同一 PostgreSQL（可用 pgvector） | 所有 memory 读写同样带 `UserScope`，可删除 |
+| 原生 App（iPhone / Android） | 只是新的前端，调用同一 HTTP JSON API | `api` 保持纯 JSON API，不做服务端渲染；schema 来自 `domain` |
+| 新任务类型（Pay、Book、Travel …） | `domain` 增加类型与状态规则；`understanding` 增加提取 schema | 状态机仍是唯一写状态的入口 |
+| 代办外部动作 | 新增 `agent` 模块：工具注册、模型循环 | 沿用 L01 规则：动作前持久化 grant、需用户确认、未知结果不自动重放 |
+| 每用户隔离执行环境 | 独立 runtime 服务（参考 M0/M1、VM01、Hermes），`worker` 通过 job 调度 | 执行区不持有模型 key 与他人数据（M0/M1 已验证做法） |
+| 更多渠道 | 新的 `ChannelAdapter` 实现 | 渠道内容一律视为数据 |
+| 规模扩大 | `worker` 或微信网关拆为独立服务；api 水平扩展 | 模块间只通过 service / job 交互 |
