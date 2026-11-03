@@ -1,5 +1,7 @@
 # Personal Agent for China: Product and Technical Strategy Brief
 
+> **Repo 注记（2026-11-03）：** 本文是与外部 AI 讨论形成的工作草稿，写作时**未参考本 repo**，不是 PRD，也不是已接受的决定。其中「No code has been written」与 repo 现状不符：C01、M0/M1、VM01、L01、LIA、Hermes 等已有代码和验收证据。本文与 repo 正式记录的冲突（首个场景、每用户 VM vs 共享 control plane、底座、渠道）列在 [项目地图 §4](../project-map.md#4-目前悬而未决需要你决定的事)。正文保持原样。按 [ADR 0008](../decisions/0008-repo-lark-boundary.md)（Proposed），确认后原文将移到 Lark，仍有效的结论合入 vision / ADR。
+
 **Version:** 0.2 (handoff edition) | **Date:** 2026-11-02 | **Status:** Working draft, for review | **Audience:** Any collaborator or AI assistant picking up this work with no prior context
 
 **Provenance:** This document consolidates (a) the *Personal Agent: Product Discovery Brief V0.1* (2026-10-29, by Alex), and (b) a four-part advisory discussion on feasibility, build-versus-reuse, the "China version of Meta Muse" vision, and multi-user architecture. The *Task Catalog and Success Criteria V0.2* file was supplied but **not reviewed**; it is flagged under Open Questions. External facts were researched on 2026-11-02 and may change quickly.

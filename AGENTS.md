@@ -10,8 +10,9 @@
 
 ## 工作规则
 
-- 开工先读 README.md、docs/product/prd-v0.1.md、docs/delivery/implementation-plan.md；当前任务存在 experiment ledger 时一并阅读。
-- LibreChat 是待验证的首选底座；读取选定源码版本后再确认功能与实现路径。
+- 开工先读 README.md、docs/project-map.md、docs/product/prd-v0.1.md、docs/delivery/implementation-plan.md；当前任务存在 experiment ledger 时一并阅读。
+- 产品方向与底座正在重审（见 docs/project-map.md §4）。用户确认前，PRD v0.1 仍是正式验收基线；不要把 Strategy Brief、Task Catalog 等草稿当作已接受的需求。LibreChat、Hermes 等底座均需在选定源码版本上确认功能与实现路径。
+- 进度条目写入 docs/delivery/status-log.md 与 implementation-plan.md，不在 README 顶部追加。
 - 把要求、方案和证据分开；公开文档可用、代码已存在、部署已通过、真实业务已成功是不同状态。
 - 不确定路线先建 experiment：执行前写 hypothesis、成功条件、停止条件和投入边界；执行后保留失败、证据不足与搁置记录，不用新方案覆盖旧结果。
 - Delivery task 与 experiment attempt 分开：一次尝试失败不自动关闭任务；路线被采用后以 ADR 记录理由，再同步 design。
