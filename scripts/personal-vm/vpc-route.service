@@ -1,0 +1,12 @@
+[Unit]
+Description=VM01 precise platform route avoiding Docker default subnet
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'ip route replace 172.17.74.70/32 via $(ip -4 route show default | head -1 | cut -d" " -f3) dev eth0'
+
+[Install]
+WantedBy=multi-user.target

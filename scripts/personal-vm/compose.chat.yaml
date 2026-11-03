@@ -1,0 +1,8 @@
+services:
+  api:
+    environment:
+      VM01_BRIDGE_TOKEN: '${VM01_BRIDGE_TOKEN:?}'
+      NODE_EXTRA_CA_CERTS: /vm01/server.crt
+    volumes:
+      - ${VM01_CONFIG_DIR:?}/librechat.yaml:/app/librechat.yaml:ro
+      - ${VM01_CONFIG_DIR:?}/server.crt:/vm01/server.crt:ro

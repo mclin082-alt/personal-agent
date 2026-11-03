@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5f0">
+  <title>Personal Agent</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><a href="/" class="brand"><span class="mark">p.</span> Personal Agent</a><span class="badge">受邀预览</span></header>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section id="auth" class="auth card">
+      <span class="eyebrow">YOUR OWN SPACE</span>
+      <h1 id="auth-title">让事情，有着落。</h1>
+      <p id="auth-description">登录你的个人空间，继续对话和未完成的事。</p>
+      <form id="auth-form">
+        <label for="username">用户名</label>
+        <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9_-]+" placeholder="你的用户名">
+        <label for="password">密码</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="输入密码">
+        <p id="password-hint" class="hint" hidden>设置至少 12 位的密码；请勿使用其他服务的密码。</p>
+        <button type="submit" id="auth-submit">登录</button>
+      </form>
+      <p class="hint">首次使用请打开邀请人提供的专属链接。</p>
+    </section>
+    <section id="workspace" hidden>
+      <div class="welcome"><div><span class="eyebrow">PERSONAL SPACE</span><h1>你好，<span id="display-name"></span>。</h1></div><button id="logout" class="quiet">退出</button></div>
+      <div class="layout">
+        <aside>
+          <section class="card connection"><div class="section-head"><h2>服务连接</h2><span class="dot"></span></div><h3>Google Calendar</h3><p id="connection-description"></p><button id="connect" disabled>连接入口准备中</button><button id="calendar-query" class="quiet" hidden>查询日历数量</button><p id="calendar-result" class="hint"></p><p class="hint">仅申请日历只读权限。每个人授权自己的账号。断开后停止本地访问；Google 账号中的授权可单独撤销。</p></section>
+          <section class="card history"><div class="section-head"><h2>我的对话</h2><button id="new-chat" class="quiet">＋ 新对话</button></div><nav id="conversations" aria-label="历史对话"></nav></section>
+        </aside>
+        <section class="card chat"><div class="section-head chat-heading"><div><h2>今天想做什么？</h2><p class="hint">对话保存在你的个人空间。</p></div></div><div id="messages" role="log" aria-label="对话消息" aria-live="polite"><p class="empty">从一件小事开始。<br>例如：“记住，我喜欢先处理重要的事。”</p></div>
+          <form id="chat-form"><label class="sr-only" for="message">给 Personal Agent 发消息</label><textarea id="message" rows="2" maxlength="12000" placeholder="说说你想做的事…" required></textarea><div class="compose-footer"><span id="send-state" class="hint">Enter 换行，点击发送</span><button id="send" type="submit">发送 ↗</button></div></form>
+        </section>
+      </div>
+    </section>
+    <footer>Personal Agent · 本地受邀预览</footer>
+  </main>
+</body>
+</html>

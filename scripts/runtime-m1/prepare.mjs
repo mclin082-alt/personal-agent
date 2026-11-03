@@ -26,6 +26,6 @@ writeFileSync(modelPath,modelLines.join('\n')+'\n',{mode:0o400});
 chownSync(modelPath,uid,gid);
 const base=readFileSync(dir+'../../app/chat/private/librechat.cloud.yaml','utf8');
 if(!base.includes("apiKey: '${MODEL_API_KEY}'")||base.includes('M1Runtime'))throw Error('Unexpected base config; inspect without printing secrets');
-const config=base.replace('modelSelect: false','modelSelect: true')+`\n    - name: M1Runtime\n      apiKey: '\${BRIDGE_TOKEN}'\n      baseURL: http://m1-broker:8787/v1\n      headers:\n        X-M1-User: '{{LIBRECHAT_USER_ID}}'\n      models: { default: [m1-agent], fetch: false }\n      titleConvo: false\n      modelDisplayLabel: M1 Runtime\n      dropParams: [stream_options]\n`;
+const config=base.replace('modelSelect: false','modelSelect: true')+`\n    - name: M1Runtime\n      apiKey: '\${BRIDGE_TOKEN}'\n      baseURL: http://m1-broker:8787/v1\n      headers:\n        X-M1-User: '{{LIBRECHAT_USER_ID}}'\n        Idempotency-Key: '{{LIBRECHAT_BODY_MESSAGEID}}'\n      models: { default: [m1-agent], fetch: false }\n      titleConvo: false\n      modelDisplayLabel: M1 Runtime\n      dropParams: [stream_options]\n`;
 writeFileSync(dir+'private/librechat.yaml',config,{mode:0o644});
 console.log('M1 configuration prepared; existing env, accounts and history unchanged.');

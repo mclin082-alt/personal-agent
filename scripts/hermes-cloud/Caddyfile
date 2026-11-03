@@ -1,0 +1,11 @@
+hermes-47-83-150-211.sslip.io {
+    tls {
+        ca https://acme-v02.api.letsencrypt.org/directory
+    }
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+    }
+    reverse_proxy 127.0.0.1:9119
+}

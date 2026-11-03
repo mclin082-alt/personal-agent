@@ -1,0 +1,2 @@
+[Service]
+Environment=HERMES_DASHBOARD_PUBLIC_URL=https://hermes-47-83-150-211.sslip.io

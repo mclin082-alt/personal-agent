@@ -1,227 +1,292 @@
-# Personal Agent 整体系统架构
+# Personal Agent · System Architecture
 
-状态：架构草案；产品方向与容量目标已由用户确认，具体技术路线待验证。
-更新：2026-10-26。
-关联：[产品愿景](../product/vision.md) · [Muse 架构研究](../research/meta-muse-architecture.md) · [瑞幸 v0.1 技术设计](technical-design.md) · [安全设计](security-design.md)。
+更新：2026-10-28。Status：**Target architecture / implementation in progress**。
 
-## 这份文档回答什么
+**本文件是整个产品 System Architecture 的 single source of truth。** Main diagram、component boundaries、state ownership 和 deployment direction 都在这里维护。README 只提供入口；[Implementation Plan](../delivery/implementation-plan.md)维护 task status；[Validation Log](../delivery/validation-log.md)维护验证证据。
 
-设计一个由平台托管的、最小但完整的 Personal Agent Cloud：用户打开手机或网页即可使用自己的个人 Agent 环境；平台维护 runtime、工具、个人状态及后台执行能力，并管理大量环境的生命周期。
+阅读顺序：先看 Main Diagram，再看 Multi-user Walkthrough 和 Implementation Status。Diagram 表示 target，所有 component 的完成程度以下方 evidence 为准。
 
-本文件是平台整体 logical architecture 的主文档；technical-design.md 负责瑞幸 v0.1 的业务实现。图和职责表示目标，不表示代码、部署或容量已通过验收。候选技术在 experiment 和 ADR 中逐步确定。
+2026-10-31 personal deployment: the existing second Alibaba VM also hosts the user's native Hermes installation. Browser → Caddy HTTPS → loopback Hermes dashboard; owner-only Nous OAuth controls dashboard access, Qwen provides inference, and Hermes state remains under the dedicated VM user. Gateway, dashboard and HTTPS frontend use systemd supervision. This personal always-on deployment is scoped by [ADR 0007](../decisions/0007-personal-hermes-cloud-access.md); its [delivery evidence](../delivery/hermes-cloud.md) does not establish the multi-user target below.
 
-## M0-A · 组件运行位置基线
+## Architecture Decision
 
-2026-10-26：按本轮用户授权完成位置设计。下面确定目标职责、数据归属和部署边界；runtime 产品、VM 供应商、接口实现及资源成本留给 M0 后半段验证。本节是我们的设计，不代表 Meta 的实际拓扑，也不表示已经部署。
+我们建设一个面向 100–1,000 用户的 Personal Agent Cloud：
 
-产品分为 Client / Server 两大块。Server 内分共享平台、每用户个人环境和外部服务；每个逻辑组件不必独占一台机器。
+- **Shared Control Plane** 持续接收所有用户的 request，管理 identity、routing、queue、schedule、environment lifecycle 和 quota。
+- **Per-user Environment** 长期属于一个用户。需要执行时启动 dedicated VM；VM 内区分 Runtime Cell 与 Trusted Services。
+- **Persistent Storage** 在 compute 停止后保留。每个用户的 workspace、memory、task state、browser profile 和 credentials 有明确 ownership 与 access boundary。
+- **Shared Model Gateway / Operations** 提供 model access、budget、health、audit、release 和 recovery 管理。
 
-| 组件 | 目标运行位置 | 数据与权限边界 | 当前证据 / 复用范围 |
-| --- | --- | --- | --- |
-| Web Client | 用户手机 / 电脑的浏览器 | 展示聊天、任务、产物、审批和浏览器接管；不保存服务器模型 Key 或品牌凭证，不自行决定资源归属 | C01 聊天界面已验证；任务、审批和接管集成待开发 |
-| 前端静态文件与 HTTPS 入口 | 共享云端平台，初期复用现有 ECS | 向浏览器提供 HTML / JS / CSS；入口验证身份并路由到所属环境 | 当前 Caddy / LibreChat 已提供网页与 HTTPS；独立环境路由未实现；CDN 非本轮必要组件 |
-| 产品登录、用户目录、环境管理 | 共享云端平台，初期以现有 ECS 为复用候选 | 账号与会话、user_id → environment_id 映射、环境生命周期、配额；不把 runtime 的执行权限交给客户端 | C01 登录 / 邀请可复用；环境目录与管理待开发；ECS 余量未实测 |
-| 调度与唤醒服务 | 共享云端平台，个人 VM 外 | 保存触发时间、任务引用、投递状态与执行租约；唤醒所属环境，不持有品牌凭证 | 待开发；个人 VM 停止时仍需能触发，不能只依赖 VM 内 Cron |
-| Agent Runtime | 每用户专属云端 VM 内的隔离执行区 | 组织 context、驱动模型 / 工具循环、推进任务；不能访问可信侧秘密或修改权限规则 | 待选型 / 实现；现有共享 LibreChat 聊天进程尚不是该 runtime |
-| Shell、代码执行、Workspace | 个人 VM 内的隔离执行区 | 只挂载本用户必要文件，限定资源和网络出口；不挂载平台数据库、宿主控制 socket 或凭证库 | 待实现；R01 容器限制和构建经验可参考，不能据此认定通用隔离已通过 |
-| Browser 与接管 | 个人 VM 内的独立受限浏览器服务，由可信 broker 管理 | runtime 经受控接口操作；用户接管 / 填凭证时暂停 Agent 观察与控制；不直接暴露 CDP | 此处是我们的目标位置；R01 手机远程浏览器可复用部分实现，正式账号归属与通用 broker 未实现 |
-| Policy / Approval / Credential Broker | 同一用户 VM 内，位于 runtime 执行区外的可信侧 | 独立校验操作和出站请求；审批由可信 client 会话提交；品牌凭证只在可信侧保存和使用 | 待开发；R01 单用户临时 vault 不能直接充当正式服务 |
-| 个人任务状态、事件、memory、文件、产物 | 个人 VM 关联的用户专属持久存储 | 任务权威状态由可信任务服务管理；工作文件按需挂载；runtime / 容器销毁不删除持久卷；数据库进程在执行区外 | 待实现；数据库产品未选，不预设必须 PostgreSQL；备份与恢复方案在 M0 后半段评估 |
-| 共享账号、现有聊天历史、环境目录、调度记录 | 共享平台受保护的持久存储 | 逐用户鉴权；调度保存引用 / 投递状态，个人环境保存实际执行状态，两者各有唯一权威来源 | C01 Mongo 与聊天数据保留；新增目录 / 调度 schema 未实现 |
-| 模型访问与 Key 管理 | 个人 VM 可信侧提供受限推理接口，平台模型网关在共享云端，实际推理在外部提供方 | runtime 发请求，网关持有平台模型 Key、限制可用模型 / 预算；不向 runtime 或 client 下发真实 Key | 现有千问连接可复用；当前 Key 仍由 LibreChat 后端使用，新网关未实现 |
+初期复用 LibreChat 作为 Web Client / identity / chat history，沿用独立 LangGraph JS runtime 路线；单用户 ECS 可行性已有证据。**On-demand lifecycle 是本次 target design，automatic start/stop、multi-user routing 和 fleet capacity 尚未验证。** 具体 VM / microVM provider、storage product、queue implementation 和 idle timeout 保持待选。
 
-这里的个人 VM 指用户专属的 VM 隔离边界。物理宿主机可以共享；用户之间仅分配不同文件夹或普通容器不自动等同于该边界。具体 VM / microVM 产品、是否支持休眠以及如何计费尚未选择；本轮不创建 VM。
+依据：[ADR 0002](../decisions/0002-independent-runtime.md)、[ADR 0003](../decisions/0003-personal-vm-feasibility.md)；新增设计与 trade-offs 见 [ADR 0004 · Proposed](../decisions/0004-multi-user-control-plane.md)。
+
+## 首版实现范围与交付顺序
+
+2026-10-28 范围调整，依据 [ADR 0005](../decisions/0005-launch-priorities.md)：首版真实支持 1,000 注册 / 20 个 active environments；接受排队、较长 cold start 和人工故障恢复。下方 Main Diagram 与 walkthrough 保留长期 target；scheduled work、external triggers、通用自动恢复、高可用及复杂调度属于后续能力。
+
+首版 shared modules 合并部署，复用现有数据库实现 durable task / queue / registry，单 dispatcher、FIFO、每用户一项执行。保留 per-user ECS / persistent storage 候选与受限 runtime / trusted services 边界；账号注册时不创建 VM。20 个容量名额覆盖 starting / running / warm idle，超额任务排队。最小自动启停仍是开放注册前的 gate。
+
+先完成可信任务基础、本人真实业务与朋友独立使用，再做最小 lifecycle 与容量验收。原 Delivery Gates 用于追踪能力依赖，编号不再表示执行顺序；single-user lifecycle 的首版验收为 stop → wake → 原 state 可读 → 接收任务 → idle stop，scheduled execution 后移。详细任务、状态和排期只维护在 [Implementation Plan](../delivery/implementation-plan.md)。
+
+权限、approval、操作去重、未知外部结果和必要并发控制随能力实现。故障可显示失败 / 待核查，由人工处理；不得自动重放结果不明的外部操作。20 真实并发 / 1,000 owners、overflow、隔离与基本恢复 / 成本验证仍是规模发布门槛。原 production gate 中完整 SLO / fleet HA 等要求留待后续，不以延期部分为由免除首版这些验收。
+
+## Main Diagram
+
+这是唯一维护的 platform-level diagram。它同时展示所有用户共用的服务，以及三个用户处于不同 lifecycle state 的例子。**User A / B / C 的状态是设计示例，非实际部署清单。** A 展开内部结构；B / C 启动后采用相同结构。
 
 ```mermaid
 flowchart TB
-    CLIENT["Client · 用户浏览器"]
-    subgraph SHARED["Server · 共享云端平台"]
-        ENTRY["HTTPS / 静态文件 / 登录 / 环境路由"]
-        MANAGER["环境管理 / Scheduler / 配额"]
-        PLATFORMDB[("账号 / 聊天历史 / 环境目录 / 调度记录")]
-        MODELGW["模型网关 · 平台模型 Key"]
-    end
-    subgraph USER["Server · 每用户专属 VM"]
-        subgraph CELL["隔离执行区"]
-            AGENT["Agent Runtime / Shell / Workspace"]
+    USERS["Web Clients · User A / B / C / ... / 1000"]
+    EVENTS["Scheduled Triggers / External Events"]
+
+    subgraph SHARED["Shared Platform · available while personal VMs are stopped"]
+        subgraph CP["Shared Control Plane"]
+            API["S1 · API / Identity / Router<br/>Chat · Tasks · Approvals · Results"]
+            QUEUE["S2 · Task Inbox / Scheduler<br/>Queue · Fairness · Execution Leases"]
+            ENV["S3 · Environment Manager<br/>Provision · Wake · Stop · Recover"]
+            DB[("S4 · Platform Store<br/>Accounts · Chat · Directory<br/>Dispatch · Schedules · Status Views")]
         end
-        TRUSTED["可信侧 · 任务状态服务 / Policy / Approval / Credential Broker / 推理接口"]
-        BROWSER["受限 Browser / 接管 Broker"]
-        PERSONALDB[("用户专属持久存储 · 任务 / memory / 文件 / 凭证分区")]
+        MODEL["S5 · Model Gateway<br/>Provider Keys · Rate Limits · Budgets"]
+        OPS["S6 · Operations<br/>Health · Audit · Usage · Backup · Release"]
     end
-    INFERENCE["外部模型推理 API"]
-    SERVICES["外部网站 / MCP / 服务 API"]
-    CLIENT <-->|HTTPS · 经可信入口| ENTRY
-    ENTRY --> MANAGER
-    ENTRY <--> PLATFORMDB
-    MANAGER <--> PLATFORMDB
-    ENTRY <-->|本人任务 / 审批 / 进度 / 接管| TRUSTED
-    MANAGER -->|唤醒 / 任务引用 / 租约| TRUSTED
-    TRUSTED <-->|执行命令 / 事件| AGENT
-    AGENT <-->|受控浏览器操作| BROWSER
-    BROWSER <-->|接管与出站授权| TRUSTED
-    AGENT -->|工具与网络操作提议| TRUSTED
-    TRUSTED <--> PERSONALDB
-    PERSONALDB -.->|只挂载本用户工作文件| AGENT
-    TRUSTED -->|限定推理请求| MODELGW
-    MODELGW --> INFERENCE
-    TRUSTED -->|获准的工具 / 浏览器出站请求| SERVICES
+
+    subgraph FLEET["Personal Environment Fleet · one owner per environment · bounded active capacity"]
+        subgraph A["User A · Running"]
+            subgraph AVM["Dedicated VM A · on-demand compute"]
+                TRUST["P1 · Trusted Services<br/>Task State · Policy · Approval<br/>Credential Broker · Egress"]
+                RUNTIME["P2 · Runtime Cell<br/>Agent Loop · Shell · Tools"]
+                BROWSER["P3 · Browser Service<br/>Controlled Interface · User Takeover"]
+            end
+            ASTORE[("P4 · Persistent Storage A<br/>Workspace / Memory<br/>Task State / Browser Profile / Credential Store")]
+        end
+        subgraph B["User B · Stopped"]
+            BVM["Dedicated VM B<br/>Compute released"]
+            BSTORE[("Persistent Storage B<br/>Retained")]
+        end
+        subgraph C["User C · Queued"]
+            CVM["Dedicated VM C<br/>Waiting for capacity"]
+            CSTORE[("Persistent Storage C<br/>Retained")]
+        end
+    end
+
+    CLOUD["Cloud Provider API<br/>Compute / Volumes / Snapshots"]
+    LLM["Model Providers"]
+    SERVICES["External Services<br/>Websites / Connector APIs / MCP"]
+
+    USERS <-->|HTTPS| API
+    EVENTS --> QUEUE
+    API -->|Durable submission| QUEUE
+    API <--> DB
+    QUEUE <--> DB
+    QUEUE -->|Admit / dispatch| ENV
+    ENV <--> DB
+    ENV -->|Infrastructure operations| CLOUD
+    ENV -.->|Wake / readiness / lease| TRUST
+    ENV -.->|Lifecycle| BVM
+    ENV -.->|Lifecycle| CVM
+    API <-->|Authenticated route · owner checked| TRUST
+    TRUST <--> RUNTIME
+    RUNTIME <-->|Restricted commands| BROWSER
+    BROWSER -->|All egress| TRUST
+    TRUST <--> ASTORE
+    RUNTIME <-->|Workspace mount only| ASTORE
+    BROWSER <-->|Browser profile only| ASTORE
+    BVM -.- BSTORE
+    CVM -.- CSTORE
+    TRUST -->|Authorized inference| MODEL
+    MODEL --> LLM
+    TRUST -->|Authorized actions| SERVICES
+    TRUST -->|Versioned status / result events| API
+    TRUST -.->|Redacted telemetry| OPS
+    ENV -.->|Fleet health / usage| OPS
+    MODEL -.->|Inference usage| OPS
+
+    classDef shared fill:#e8f0fe,stroke:#4263eb,color:#172554
+    classDef personal fill:#e6f6ec,stroke:#2b8a3e,color:#143c23
+    classDef durable fill:#fff4d6,stroke:#b7791f,color:#573b0a
+    classDef inactive fill:#f1f3f5,stroke:#868e96,color:#343a40
+    class API,QUEUE,ENV,MODEL,OPS shared
+    class TRUST,RUNTIME,BROWSER personal
+    class DB,ASTORE,BSTORE,CSTORE durable
+    class BVM,CVM inactive
 ```
 
-### 状态归属与连接规则
+Blue 表示 shared services；green 表示 active personal compute；yellow 表示 durable state；gray 表示当前未运行的 compute。实线表示 request / data path，虚线表示 management / telemetry / retained association；颜色不表示 implementation status。
 
-- 共享入口从可信产品会话取得 user_id，并查环境目录；客户端或模型传入的 owner 不能授权。个人可信侧还要验证调用身份、资源归属及任务租约。
-- runtime 的多步骤执行循环位于个人执行区；共享聊天进程负责交互适配，不再为同一任务启动第二个独立 Agent loop。LibreChat 是否支持这一适配需通过 M0 后半段实验确认。
-- 个人任务内容、执行事件、恢复点和审批结果以个人可信侧持久记录为准。共享队列只管理待投递 / 已投递、触发和租约；聊天里的进度消息只是展示，不能反向覆盖任务权威状态。
-- 现有 C01 账号与聊天历史继续位于共享 Mongo。这是明确保留的复用边界；因此本设计暂不声称像 Muse 一样将全部个人数据都放在个人 VM。若后续需要完整迁移聊天状态，必须先验证 LibreChat 适配与历史迁移，再记录 ADR。
-- 浏览器服务不能借独立网络路径绕过可信出站控制；图上的箭头表示要求，实现后还需越权和绕过测试。执行区也不能直接连共享数据库或云管理 API。
-- 用户关网页不终止服务器任务；个人 VM 停止时不执行任务，由 VM 外的调度服务保留触发并安排恢复。持续身份 / 存储归属不要求 CPU 一直运行。
+### How to Read the Diagram
 
-### 本轮位置验收与剩余范围
+1. 所有用户连接同一个产品入口 S1。S1 从可信 session 取得 `user_id`，查 S4，找到该用户的 `environment_id`。
+2. S2 / S3 为所有用户管理 pending work 和 compute capacity。User A 运行时，User B 可以停止、User C 可以排队。
+3. 每个 active environment 内运行自己的 P1 / P2 / P3；任何用户的 runtime 都不能访问其他用户的 environment 或 storage。
+4. 每个用户的 P4 在 VM 停止后仍保留。下一次启动继续使用同一份 personal state，Agent 可以在执行时自行查找相关 files。
+5. Shared Platform 持续可用。个人 VM 停止期间，接收任务、展示已发布结果和保留 schedule 都由平台处理。
 
-位置设计覆盖：客户端、共享平台、个人执行区、个人可信侧、持久存储、外部推理 / 服务；已区分现状和目标，并标明每类状态的权威来源。静态检查见 [M0-A 文档验证](../delivery/validation-log.md#m0-a--组件运行位置文档)。
+Shared 表示服务多位用户，所有 private records 仍按 owner 校验。一个 box 是一个 logical responsibility，不要求独占一台服务器。初期 shared modules 可以合并部署；进入规模化前再按 workload 拆分和增加 replicas。
 
-M0 后半段仍要验证：固定源码的 LibreChat 适配、runtime / 模型真实工具循环、VM 隔离与持久化、鉴权 / 审批 / 进度接口、资源规格、2 / 20 / 100 用户成本与试用边界。相关 experiment 执行前另建 ledger；通过后记录 ADR。本节完成不等于 M0 整体完成或 M1 已开始。
+## Multi-user Walkthrough
 
-2026-10-26 M0-B更新：[ADR 0002](../decisions/0002-independent-runtime.md)采用LibreChat交互层 + 独立LangGraph JS runtime路线。固定镜像的兼容endpoint、可信user header、真实千问4次调用与3步工具、关闭网页继续、基本隔离和已完成结果重启恢复共5组检查通过。目标个人VM仍未部署；具体云报价未取得。实验JSON存储与初次接收回复不等于产品级任务状态库 / 进度UI。证据、M1工作和费用前提见[M0交付](../delivery/runtime-m0.md)。
+### User A sends a task
 
-## 设计目标与容量口径
+1. S1 验证 session，生成 `task_id`，将 request 写入 durable Task Inbox；写入成功后才返回 accepted。
+2. S2 检查 quota 和 active capacity；S3 取得该 environment 的 lifecycle lock，启动或复用 VM。重复 request 不会创建第二个 environment。
+3. VM 完成 boot、storage attachment、service health 和 ownership check 后，S2 发出带 execution lease 的 task delivery。
+4. P1 按 `task_id` 去重并保存 task；P2 推进 Agent loop，P1 检查 action / inference permission，P3 提供受控 browser access。
+5. P1 持久化 progress / result，再通过可重试 event delivery 更新 S1 的 status view。用户关网页后继续执行，重开后读取同一任务。
+6. 没有 active task、takeover 或未安全保存的工作时，等待 idle timeout，保存 state 后由 S3 停止 compute。P4 保留。
 
-| 项目 | 已确认目标 | 解释与证据边界 |
+### User B is offline, but a scheduled task is due
+
+Schedule 在 S2 / S4 中长期保存。S2 到点生成可去重的 trigger，申请 capacity，S3 唤醒 B 的 VM；P2 读取 B 原来的 workspace / memory 并执行。完成后发布结果，按用户允许的 notification channel 通知，再进入 idle stop。
+
+External event 使用同一路径：先验证 webhook signature / connection ownership，保存 event 并去重，再安排执行。仅靠 VM 内的 cron 无法唤醒已停止的 VM。需要持续 connection 或高频 polling 的 workload，要单独预算 running time。
+
+### User C arrives when capacity is full
+
+C 的 task 已进入 durable queue，UI 显示 queued。S2 采用 per-user fairness，限制同一用户占用的 active work；有 capacity 后再启动 C。Queued task 可以取消。Capacity 同时统计 starting、running 和 idle-but-warm compute，只有确认资源释放后才归还名额。
+
+用户数量、打开的 Web connections、queued tasks、active environments 和 model requests 分开计数。一个用户的多个 task 初期顺序执行；以后增加 parallelism 时再处理 workspace writes、browser ownership 和 credential scope。
+
+## Component Boundaries
+
+| ID | Component | Scope / responsibility |
 | --- | --- | --- |
-| 产品完整性 | 交互、个人状态、后台任务、受控工具、用户隔离、授权及运营管理形成闭环 | 完整性按下文能力定义，不要求复制 Muse 的全部功能 |
-| 注册容量 | 1,000 个注册用户 | 保存其身份、个人状态与环境归属；不是 1,000 台同时运行的 VM |
-| 初始执行容量 | 20 个同时执行的个人环境 | 前台与后台共同占用额度；一个环境内的工具 / 子任务还要单独限额 |
-| 超额处理 | 排队、展示状态、支持撤回尚未执行的任务 | 不无限启动资源，不丢弃已接受任务 |
-| 演进方向 | 可增加执行节点和环境容量，管理层、推理访问与存储可分别演进 | 不承诺到百万用户无需架构调整 |
+| S1 | API / Identity / Router | Shared。登录、可信 user identity、task submission、approval transport、result access；将请求路由到本人 environment |
+| S2 | Task Inbox / Scheduler | Shared。durable acceptance、schedule / event trigger、fair queue、dispatch、lease 和 retry；不运行用户的 Agent loop |
+| S3 | Environment Manager | Shared。user → environment → instance / volume mapping、provision、wake、readiness、idle stop、recovery；持有受限 cloud management identity |
+| S4 | Platform Store | Shared infrastructure，owner-scoped records。accounts、现有 chat history、environment directory、dispatch records、schedules、status projections |
+| S5 | Model Gateway | Shared。platform provider keys、model allowlist、rate limits、per-user usage / budget；由 P1 访问，runtime 不取得真实 keys |
+| S6 | Operations | Shared。health、redacted audit、usage、image / schema rollout、backup / restore 与 incident handling；operator access 需独立授权和审计 |
+| P1 | Trusted Services | Per-user VM 内、Runtime Cell 外。task authority、action policy、approval consumption、credential access、controlled egress；这些职责可以先分模块部署 |
+| P2 | Runtime Cell | Per-user。context、planning、model/tool loop、shell、workspace；不能修改 P1 policy、读取 credential store 或调用 cloud management API |
+| P3 | Browser Service | Per-user，Runtime Cell 外，由 broker 管理。受限 commands、profile isolation、secure sign-in 和 user takeover；网络也经过 P1 |
+| P4 | Persistent Storage | Per-user ownership。workspace / memory、task records / checkpoints、browser profile、credential store 分区；只对对应 service 开放所需部分 |
 
-20 是初始并发目标，尚未完成 workload 定义、压测或资源预算；不是当前 ECS 的能力声明，也不是性能 SLA。等待用户时可释放执行额度，但必须先保存状态并安全交还控制；等待模型时是否继续占用环境取决于资源管理方案，待验证。打开的聊天连接数与执行环境并发分开统计。
+P4 的一个 storage symbol 表示同一用户的 durable data，不表示上述 partitions 向所有 processes 一起挂载。Runtime 仅访问允许的 workspace / memory；browser profile 只开放给 P3；credentials 只开放给可信 credential service；task / approval authority 由 P1 管理。
 
-第一轮真实试用仍按现有 PRD 从本人和朋友开始。1,000 / 20 是平台设计目标；瑞幸 v0.1 交付范围与平台能力建设的阶段映射尚待单独规划，不把两次取餐当作平台全部完成。
+Browser 放在个人 VM 内的独立受限 service 是本项目当前 target；是否需要单独 VM 属于后续 threat-model / cost experiment。Muse 的 implementation primitives 是参考，未直接指定必须使用 systemd-nspawn、eBPF 或特定数据库。
 
-## 最小但完整的能力边界
+## State Ownership and Offline Behavior
 
-- 可信产品身份；独立的个人环境归属和连接管理。
-- 聊天与任务进度；文件 / memory 的查看、更新和删除。
-- Agent Runtime、模型访问、受限浏览器与工具；必要时用户接管。
-- 持久任务、后台继续、定时触发、断线重连和故障恢复。
-- 独立于模型的操作授权、凭证保护、撤权与审计。
-- 环境创建与恢复、版本维护、配额、用量及健康检查。
-
-原生 App、自建模型推理集群、广泛连接器、复杂 multi-agent、完整商业计费不作为第一版完整性的必要条件。实际开放哪些工具与任务，由后续版本需求确定。
-
-## 整体逻辑架构
-
-本图是职责与信任边界草案，不锁定独立进程、容器、VM、数据库产品或供应商。
-
-```mermaid
-flowchart TB
-    CLIENT["Client<br/>chat、任务、连接、审批、接管"]
-    subgraph CP["Shared Control Plane · 可信平台"]
-        API["API / Identity<br/>可信会话与资源归属"]
-        TASK["Task Service / Scheduler<br/>持久任务、排队与租约"]
-        ENV["Environment Manager<br/>环境目录、生命周期与配额"]
-        OPS["Operations<br/>版本、用量、监控与审计"]
-    end
-    subgraph PERSONAL["Personal Execution · 每用户独立归属"]
-        RUNTIME["Agent Runtime<br/>context、规划与执行循环"]
-        TOOLS["隔离工具环境<br/>Browser / Shell / Workspace"]
-    end
-    TRUST["Trusted Security<br/>Policy、Credential Broker、受控 Connector / Browser 接口"]
-    STATE[("Persistent Personal State<br/>memory、文件、任务及环境元数据")]
-    SECRET[("受保护凭证存储")]
-    MODEL["Model Access → 推理服务"]
-    EXT["外部网站与应用"]
-    CLIENT --> API
-    API --> TASK
-    TASK --> ENV
-    ENV --> RUNTIME
-    RUNTIME --> TOOLS
-    RUNTIME -->|提议操作| TRUST
-    TOOLS -->|受控请求| TRUST
-    CLIENT -->|经可信身份验证的审批 / 接管| TRUST
-    TRUST --> SECRET
-    TRUST --> EXT
-    RUNTIME -->|受限模型请求| MODEL
-    API --> STATE
-    TASK --> STATE
-    ENV --> STATE
-    RUNTIME -->|经归属校验的状态接口| STATE
-    ENV -.-> OPS
-    TASK -.-> OPS
-```
-
-上图保留总体逻辑职责；具体位置以 M0-A 为准：产品鉴权和调度在共享平台，操作授权与品牌凭证位于个人 VM 可信侧，runtime 在个人 VM 执行区。Agent 不得通过 Shell、CDP、其他客户端或直接出网绕过限制；仅有图上的箭头不能证明强制执行。
-
-## 模块与归属
-
-| 模块 | 范围 | 职责 |
+| State | Authoritative owner / durable location | Personal VM stopped 时 |
 | --- | --- | --- |
-| Client / API / Identity | 共享服务，按用户鉴权 | 产品入口、可信 user_id、会话与归属校验 |
-| Environment Manager | 共享控制，用户独立映射 | environment_id、owner、状态、版本、资源分配和删除 |
-| Task Service / Scheduler | 共享调度，任务独立归属 | 保存任务、触发、排队、租约、恢复、取消及通知事件 |
-| Agent Runtime | 每用户独立执行上下文 | 组织 context、调用模型、提出工具动作和保存进度 |
-| Browser / Tool Environment | 隔离的用户资源 | 受限工具、浏览器会话、工作目录与接管控制 |
-| Trusted Security | 受保护服务，权限按用户和操作绑定 | allow / deny / ask、凭证受控使用、撤权与审计 |
-| Personal State | 按用户隔离的持久资源 | 文件、memory、连接引用、任务与产物；执行节点变化后仍可恢复 |
-| Model Access / Operations | 共享受控入口 | 模型配置与限流、预算、版本、日志脱敏、健康检查 |
+| Product identity / chat history | S1 / S4；初期保留 LibreChat + Mongo | 仍可登录和读取本人历史 |
+| Environment directory / lifecycle | S3 / S4；包含 owner、instance、volume、version、observed state | 可查状态、排队和唤醒 |
+| Accepted input / dispatch / schedule | S2 / S4；pending input 是受保护的 owner-scoped record，含最小必要 payload 或 protected reference | 接收新任务，保留取消、schedule 和待投递 event |
+| Execution state / checkpoint / side-effect record | P1 / P4 | 保留；唤醒后恢复，S4 只展示带 version / timestamp 的 last-known projection |
+| Approval / action grant | P1 / P4；绑定 user、task、action snapshot、scope、expiry | S1 可展示已发布卡片；用户 response durable 排队，唤醒后由 P1 重新验证并消费 |
+| Workspace / memory | P4，受 owner / service ACL 保护 | 保留；新编辑需唤醒或走明确实现的 storage API |
+| Published result / artifact | 原始 artifact 在 P4；发布后可在 shared object storage 保存 owner-scoped delivery copy，其 metadata 归 S4 | 仅已成功发布的 copy 可直接下载；仅存在 P4 的文件需唤醒后访问 |
+| Browser profile / service credentials | P4 的受保护 partitions，P3 / P1 分别管理 | 保留保存的数据；process / RAM 不保留，session validity 以外部服务为准 |
 
-environment_id 表示受平台管理的个人环境归属；M0-A 将 runtime 放在个人 VM 的隔离执行区，具体 VM / microVM 产品及持久存储实现待实验。逻辑环境长期存在，不要求某个进程永久存活。LibreChat 的交互适配与 runtime 底座选择仍需固定版本源码和实验核实。
+S4 中的 published result / artifact delivery copy 是 target extension，尚未实现。其删除、访问授权、retention 和备份传播需与原 artifact 一致。Shared object storage 的 provider / encryption / key management 仍待选。
 
-## 生命周期与状态
+当前 C01 chat history 已存 shared Mongo，pending task input 和 delivery copies 也可能含 personal data。因此 shared services 属于受信任的产品后端，必须按用户授权、加密和脱敏；当前设计不提供 operator-blind confidentiality 承诺。
 
-环境目标状态：未创建 → 待分配 → 启动中 → 可运行 → 暂停 / 休眠 → 恢复中 → 可运行；异常进入待修复。删除进入删除中 → 已删除。实际 API 和状态机待实现。
+### Consistency and Recovery Rules
 
-任务目标状态：已接受 → 排队 → 运行 → 等待用户 / 外部结果 → 继续 → 成功 / 失败 / 已取消；外部动作结果不明单独保存，先核查。
+- `user_id` 来自可信 session；background jobs、download、approval、event ingestion 和 storage access 同样检查 ownership。
+- Dispatch 使用 at-least-once delivery + `task_id` deduplication；P1 的 durable acknowledgement 后才推进 delivery state。S4 的 dispatch state 与 P1 的 execution state 各有明确 authority。
+- S2 / S3 通过 lease 和 fencing generation 防止旧 worker 与新 worker 同时提交外部动作；P1 在 action boundary 校验 lease，失效时 fail closed。
+- Policy / credential / browser egress 必须覆盖 shell、connector、browser、inference 等路径；runtime 不能直接访问 S4、其他用户 VM、cloud metadata 或 cloud management API。
+- Approval card / response 经可信 S1 transport，P1 检查实际 action 和当前权限；模型生成的“用户同意”无效。Approval expiry、订单变化或撤权后不继续使用旧 grant。
+- Cancel / revoke 在 S1 接收后阻止新 dispatch，并可靠投递 P1；active environment 未确认时显示 pending，不能提前声称已停止。恢复执行前先处理 revoke / cancel。已经发生的外部操作不能自动撤回。
+- Idle stop 需要保存 checkpoint、flush durable state、确认无 active takeover / in-flight action，再进入 stopping；期间新 request 保留排队，待 reconcile 后执行，不能丢失。
+- Unknown external outcome 保留为独立状态，先查证。重启或重复 trigger 不直接重放创建订单、发信等 side effect。
+- Shared service failure 时 queue / directory / schedule 依靠 durable storage 恢复；active worker 在 lease 到期后停止新的 side effects。Production 需验证 replicas、backup restore 和 rollout failure recovery。
 
-- 注册时可先建立逻辑归属；实际资源何时分配待选择，不预设 1,000 个常驻实例。
-- 一次调度需校验用户、任务、环境和有效执行租约；旧 worker 恢复后不能与新 worker 同时提交动作。
-- 接管时撤销 Agent 相关观察与控制能力，确认释放后用户操作；交还控制也需明确状态同步。
-- 休眠前保存任务进度与待审批状态；持久 Scheduler 在外部管理定时触发，不依赖冻结环境内的 Cron。
-- 重启后区分“可以重试的计算”与“可能已发生的外部动作”；创建订单、发信等不明结果不得直接重放。
-- 版本更新需兼容持久数据并支持恢复 / 回退；不能以替换镜像丢弃个人状态。
-- 断开连接立即停止后续凭证使用；删除需处理环境、状态、凭证、后台触发与备份保留策略。
+## Capacity and Deployment
 
-## 数据与权限边界
-
-服务器从可信会话确定 user_id，任务消息和模型参数均不能自行授权。队列消费、后台任务、环境恢复、文件下载及审批同样校验归属。
-
-凭证与普通文件 / memory 分开保存；Agent 仅获得连接引用与必要结果。审批绑定实际动作、对象、版本与有效期，不能由模型签发。审计保存脱敏动作和状态，不记录真实秘密。
-
-持久个人状态是恢复的基础；队列和进程内存不能充当唯一任务记录。数据 schema、对象存储、加密、备份和删除实现待验证；瑞幸交易数据沿用 [v0.1 设计](technical-design.md#主要数据)的业务约束。
-
-## 初期部署与扩容路径
-
-初期允许管理模块合并部署；权限边界必须通过可执行约束实现。存储与个人执行环境按适配接口解耦，不预定服务数量或购买资源。现有 ECS 已承载 C01 聊天服务；M0-A 将其作为共享平台的复用候选，尚未验证新增管理模块的余量，更不能将同一 ECS 上的普通容器认定为两台用户专属 VM。
-
-| 观测信号 | 演进方向 | 前置验证 |
-| --- | --- | --- |
-| 排队持续增长、执行节点饱和 | 增加环境 / 执行节点容量 | 租约、归属、并发限额及重复投递防护 |
-| 登录 / 进度接口延迟增长 | 增加无状态 API 实例，分离长连接负载 | 会话、事件补发与重连一致性 |
-| 数据库争用、连接或 IO 饱和 | 索引、连接池、读路径优化；必要时分区 / 分片 | 按实际 profile 决定，保持用户隔离 |
-| 模型限流或预算耗尽 | 请求排队、预算管理、容量采购或模型路由 | 质量、数据流与成本评估 |
-| 故障影响过大、发布风险增加 | 缩小故障域、分批发布与恢复演练 | 明确故障范围和恢复目标 |
-
-扩容按实际指标触发，不按注册人数机械切换架构。具体阈值和 SLA 在负载基线建立后确定。
-
-## 待决项与验证门槛
-
-| 待决项 | 需要取得的证据 |
+| Dimension | Target / design assumption |
 | --- | --- |
-| runtime / UI 底座与接入方式（目标位置见 M0-A） | 固定版本源码、D02 复用能力与权限边界核实 |
-| VM / Sandbox 供应商与持久状态方案 | 隔离、浏览器、恢复、删除、配额、可用地域与成本实测 |
-| 任务、队列与 Scheduler | 重复投递、崩溃、租约失效、等待审批和恢复测试 |
-| Policy / Credential / Browser 接口 | 绕过、跨用户访问、撤权、秘密泄露与接管测试 |
-| 1,000 / 20 容量 | 明确 workload、环境规格、模型延迟、文件规模和后台任务比例后的实测 |
-| 发布、备份与运营预算 | 升级兼容、恢复 / 删除演练，以及任务和活跃用户成本 |
+| Registered users | 1,000 份 identity、environment ownership 和 personal state |
+| Initial active capacity | 20 个 active environments，含 foreground / background 和 warm idle；先定义 workload 再压测 |
+| Excess work | Durable queue + fairness + cancellation + visible state |
+| Small pilot | 现有 shared ECS 承载入口；逐用户 dedicated ECS + persistent disk；automatic lifecycle 待验证 |
+| 100–1,000 users | 按负载扩展 shared API / scheduler workers / storage；personal compute 只启动所需容量 |
+| Cost direction | 按 running time + retained storage + inference + shared overhead 预算；更轻 VM / microVM、shared base image + per-user writable storage 为候选 |
 
-容量验收至少覆盖：1,000 份合成用户资源归属、20 个执行环境运行、额外任务排队与公平性、故障后状态恢复、租户隔离及峰值资源测量。测试时长、延迟门槛、成功率与费用上限需在实验执行前确定。
+20 是 initial capacity target，不是 1,000 用户的充分容量证明。若 1,000 人每天各运行 2 小时，平均 concurrency 约 83.3，peak 更高。注册数、DAU、每次 runtime、idle timeout 和 deadline 共同决定资源需求。
 
-本轮未执行上述验证；不宣称支持 1,000 用户或 20 并发。路线试验执行前写 experiment，正式采用后记录 ADR，再同步本文件。阶段与任务安排见 [实施计划](../delivery/implementation-plan.md)，实际证据见 [Validation Log](../delivery/validation-log.md)。
+Per-user environment 是稳定的 product identity；provider instance ID 可以因故障或升级变化。S3 负责只向正确 VM 挂载正确 storage，并以 fencing 防止两个 active writers。初期先复用同一 ECS 的 start/stop，replacement / migration 另行验收。
 
+Provisioning、startup latency、provider inventory shortage、storage attachment、VM quota、model rate limit 和 cost cap 都需要 admission / failure handling。进入 1,000-user production 前，不能仅通过增加一千条 directory record 宣称容量通过。
 
-## M1 最小链路实测补充（2026-10-26）
+## Implementation Status
 
-本轮在用户明确授权的现有共享ECS上，复用LibreChat登录 / 前后端，新增可信broker和独立LangGraph候选worker。服务端可信user header绑定单个配置owner；worker只在internal执行网络，通过broker调用模型。ChatUI先显示任务已接受，关闭网页后原任务完成；重开原会话发送明确查询取回最终结果，并用已有代码块按钮下载报告。原Qwen、账号和历史保留。
+下表是 2026-10-28 的 evidence snapshot，component ID 对应 Main Diagram。具体 task status 的唯一来源是 [Implementation Plan](../delivery/implementation-plan.md#当前看板)；更新交付状态时同步本摘要。
 
-该实现通过本轮必要云链路 / 基本拒绝越权检查，仍为单进程JSON状态库与固定合成数据工具；没有自动进度推送或完整任务面板。共享ECS普通容器不满足每用户专属VM目标，完整Runtime最终选型与原阶段其余gate未关闭。[M1交付与证据](../delivery/runtime-m1.md)。
+| Components | Evidence today | Remaining work / milestone |
+| --- | --- | --- |
+| S1 / S4 · Identity / chat | C01：两人独立登录、聊天、history 与基础隔离通过 | 通用 environment routing、durable task intake、status / approval UI、offline artifacts；M1–M3 |
+| S2 · Scheduler | 未实现 | Queue、schedule、fairness、leases、cancel / retries；M3，durable intake 为 lifecycle 前置 |
+| S3 · Environment Manager | VM01：单用户 independent ECS、正常重启、手动 economical stop 通过 | Registry、automatic wake / idle stop、readiness、recovery、双用户 routing；M2–M3 |
+| P1 · Trusted Services | M0 / M1 / VM01：基本 owner check、模型 proxy 与完成结果保存通过；[L01](task-contract.md) single-broker durable contract / lease / cancel / interruption 本地通过，云端待应用 | L01 cloud smoke；approval、vault、全路径 egress、通用 side-effect recovery；M1–M3 |
+| P2 · Runtime Cell | LangGraph JS 最小真实 model / tool loop；网页关闭后完成合成报告 | 通用 tools、durable checkpoints、memory 与完整 runtime 验收；M1 |
+| P3 · Browser Service | R01：单用户手机登录、credential handoff、门店只读和清理的独立 experiment | 平台集成、account ownership、双用户隔离、受限 browser control / takeover；M1–M2 |
+| P4 · Persistent Storage | VM01：正常重启后同一 completed task / artifact 不变 | StopCharging 后 wake、running-task recovery、memory、browser profile、backup / delete；M1–M3 |
+| S5 · Model Gateway | 现有 LibreChat 后端及个人 broker 可以真实调用模型 | Shared gateway、per-user quota / budget、可靠 metering；M3 |
+| S6 · Operations | 手动部署、实验 evidence 和目录报价 | Fleet health、alerting、redacted audit、backup restore、release / rollback；M3 + production gate |
+| Fleet capacity | 单用户 VM 可行性通过；双账号聊天通过 | 双用户独立 environment、100 / 1,000 ownership scale、20 active capacity 和负载测试；M2 + production gate |
+
+Evidence：[C01](../delivery/cloud-chat-c01.md) · [M0](../delivery/runtime-m0.md) · [M1](../delivery/runtime-m1.md) · [VM01](../delivery/personal-vm-vm01.md) · [R01](../delivery/connection-r01-e03.md)。
+
+### Current Deployment
+
+目前只有原 shared ECS 与新增的单用户 personal ECS 获得相关证据。Shared ECS 承载 Caddy、LibreChat、Mongo 和历史 M1 demo；personal ECS 承载 VM01 broker / runtime，当前已 economical stop。Routing 仍是固定单 owner / endpoint 配置；S2 / S3 的自动化尚未实现。当前状态以 VM01 交付为准。
+
+## Delivery Gates
+
+1. **Architecture baseline：** Main Diagram、component boundaries、state ownership、multi-user walkthrough 与 status mapping 齐全。本轮 DOC02 只完成文档范围。
+2. **Durable task foundation：** 接收后不丢 task；可查同一 task、cancel、重复投递去重；checkpoint 与 side-effect state 分开。
+3. **On-demand single-user lifecycle：** experiment 验证 stop → wake → 原 files / task 可读 → scheduled execution → idle stop；记录 cold start、运行费用和失败分支。
+4. **Two-user isolation：** 两个真实用户动态 route 到各自 VM，files / memory / credentials / approvals 互不可见；取消、撤权和接管正确。
+5. **Personal Agent capability：** Browser、memory、connectors 与真实业务结合；按 PRD 完成本人和朋友取餐。M1–M4 的既有 gate 继续有效。
+6. **Production capacity / operations：** 定义 workload、SLO、RPO / RTO 和预算；验证 1,000 synthetic owners、20 active environments、overflow queue、restart / restore、rollout / rollback、tenant isolation 与实际成本。
+
+这些 gate 表达依赖，相关任务在 Implementation Plan 细化。运行实验前建立 ledger；本轮未启动新 VM、未执行云端变更或 capacity test。
+
+## Engineering Effort Estimate
+
+**范围提示（2026-10-28）：以下保留原较广范围估算，尚未按 ADR 0005 的精简首版重新拆解。140–240h 不作为当前上线排期；也没有证据承诺更小的新总工时。当前顺序、首轮 timebox 与重估节点见 [Implementation Plan](../delivery/implementation-plan.md)。**
+
+估算日期：2026-10-28。依据本文件 Implementation Status、[Implementation Plan](../delivery/implementation-plan.md)、M1 / VM01 / R01 现有实验记录。以下均为**从当前状态起的增量有效工程小时**，包含 AI 辅助实现、人工 review、测试、部署和 Debug；外部等待另计。属于工程判断，尚未用项目实际开发速度校准，区间没有统计置信度含义。
+
+| 阶段 | 交付范围 | 新增投入 | 从现在起累计 |
+| --- | --- | --- | --- |
+| 阶段一：10 个模块基本骨架 | S1–S6 / P1–P4 的最小实现，打通 durable intake → routing / wake → execution → result；覆盖基本 owner check、持久化、去重和可见失败状态 | **50–80h** | **50–80h** |
+| 阶段二：少量真实用户基本可用 | Browser / memory / connector 与真实业务结合；双用户独立环境、订单确认、关键失败恢复和端到端验收，目标承接 PRD 的本人及朋友真实取餐 | **90–160h** | **140–240h** |
+
+**建议排期：骨架按 60–70h 安排，基本可用按累计约 180h 做预算，保留到 240h 的空间。** 以上阶段用于工时估算；实际交付继续按既有 M1–M4 和 Delivery Gates 验收。安全前置条件随相应能力一起交付。
+
+### Assumptions and Scope
+
+- 继续复用 LibreChat、LangGraph JS、既有 ECS 与部署脚本；shared modules 初期合并部署，个人环境沿用同一 ECS 的 start / stop，暂不扩展 replacement / migration。
+- Coding Agent 高效承担常规实现和检查；发起者及时参与架构决策、登录授权、真实业务确认与验收。人工 review 和联调计入工程时间。
+- “基本可用”指受邀少量用户可完成一个真实业务闭环，task state 可保存，关键权限和用户隔离有效，常见故障有明确恢复方式。具体产品验收以 [PRD](../product/prd-v0.1.md) 为准。
+- 1,000-user production、20 active environments 容量测试、完整安全加固、生产级备份恢复与运维另行估算；在这些 gate 通过前保留相应规模与可靠性边界。
+
+### Main Uncertainties
+
+1. **VM lifecycle / recovery：** VM01 已验证单用户 VM 与正常重启后 completed task / artifact 保留；StopCharging 后 wake、running-task checkpoint、自动 idle stop 和启停期间新任务仍待验证。基础启停接线之后，还需处理 readiness、reconcile 和失败分支。
+2. **跨模块一致性：** Durable acceptance、重复投递去重、lease / fencing、approval 单次消费、cancel / revoke 和 unknown external outcome 横跨 S1–S4 / P1–P4；需联合验证，单独完成各模块无法证明整体可靠。
+3. **Browser / runtime 集成：** 现有 LangGraph 证据来自固定工具的合成报告；R01 是独立连接实验。通用 browser control、user takeover、profile 持久化、memory 与任务权限的结合仍待实现和验收。
+4. **真实瑞幸闭环的外部依赖：** 账号归属、托管规则、朋友首次连接、手机支付与订单恢复仍存在未知。140–240h 以连接路线成立、外部能力可支持验收为条件；若触发 R01 停止条件，应记录阻碍并重新评估路线，不能保证追加固定小时即可通过。
+
+此前讨论的骨架 40–70h、累计 90–160h 可作为顺利情况下的乐观目标，累计 125h 暂不作为预算基准。每天若有 8 小时有效工程时间，140–240h 对应约 18–30 个工作日；朋友测试、登录授权和外部依赖等待会增加日历时间。
+
+### Re-estimation Point
+
+完成 durable task foundation 与首个 on-demand lifecycle experiment（stop → wake → 原 state 可读 → scheduled execution → idle stop）后，按实际投入、失败分支和剩余 gate 重新估算。后续更新保留本次估算日期与调整理由，避免将预估工时写成已完成证据。
+
+## Document Ownership and Maintenance
+
+- 本文件维护唯一 platform architecture 和 Main Diagram。其他文档链接它；导出的 SVG / PNG / HTML 是可再生 view，不另建手工维护的 architecture。
+- [Technical Design](technical-design.md#system-architecture) 是瑞幸业务 detail view；[Security Design](security-design.md) 是专项 threat / control detail，后续需要补齐 platform threat model。
+- [Muse Research](../research/meta-muse-architecture.md)保存外部事实；本文件中的 Shared Control Plane 是我们自己的 design。
+- Architecture change 写 ADR；候选实现写 experiment；实现进展写 delivery，并更新上面的 component evidence snapshot。重大变更时保留旧 ADR / experiment 的历史。
+
+<a id="m0-a--组件运行位置基线"></a>
+### M0-A · Historical Baseline Reference
+
+2026-10-26 的 M0-A 建立了 Client / Shared Platform / Per-user VM / Trusted Services / Persistent Storage 的位置基线；原证据见 [M0-A validation](../delivery/validation-log.md#m0-a--组件运行位置文档)。2026-10-28 DOC02 将该基线统一为本文件的 fleet-level Main Diagram 和 Component Boundaries，保留本 anchor 兼容原链接。M0-B / M1 / VM01 的失败与结果分别保留在原 experiment / delivery 文档中。

@@ -1,5 +1,19 @@
 # Personal Agent
 
+2026-10-31 Hermes E07 recorded: local invited-user portal, trusted A/B routing, two real browser chats and persistence checks passed; 11 automated cases passed. Local model budget 48/50. Web OAuth is prepared with synthetic checks; real client/consent, per-tenant MCP integration, physical-phone and friend onboarding remain open. [E07 record](docs/delivery/hermes-reuse-spike.md#e07--local-trusted-portal-and-mobile-layout).
+
+2026-10-31 Hermes personal cloud interface delivered: authenticated HTTPS web chat on the existing second VM, real qwen3.8-27b browser reply, automatic service startup and controlled restart verified. Phone-sized layout checked; physical phone use remains unverified. [Deployment record](docs/delivery/hermes-cloud.md).
+
+2026-10-30 Hermes E06完成：本人Google只读OAuth、真实token刷新、日历列表与未来7天事件查询通过；Hermes经MCP返回2个日历，另一tenant访问401、写方法405。累计46/50次模型调用。真实朋友首连和产品入口仍待验收。[记录](docs/delivery/hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E05：官方同revision镜像双独立容器36项隔离检查及本人memory/合成MCP通过；总43/50次调用。E06 Google Calendar只读OAuth入口已在Chrome准备，待本人Google条款与Desktop client确认，真实Calendar尚未读取。[记录](docs/delivery/hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E04：17/30次调用完成固定ISO时间自然语言创建/取消、取消到期零执行、gateway停机跨到期后补执行一次、重启前后幂等重放与冲突409；限定gate通过，路线继续验证、未采用。[记录](docs/delivery/hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E03：正式gateway模型到期执行/本地结果通过，memory自然语言删除后新会话不再召回，Web中文聊天通过；90秒相对时间自然语言创建失败，手机布局粗糙，自然语言取消与双用户安全仍待验。[记录](docs/delivery/hermes-reuse-spike.md)。
+
+2026-10-30 Hermes：充值后qwen3.8-flash连通，真实文件、跨新进程memory保存/修改召回、自然语言cron创建通过；测试提醒已取消、memory已删除。原版安装、Dashboard HTTP200、no-agent定时脚本通过；完整模型到期投递/手机/双用户隔离仍未验证，路线继续验证、未采用。见[执行记录](docs/delivery/hermes-reuse-spike.md)。
+
  an Agent That Can Actually get things done for you. 第一阶段以瑞幸咖啡到店自取为验证场景。
 
 开发名称：Personal Agent；目录：personal-agent；目标版本：v0.1。
@@ -7,6 +21,19 @@
 代码仓库：[mclin082-alt/personal-agent](https://github.com/mclin082-alt/personal-agent)（private）。GitHub 上传范围与云端接手说明见 [GitHub 交付](docs/delivery/github-handoff.md)。
 
 ## 当前状态
+
+2026-10-30 E04：LIA＋Qwen两条建任务请求均未创建，涉及工具选择与无效澄清。解析失败误报保护已局部修复，13项离线检查通过，完整G3仍失败；建议暂停当前组合，未采用。见[执行记录](docs/delivery/lia-reuse-spike.md)。
+
+
+2026-10-29：已完成 [开源复用方案、流程与验收](docs/design/open-source-reuse-plan.md)，用户已授权 [LIA 本地验证](docs/delivery/lia-reuse-spike.md)，本轮独立检查已完成、整体待验证。v4.1.0 已本地运行；G1、67 项基础子检查通过，完整 G2–G5 仍未验收，2026-10-30 Qwen 已连通，但自然语言建任务出现“声称成功、实际无记录”，G3 失败，下一步处理该问题及其余缺口；LIA 继续验证、未采用。候选对比见 [重选型调研](docs/research/personal-agent-repo-shortlist-2026-10-29.md)。
+
+2026-10-29 L01：既有两机云部署、跨VM task contract与restart、实际ChatUI查询已通过，新增模型调用0；已完成。详见 [L01交付](docs/delivery/task-foundation-l01.md)。L02未开始。
+
+2026-10-28 L01：durable task contract、deduplication、claim lease、cancellation、ownership 和 interruption → needs_review 已实现；本地 HTTP、固定镜像 LangGraph 和实际 ChatUI smoke 通过，真实模型调用 0。用户选择先交付本地结果、cloud deployment 下一轮做；L01 保持待验证。刚刷新确认两台云 VM 均 stopped，未启动或修改云服务。[L01 交付](docs/delivery/task-foundation-l01.md)；[当前计划](docs/delivery/implementation-plan.md)。下方状态按历史日期保留。
+
+2026-10-28 交付顺序更新：先可信任务基础，再单用户瑞幸连接 / 只读、本人取餐、朋友独立取餐，最后最小自动启停与 20 并发验收，通过后开放最多 1,000 人注册。允许排队、较长启动与人工故障恢复。下一工作包是 L01；任务状态、依赖与排期见 [当前开发路线图](docs/delivery/implementation-plan.md#当前开发优先级与交付路线图2026-10-28)。本次仅文档更新。
+
+2026-10-28：任务包①独立个人 VM 可行性验证通过。原 ChatUI → 独立 ECS 完成合成报告并实际下载；重启后相同任务、文件与结果保留，模型调用仍为4次。验收后已节省停机，磁盘保留，原共享聊天服务运行。自动唤醒与调度暂未实现。[交付与费用边界](docs/delivery/personal-vm-vm01.md)、[操作入口](scripts/personal-vm/README.md)、[实验记录](docs/experiments/VM01-personal-vm.md)。
 
 2026-10-26 M1本轮最小云链路已完成：用户明确授权后，ChatUI → 共享ECS独立Runtime → 原会话结果 / 实际下载通过；关网页后台继续、匿名 / 错用户拒绝、基本执行隔离和C01保留通过。真实千问4次调用生成50元合成报告，demo保持在线。每用户独立VM、原M1阶段其余gate及完整Runtime最终选型仍未验证。见[M1交付与操作入口](docs/delivery/runtime-m1.md)、[M1 experiment与首次DNS失败](docs/experiments/M1-runtime.md)。下方为此前记录。
 
@@ -20,7 +47,9 @@
 
 ## 系统设计
 
-查看 [Personal Agent 整体系统架构](docs/design/system-architecture.md)，了解最小完整平台、1,000 注册用户 / 20 并发环境目标、个人环境生命周期和扩容路径。当前为架构草案，容量尚未验证，具体部署与技术路线待选型。
+**唯一 System Architecture：[docs/design/system-architecture.md](docs/design/system-architecture.md)。** 从 Main Diagram 看所有用户共用的 Shared Control Plane、各自的 Personal Environment 和 Persistent Storage；从 Implementation Status 看每个 component 的现有证据与剩余工作。
+
+当前 target 是 persistent personal environment + on-demand compute，面向 1,000 registered users / 初始 20 active environments。Automatic lifecycle 与 capacity 尚未验证；完整 task status 见 [Implementation Plan](docs/delivery/implementation-plan.md#当前看板)。
 
 [瑞幸 v0.1 技术设计](docs/design/technical-design.md#system-architecture)维护首个业务闭环的实现设计；[Meta Muse 架构研究](docs/research/meta-muse-architecture.md)维护外部事实、推断和未知项。
 
@@ -47,7 +76,7 @@ personal-agent/
 │   │   └── luckin-integration.md     # 瑞幸接入与授权验证
 │   ├── design/
 │   │   ├── README.md                 # Design 文档职责
-│   │   ├── system-architecture.md    # 平台整体架构草案
+│   │   ├── system-architecture.md    # 唯一 System Architecture / Main Diagram
 │   │   ├── technical-design.md       # 瑞幸 v0.1 业务技术设计
 │   │   └── security-design.md        # 安全设计与威胁模型
 │   ├── decisions/
@@ -89,7 +118,9 @@ AGENTS.md 面向参与开发的 coding agent，规定工作方式、项目约束
 
 ## 下一项任务
 
-C01已完成且保留。M1本轮最小云demo已交付，可[亲手操作验收](docs/delivery/runtime-m1.md)；具体修改、实际可核实费用和回退均已记录。M0-B云VM与正常报价、原M1阶段其余gate仍未通过。见[当前计划](docs/delivery/implementation-plan.md)。
+**L01已完成；下一工作包为L02单用户真实连接与只读，本轮未开始。** 下方专项记录保留现有证据及历史安排；当前顺序以 [Implementation Plan](docs/delivery/implementation-plan.md) 顶部为准。
+
+C01已完成且保留。M1本轮最小云demo已交付，可[亲手操作验收](docs/delivery/runtime-m1.md)；具体修改、实际可核实费用和回退均已记录。VM01已补齐独立VM和目录报价证据，原M1浏览器、memory等其余gate仍未通过。见[当前计划](docs/delivery/implementation-plan.md)。
 
 ### 瑞幸工作线的下一步（保留）
 

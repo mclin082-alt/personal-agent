@@ -16,6 +16,7 @@ services:
       M1_OWNER: '${M1_OWNER:?}'
     volumes:
       - ../../scripts/runtime-m1/broker.mjs:/experiment/broker.mjs:ro
+      - ../../scripts/runtime-m1/task-store.mjs:/experiment/task-store.mjs:ro
       - ../../scripts/runtime-m1/private/model.env:/secrets/model.env:ro
       - ../../scripts/runtime-m1/private/state:/state
     networks: [default, m1-execution]
@@ -34,6 +35,7 @@ services:
       WORKER_TOKEN: '${WORKER_TOKEN:?}'
     volumes:
       - ../../scripts/runtime-m1/worker.mjs:/experiment/worker.mjs:ro
+      - ../../scripts/runtime-m1/worker-contract.mjs:/experiment/worker-contract.mjs:ro
       - ../../scripts/runtime-m1/private/workspace:/workspace
     networks: [m1-execution]
     read_only: true

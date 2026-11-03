@@ -12,6 +12,8 @@ try {
  r=spawnSync('docker',['compose','--env-file','app/chat/.env','--env-file','scripts/runtime-m1/private/m1.env','-f','app/chat/compose.yaml','-f','app/chat/compose.cloud.yaml','-f','scripts/runtime-m1/compose.yaml','config','--format','json'],{cwd:dir,encoding:'utf8'});assert.equal(r.status,0,'compose config');
  const c=JSON.parse(r.stdout),runtime=c.services['m1-runtime'],broker=c.services['m1-broker'];
  assert.deepEqual(Object.keys(runtime.networks),['m1-execution']);assert.equal(c.networks['m1-execution'].internal,true);
+ assert.ok(broker.volumes.some(v=>v.target==='/experiment/task-store.mjs'));
+ assert.ok(runtime.volumes.some(v=>v.target==='/experiment/worker-contract.mjs'));
  assert.equal(runtime.environment.MODEL_API_KEY,undefined);assert.equal(runtime.environment.BRIDGE_TOKEN,undefined);
  assert.equal((runtime.volumes??[]).some(v=>v.target==='/secrets/model.env'),false);
  assert.equal((broker.ports??[]).length,0);assert.equal((runtime.ports??[]).length,0);assert.equal((c.services.api.ports??[]).length,0);
@@ -19,7 +21,7 @@ try {
  assert.equal(c.services.api.volumes.find(v=>v.target==='/app/librechat.yaml').source,dir+'/scripts/runtime-m1/private/librechat.yaml');
  assert.equal(c.services.api.environment.MODEL_API_KEY,'synthetic-unused');
  assert.equal(c.services.mongodb.volumes[0].source,'chat-mongo');
- const yaml=readFileSync(dir+'/scripts/runtime-m1/private/librechat.yaml','utf8');assert.ok(yaml.includes('name: Qwen')&&yaml.includes('name: M1Runtime')&&yaml.includes('modelSelect: true'));
+ const yaml=readFileSync(dir+'/scripts/runtime-m1/private/librechat.yaml','utf8');assert.ok(yaml.includes('name: Qwen')&&yaml.includes('name: M1Runtime')&&yaml.includes('modelSelect: true')&&yaml.includes("Idempotency-Key: '{{LIBRECHAT_BODY_MESSAGEID}}'"));
  results.push({check:'Synthetic prepare and Compose merge preserve Qwen/Mongo, replace only config mount; runtime internal network and no key; no new public ports',result:'PASS'});
  writeFileSync('docs/delivery/evidence/m1/config-check.json',JSON.stringify({date:new Date().toISOString(),scope:'static-synthetic-compose-only-not-cloud-enforcement',results},null,2));
  console.log(JSON.stringify(results));

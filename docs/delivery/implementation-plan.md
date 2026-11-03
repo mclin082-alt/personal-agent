@@ -1,30 +1,105 @@
 # Implementation Plan · v0.1
 
+2026-10-31 HC03 · Personal cloud iCloud Calendar: blocked on Apple authentication. User confirmed a fresh app-specific password; direct server PROPFIND returned HTTP 401 on both endpoints. No known verified alternate email; retries stopped and sanitized Apple Support draft prepared. Connector remains disabled; full read/write and Mac-offline acceptance remain open. [Record](hermes-cloud.md#hc03-latest-result--fresh-password-rejected-2026-10-31).
+
+2026-10-31 HC04 · Personal cloud WeChat connection: in progress, native Weixin QR login requested on the existing VM; waiting for the user's scan/confirmation. Browser safety policy blocked automatic opening of the QR page. Owner access settings and real DM/reply remain unverified. [Record](hermes-cloud.md#wechat-connection--hc04).
+
+2026-10-31 Hermes E07 recorded: local invited-user portal, trusted A/B routing, two real browser chats and persistence checks passed; 11 automated cases passed. Local model budget 48/50. Web OAuth is prepared with synthetic checks; real client/consent, per-tenant MCP integration, physical-phone and friend onboarding remain open. [E07 record](hermes-reuse-spike.md#e07--local-trusted-portal-and-mobile-layout).
+
+2026-10-31 HC01 · Hermes personal cloud interface: completed for single-user web access. Existing second VM now has authenticated HTTPS, actual browser/model reply, retained conversation, enabled services and controlled restart evidence. Phone-sized layout checked; physical phone use and full VM reboot unverified. [Record](hermes-cloud.md).
+
+2026-10-30 Hermes E06完成：本人Google只读OAuth、真实token刷新、日历列表与未来7天事件查询通过；Hermes经MCP返回2个日历，另一tenant访问401、写方法405。累计46/50次模型调用。真实朋友首连和产品入口仍待验收。[记录](hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E05：官方同revision镜像双独立容器36项隔离检查及本人memory/合成MCP通过；总43/50次调用。E06 Google Calendar只读OAuth入口已在Chrome准备，待本人Google条款与Desktop client确认，真实Calendar尚未读取。[记录](hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E04：17/30次调用完成固定ISO时间自然语言创建/取消、取消到期零执行、gateway停机跨到期后补执行一次、重启前后幂等重放与冲突409；限定gate通过，路线继续验证、未采用。[记录](hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E03：正式gateway模型到期执行/本地结果通过，memory自然语言删除后新会话不再召回，Web中文聊天通过；90秒相对时间自然语言创建失败，手机布局粗糙，自然语言取消与双用户安全仍待验。[记录](hermes-reuse-spike.md)。
+
+2026-10-30 Hermes：充值后qwen3.8-flash连通，真实文件、跨新进程memory保存/修改召回、自然语言cron创建通过；测试提醒已取消、memory已删除。原版安装、Dashboard HTTP200、no-agent定时脚本通过；完整模型到期投递/手机/双用户隔离仍未验证，路线继续验证、未采用。见[执行记录](hermes-reuse-spike.md)。
+
+## LIA-SPIKE01 · LIA 原版本地验证（2026-10-29）
+
+状态：**待验证**。LIA v4.1.0 已在本地构建/运行，G1 通过；67 项基础子检查通过，覆盖双账号基础隔离、数据重启保留、memory CRUD 与后台提醒归档。G2/G4/G5 仍有未覆盖项，G3 因模型未配置而未验证；完整 G1–G5 未通过。软件源连接/OOM 与测试输入修正均有记录，源码 tracked diff 为空。2026-10-30 E03：用户更新 key 后 Qwen 真实回答通过；六项槽位配置适配后自然语言任务仍失败：重复澄清，或宣称创建但后台无任务。G3 标失败，G4 仍缺 Gemini embeddings；阶段 A 未通过，路线未采用。见[实验记录](../experiments/LIA-reuse.md)、[交付记录](lia-reuse-spike.md)。下一步以本项为准，既有瑞幸路线记录保留。
+
+## REUSE-DOC01 · 开源复用方案（2026-10-29）
+
+状态：**已完成（文档范围）**。用户要求先交付复用方法、实施流程和验收标准，见 [开源复用方案](../design/open-source-reuse-plan.md)。下一项是 LIA 原版本地 spike：仅做过本机预检，Docker socket 访问受 sandbox 限制；尚未 clone/构建/启动 LIA，候选未采用。当前新方向先按此方案验证；下方瑞幸路线与既有交付保留，正式采用后通过 ADR 同步路线和架构。
+
+## Prioritized Roadmap · 当前开发优先级与交付路线图（2026-10-28）
+
+本节是当前执行顺序，优先于下方历史“下一步”与 M0–M4 的排列。专业名称：**Prioritized Roadmap（按优先级排列的交付路线图）**。任务依赖决定先后；原 milestone 用于能力与证据追踪，不要求先完成整个平台骨架再做业务。
+
+**上线目标：真实支持 1,000 用户注册、20 个用户环境同时执行。** 首版允许排队、较长 cold start、明确失败及人工恢复；用户归属、凭证保护、订单确认与防重复外部操作保持正确。先完成本人及朋友闭环，再通过容量验收开放注册。依据：[ADR 0005](../decisions/0005-launch-priorities.md)；产品范围见 [PRD](../product/prd-v0.1.md#上线规模与体验边界)。
+
+| 顺序 / ID | 交付内容 | 完成条件 | 依赖 / 当前状态 |
+| --- | --- | --- | --- |
+| 1 · L01 可信任务基础 | 在现有 ChatUI / broker / runtime 上补持久任务契约；可信 user_id、稳定 task_id、原子领取与去重、查询、取消及明确失败状态 | 接收确认前已落盘；刷新 / 正常重启可查同一任务；重复提交 / 领取不重复执行；匿名和错用户拒绝；取消阻止后续动作；中断任务标记待核查，不盲目重放 | 已完成；2026-10-29本地与云端最小acceptance、实际ChatUI查询通过，新增模型0次；见 [L01执行记录](task-foundation-l01.md) |
+| 2 · L02 单用户真实连接与只读 | 补 R01 账号归属、托管规则等路线证据；将专用连接入口接入可信会话和凭证存储；查询真实门店 / 商品，支持断开 | 用户手机自行登录，无需 Token / 配置；归属有证据；凭证不进入模型；只读成功；断开后停止后续调用。官方撤销能力与限制有结论 | L01；待开始；R01 本身仍进行中，停止条件沿用原 ledger |
+| 3 · L03 本人真实业务闭环 | 基础 memory 的记住 / 修改 / 删除与跨聊天使用；选店选品、订单预览、快照确认、单次提交、本人支付、官方查单与结果恢复 | P03–P09 相关安全检查通过；订单变化重新确认；超时不明保留待核查；本人完成真实取餐并留脱敏证据 | L02；待开始；承接 D04–D07 / S01–S06 / V01 |
+| 4 · L04 朋友独立闭环 | 可信用户到本人 environment 的映射；两人独立连接、files / memory / credentials / approval 隔离；朋友手机首次使用与取餐 | 错用户访问和伪造 owner 拒绝；朋友从首次注册 / 连接独立完成，不代配凭证；目标手机适配有记录 | L03；待开始；承接 M2 / V02；本人阶段也必须拒绝所有其他账号访问 |
+| 5 · L05 最小 20 并发平台 | Lazy provisioning、持久 queue、单 dispatcher、每用户一项执行、20 个 active 名额、按需启停、owner routing、基础预算 / 健康检查 / 备份 | stop → wake 后原数据可读；启动 / 停机期间任务不丢；starting / running / warm idle 都计入容量；容量满时排队 / 可取消；失败不串用户、不产生双 active writer | L04；待开始；先写 lifecycle experiment，沿用 dedicated ECS 候选 |
+| 6 · L06 容量与发布验收 | 1,000 synthetic owners、20 个真实独立环境同时执行代表性任务、overflow、重启 / 备份恢复、费用和 provider quota / 模型限流验证 | 第 21 个正确排队，释放后继续；资源归属 / 下载 / 凭证 / approval 隔离；故障后无重复外部操作；有资源预算、部署版本和人工恢复说明；容量测试不批量创建真实订单 | L05；待开始；通过后才开放最多 1,000 人注册 |
+
+**L01已完成（2026-10-29）**：既有云部署、跨VM contract / restart和实际ChatUI查询通过。L02未开始。历史执行安排保留在专项记录。
+
+### 排期与重估
+
+L01 本轮按用户要求缩短为最小 implementation + focused smoke；本地结果已交付。以下 6–8h 是此前首轮 timebox，不要求耗满；云端应用已于2026-10-29完成，包含登录等待与跨对话中断。
+
+当前采用依赖驱动排期，暂不写未经拆解的上线日期。L01、L02 各以 **一个工作日的有效工程投入（约 6–8h）为首轮 timebox**，用于形成可审查交付或明确阻碍；这不是保证在 timebox 内完成的工期。到边界保留结果、更新剩余任务，不为赶时间跳过 gate。需要新 experiment 时执行前记录 hypothesis、成功 / 停止条件及投入边界。
+
+完成 L01 并取得 L02 的路线结论后，按实际投入拆解 L03–L06，更新剩余工程小时、用户参与点与日历排期。连接路线不成立时先记录阻碍、重审业务路线；不继续堆平台能力来替代业务验证。原架构累计 140–240h 是较广范围的历史估算，不能直接套用本轮精简发布范围，也未被新的已验证估算替代。
+
+### 首版实现边界
+
+- Shared modules 合并部署；先复用现有数据库保存 queue / registry / task state，具体原子性与恢复通过实现检查；一个 dispatcher，按 FIFO 调度，每用户一项执行。
+- 保留每用户独立 execution boundary、持久 workspace / memory、受保护的 credentials / browser profile；注册时仅创建账号，首次任务才分配环境。磁盘保留成本单独预算。
+- 自动唤醒和空闲停机在 L05 实现；定时任务、外部 event trigger、复杂 fairness / priority、自动迁移 / 替换、无感升级、多副本高可用及通用执行中自动恢复后移。
+- 首版中断后允许显示失败 / 待核查并由人工恢复；持久任务、操作记录、审批单次消费、并发锁及必要 fencing / ownership 校验随能力交付，不能后移。
+- 备份、基本告警 / 健康、脱敏日志、model budget / rate limit 和发布回退保留最小实现；复杂运营后台与精细计费后移。
+
+当前L01本地与云端acceptance均已通过，两台VM恢复节省停机；L02–L06尚未开工。C01、M1、VM01、R01 的既有运行证据与未通过项保留。
+
+## DOC02 · Multi-user System Architecture（2026-10-28）
+
+状态：**已完成（文档范围）**。检查记录见 [DOC02 validation](validation-log.md#doc02--multi-user-system-architecture)。唯一 architecture 入口为 [System Architecture](../design/system-architecture.md)。本轮重组为一张 fleet-level Main Diagram，明确 Shared Control Plane、User A / B / C 的不同 lifecycle、Persistent Storage、state authority、component evidence 和 production gates；新增 [ADR 0004 · Proposed](../decisions/0004-multi-user-control-plane.md)。
+
+本轮范围为设计和文档；没有执行新云实验。Automatic start/stop、multi-user routing、scheduler 和 capacity 仍未实现或验证。当前 runtime milestone 进度见下方 Roadmap；DOC02 不关闭 M1–M4。
+
+2026-10-28 补充：工程工时估算已写入 [Architecture · Engineering Effort Estimate](../design/system-architecture.md#engineering-effort-estimate)，包含阶段范围、预算、前提、外部依赖与重估节点；本次文档更新已完成，运行验收状态不变。检查见 [估算文档记录](validation-log.md#estimate01--工程工时估算文档)。
+
+## 当前执行：VM01 独立个人 VM（2026-10-28）
+
+任务包①状态：**已完成**。独立ECS通过原ChatUI完成一次合成任务，4次真实模型调用，实际下载通过；正常重启后原任务complete、报告和artifact哈希不变，调用数保持4次。随后对新VM执行节省停机，保留40GiB磁盘，原共享ECS运行。
+
+[交付与验收证据](personal-vm-vm01.md) · [操作入口](../../scripts/personal-vm/README.md) · [实验与失败记录](../experiments/VM01-personal-vm.md)。本轮只关闭独立VM可行性任务，自动唤醒、调度、执行中恢复、浏览器、memory及原M0/M1其余gate未验收。
+
 ## GitHub 交付（2026-10-27）
 
 GH01 已完成：项目已初始化 Git 并上传 private repository [mclin082-alt/personal-agent](https://github.com/mclin082-alt/personal-agent)，默认分支 main；凭证、private / work、原始 evidence 与部署包留本地。检查、范围及云端接手限制见 [GitHub 交付](github-handoff.md)。Codex Cloud environment 尚未配置，夜间开发任务尚未启动；M0—M4 状态不变。
 
 ## Roadmap 总览
 
-更新：2026-10-26。这里是当前路线与进度总览；下方保留专项任务和历史记录。
+更新：2026-10-28。这里是当前路线与进度总览；下方专项执行章节按日期保留历史，当前状态以上方最新交付及本节为准。
 
 **我们要做什么：** 用户通过网页 ChatUI 发任务，Personal Agent 在云端个人环境里使用工具、操作浏览器、后台执行，并保存结果。v0.1 的终点是你先完成瑞幸真实取餐，再让朋友用自己的账号，从首次连接开始独立完成。
 
-**已经做了什么：** LibreChat 登录、聊天、历史记录和双账号聊天隔离已验证；ChatUI → 云端 runtime → 后台执行 → 重开查结果 → 下载报告的最小链路已通过。当前 demo 使用共享 ECS 中的独立容器，任务是合成数据报告；每用户独立 VM 和真实业务执行仍待验证。
+**已经做了什么：** LibreChat 登录、聊天、历史记录和双账号聊天隔离已验证；ChatUI → 云端 runtime → 后台执行 → 重开查结果 → 下载报告的最小链路已通过。当前 demo 使用共享 ECS 中的独立容器，任务是合成数据报告；单用户独立VM已由VM01补证；双用户独立环境和真实业务执行仍待验证。
 
 | Milestone | 要交付什么 | 怎么验收 | 当前进度 |
 | --- | --- | --- | --- |
-| M0 · 架构与复用验证 | 明确 Client / Server、组件位置、LibreChat 与 runtime 的复用方式、资源与成本 | 架构边界清楚；最小模型 / 工具循环跑通；个人 VM 和正常价格有证据 | 进行中：位置文档、本地循环与成本模型已交付；个人 VM、正常报价和完整 Runtime 最终选型待验证 |
-| M1 · 单用户云端 Agent | ChatUI 接入个人云 VM，支持工具 / 受限浏览器、任务结果与文件、基础 memory | 网页发任务，离开后继续，重开看同一结果并下载；个人 VM 的执行区与可信侧隔离；明确保存的偏好在新聊天生效 | 进行中：最小云端链路已通过；个人 VM、浏览器、基础 memory 及正式任务契约等原阶段 gate 未完成 |
+| M0 · 架构与复用验证 | 明确 Client / Server、组件位置、LibreChat 与 runtime 的复用方式、资源与成本 | 架构边界清楚；最小模型 / 工具循环跑通；个人 VM 和正常价格有证据 | 进行中：位置文档、本地循环与成本模型已交付；VM01补齐单用户独立VM和目录报价；完整 Runtime 最终选型待验证 |
+| M1 · 单用户云端 Agent | ChatUI 接入个人云 VM，支持工具 / 受限浏览器、任务结果与文件、基础 memory | 网页发任务，离开后继续，重开看同一结果并下载；个人 VM 的执行区与可信侧隔离；明确保存的偏好在新聊天生效 | 进行中：最小云端链路及单用户独立VM已通过；浏览器、基础 memory 及正式任务契约等原阶段 gate 未完成 |
 | M2 · 双用户与真实服务 | 两个独立个人环境、各自服务连接、凭证管理、操作确认与用户接管 | 两人分别连接自己的服务并完成只读任务，数据 / 文件 / 凭证互不可见；需确认的操作受后端约束，接管期间 Agent 暂停观察和控制 | 待开始；已有 R01 云浏览器登录与只读实验可复用，完整连接验收尚未通过 |
 | M3 · 可靠后台与成本控制 | 环境启停、持久化、任务调度、故障恢复、取消和用量记录 | VM 停止 / 重启后数据保留；中断任务按状态恢复且不重复外部动作；取消后停止后续执行；空闲费用与用量可核实 | 待开始 |
 | M4 · 两人真实瑞幸闭环 | 选店选品、订单确认、本人付款、结果恢复与取餐 | 你先真实取餐；朋友从首次登录 / 连接自己的账号开始独立完成，全程不接触 Token 或配置 | 待开始 |
 
 安全校验、持久化和基础恢复从 M1 开始，M2 / M3 逐步补齐；表中阶段不会推迟必要的安全前置条件。每阶段以实际证据验收，最小 demo 通过不等于整个阶段完成。M0 / M1 存在交叉验证，剩余 gate 继续保留。
 
-**下次继续从哪里开始：** 先验证一个独立个人云 VM，复用当前最小任务链路，确认 ChatUI 连接、执行区 / 可信侧隔离，以及停止后数据保留、重启后结果可读；同时核实该资源正常价格。再补 M1 剩余能力，之后扩展到双用户。当前仅整理文档，不启动新实验或变更云资源。
+**下次继续从哪里开始：** 按顶部 [当前开发优先级与交付路线图](#当前开发优先级与交付路线图2026-10-28)L01已完成，下一工作包是L02单用户真实连接与只读。自动 lifecycle 与 20 并发在两人业务验收后实施；原 M0–M4 能力缺口保留追踪。
 
-证据入口：[C01 基础聊天](cloud-chat-c01.md) · [M0 验证](runtime-m0.md) · [M1 云端 demo 与剩余项](runtime-m1.md) · [R01 服务连接实验](connection-r01-e03.md)。下方 P0—P6 与 D / R / V 任务保留为瑞幸业务的细化清单，整体推进顺序以上方 M0—M4 为准。
+证据入口：[C01 基础聊天](cloud-chat-c01.md) · [M0 验证](runtime-m0.md) · [M1 云端 demo 与剩余项](runtime-m1.md) · [R01 服务连接实验](connection-r01-e03.md)。下方 P0—P6 与 D / R / V 任务保留为瑞幸业务的细化清单，整体推进顺序以顶部 L01–L06 为准。
 
 ## 当前执行：M1 · 最小云端链路（2026-10-26）
 
@@ -60,10 +135,11 @@ M0 整体状态：进行中。M0-A文档完成，M0-B本地接口 / runtime必�
 
 | 你想知道什么 | 现在的答案 | 去哪里看 |
 | --- | --- | --- |
-| 我现在应该做什么？ | 本轮工作已收尾；下次先验证独立个人 VM 并核实正常价格 | [Roadmap 总览](#roadmap-总览) |
-| 我现在在哪个阶段？ | M1 单用户云端 Agent 进行中：最小 demo 通过，M0 仍有 VM / 成本等未完成 gate | [Roadmap 总览](#roadmap-总览) |
-| 我已经做了什么？ | C01 基础聊天与双账号隔离、D01 本地底座、M0 本地循环和 M1 最小云端任务链路通过 | [C01 执行记录](cloud-chat-c01.md)；[M0](runtime-m0.md)；[M1](runtime-m1.md) |
-| 我还要做什么？ | 独立个人 VM、M1 剩余能力、双用户真实服务、可靠后台，最后两人真实瑞幸闭环 | [Roadmap 总览](#roadmap-总览)；[工作清单](#工作清单) |
+| 唯一 System Architecture 在哪里？ | Main Diagram、component boundaries、multi-user flows 与 evidence snapshot 都在同一文件 | [System Architecture](../design/system-architecture.md) |
+| 我现在应该做什么？ | L01 本地通过；下一轮 cloud deployment / smoke 后进入 L02；按 L01–L06 推进 | [Roadmap 总览](#roadmap-总览) |
+| 我现在在哪个阶段？ | M1 进行中：最小云任务链路、单用户 VM 已通过；M0 完整 runtime 验收仍未关闭 | [Roadmap 总览](#roadmap-总览) |
+| 我已经做了什么？ | C01 双账号聊天、M0 本地循环、M1 云任务链路、VM01 独立 ECS / 正常重启保留 / 手动 economical stop | [C01](cloud-chat-c01.md)；[M0](runtime-m0.md)；[M1](runtime-m1.md)；[VM01](personal-vm-vm01.md) |
+| 我还要做什么？ | M1 剩余能力、multi-user routing / isolation、automatic lifecycle、可靠后台、两人真实瑞幸闭环及 production capacity / operations | [Architecture gates](../design/system-architecture.md#delivery-gates)；[Roadmap](#roadmap-总览) |
 | 什么阻碍了下一步？ | C01 没有剩余阻碍；瑞幸工作线的账号归属、官方撤销、托管规则及朋友独立连接仍缺证据，订单恢复也待后续 | [当前主要阻碍](#当前主要阻碍) |
 
 使用方法：日常进度以本文件为入口。任务开始时把状态改为 `进行中`；实现完成后改为 `待验证`；完成条件通过并在 Validation Log 留下证据后改为 `已完成`。探索性任务的每次尝试写入 experiments；一次尝试失败时，若仍有合理候选，本任务保持 `进行中`。阶段表的状态随所属任务和 exit gate 更新。
@@ -138,7 +214,9 @@ R01：负责人 Codex，开始日期 2026-10-24。项目发起者完成手机号
 | B04 | 产品 authentication method 尚未选择 | D02 核实底座后，为两人试用选定并验证一种可信登录方式；不限定手机号或邮箱 |
 | B05 | 瑞幸连接或手机支付是否要求手机号、目标手机环境是否适配未知 | 在 R01 与 D06 分别记录外部要求并用目标环境实测 |
 
-## 下一动作
+## 瑞幸工作线历史下一动作（2026-10-25）
+
+当前执行顺序见顶部 L01–L06。以下保留当时记录。
 
 2026-10-25当前结果：真实ECS公网HTTPS/WSS、Android官方登录、自动凭证交接、auth context关闭后的真实门店只读及断开清理已验证。Tailscale路线已搁置卸载；worker/Caddy已停止，ECS保留运行。优先补品牌侧账号归属、官方撤销与托管许可；修正主动关闭登录窗口后noVNC误报，再安排独立用户与iPhone复测。R01整体仍进行中，D02待开始；未创建订单、取消或付款。见[执行记录](connection-r01-e03.md)。
 
@@ -173,3 +251,9 @@ R01：负责人 Codex，开始日期 2026-10-24。项目发起者完成手机号
 本轮完成范围为文档整理：新增 [Muse 整体架构研究](../research/meta-muse-architecture.md) 和 [Personal Agent 平台架构草案](../design/system-architecture.md)，同步愿景、目录导航与瑞幸业务设计职责。平台方向与 1,000 注册用户 / 20 并发环境目标已获用户确认；具体技术选择、workload、容量与平台能力均未验收。
 
 文档任务 DOC01 已完成，静态检查与边界见 [验证记录](validation-log.md#doc01--平台架构文档基线)。本轮没有代码、云部署或运行测试；R01、D02 及业务阶段状态保持原有口径。平台建设的任务拆分及与瑞幸 v0.1 的阶段映射待后续规划。
+
+
+2026-10-30 LIA-E04：静态代码确认解析异常进入普通聊天的路径；本机 HTTP 验收审批被拒，新增模型调用0，未改源码/配置，G3保持失败。见 [执行记录](lia-reuse-spike.md)。
+
+
+2026-10-30 LIA-E04续：权限阻断解除；两条真实建任务请求均未创建，分别选错工具/无效澄清。16次模型请求记录；失败保护局部修复13项离线检查通过，完整G3仍失败，建议搁置当前组合。上游lint/unit因缺task未执行成功。见[执行记录](lia-reuse-spike.md)。

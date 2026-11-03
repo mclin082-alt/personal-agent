@@ -1,4 +1,8 @@
+2026-10-29：L01已应用既有云端并通过最小smoke，两台VM均恢复节省停机；下方2026-10-28 source update为历史状态。详见L01 delivery。
+
 # M1 · 最小云端链路候选
+
+2026-10-28 source update：当前代码已加入 [L01 task contract](../../docs/delivery/task-foundation-l01.md)，本地 acceptance 通过，**尚未更新云端 deployment**。新版需一起部署 task-store / worker-contract modules 和 Compose mounts，并生成 Idempotency-Key header。支持 `取消任务 <id>`；running 中断进入 needs_review。hard crash 的 writer lock 需先确认 broker 离线再人工处理。下面描述已部署的旧 M1 行为，原 JSON demo 的限制属于历史验收边界。
 
 状态：**本轮最小云端链路已通过验收，demo在线**。结果及限制见 [M1交付](../../docs/delivery/runtime-m1.md)。沿用 M0 的 LangGraph 候选，不代表完成 Runtime 选型。
 

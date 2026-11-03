@@ -4,8 +4,10 @@
 
 ## 本目录负责
 
-- [system-architecture.md](system-architecture.md)：平台整体架构、容量目标、个人环境生命周期、部署与扩容边界；当前为草案。
+- [open-source-reuse-plan.md](open-source-reuse-plan.md)：开源底座复用草案、LIA spike → 适配 → 微信 → 阿里云流程及工程验收；候选尚未采用。
+- [system-architecture.md](system-architecture.md)：唯一 platform System Architecture；维护 fleet-level Main Diagram、Shared Control Plane、Per-user Environment、state ownership、capacity 与 component evidence snapshot。当前为 target design，implementation status 以 delivery 为准。
 - [technical-design.md](technical-design.md)：瑞幸 v0.1 业务组件、数据流、接口、持久化与恢复，承接平台架构。
+- [task-contract.md](task-contract.md)：L01 single-broker durable task contract、request idempotency、claim lease、cancellation 与人工 recovery；本地通过，cloud deployment 待验证。
 - `security-design.md`：资产、信任边界、威胁、控制和验证要求。
 - 明确区分建议方案、已实现边界与验证状态。
 - 在 ADR 接受路线后同步目标设计；实现发现偏差时记录并回到 experiment / ADR。

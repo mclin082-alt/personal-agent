@@ -1,0 +1,40 @@
+diff --git a/apps/api/src/domains/agents/nodes/response_node.py b/apps/api/src/domains/agents/nodes/response_node.py
+index 4b1b55e..1272617 100644
+--- a/apps/api/src/domains/agents/nodes/response_node.py
++++ b/apps/api/src/domains/agents/nodes/response_node.py
+@@ -2979,6 +2979,19 @@ async def response_node(state: MessagesState, config: RunnableConfig) -> dict[st
+     """
+     state = await guard_sms_state(state)
+     run_id = run_id_of(config, "unknown")
++    # Failed analysis must not reach a generative reply that can claim an
++    # unperformed action succeeded. This also works after checkpoint round-trips.
++    mechanisms = get_qi_attr(state, "intelligent_mechanisms", default={}) or {}
++    if mechanisms.get("error"):
++        message = AIMessage(
++            content=get_error_fallback_message(
++                "ValueError", language=resolve_language(state.get("user_language"))
++            )
++        )
++        failure_update = {STATE_KEY_MESSAGES: [message]}
++        track_state_updates(state, failure_update, "response", run_id)
++        return failure_update
++
+     collection_preview = CollectionPreview()
+     document_preview = CollectionPreview()
+ 
+diff --git a/apps/api/src/domains/agents/services/query_analyzer_service.py b/apps/api/src/domains/agents/services/query_analyzer_service.py
+index 026c3a2..eea8cc0 100644
+--- a/apps/api/src/domains/agents/services/query_analyzer_service.py
++++ b/apps/api/src/domains/agents/services/query_analyzer_service.py
+@@ -894,6 +894,11 @@ class QueryAnalyzerService:
+                 connected_peers=connected_peers,
+             )
+ 
++            # Parsing failure is not a conversation intent. Preserve the failure
++            # through the existing fallback intelligence for the response boundary.
++            if analysis_result.raw_output and "error" in analysis_result.raw_output:
++                raise ValueError("Query analysis failed")
++
+             # Latency lot R3 (semantic_pivot_enabled=False): no pivot ran — the
+             # analyzer received the original query and produced its own English
+             # translation; feed it to the downstream English pattern-matching

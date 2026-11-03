@@ -1,9 +1,32 @@
 # Validation Log · v0.1
 
+## Hermes E07 · Local portal acceptance (recorded 2026-10-31)
+
+Checks performed 2026-10-30. Eleven automated cases passed, with synthetic credentials and no Google/model traffic from the test suite. Two additional real browser chats routed to isolated E05 A/B environments and returned distinct expected markers; runtime SQLite checks found each marker only in its intended environment. Login, reload and controlled portal restart retained the correct conversation. Local model counter: 48/50.
+
+390×844 browser emulation passed after moving chat above connection cards on mobile. Physical phone input/touch was not tested. Real Web OAuth and the new vault-to-Hermes MCP path remain unverified/unimplemented respectively. This does not close friend acceptance, cloud multi-user deployment, HC02 Android typing, or v0.1.
+
+Evidence: ignored `evidence/hermes-reuse/e07/real-routing.json`, `mobile-390.jpg`, `mobile-390-viewport.jpg`. Commands: `python3 scripts/hermes-portal/check.py`, Python compilation, and `node --check scripts/hermes-portal/app.js`. The initial SQL insert failure was corrected before the passing runs; history retained in the [experiment ledger](../experiments/Hermes-reuse.md#e07-implementation-and-observed-results). [Delivery and remaining work](hermes-reuse-spike.md#e07--local-trusted-portal-and-mobile-layout).
+
+
+2026-10-30 Hermes E06完成：本人Google只读OAuth、真实token刷新、日历列表与未来7天事件查询通过；Hermes经MCP返回2个日历，另一tenant访问401、写方法405。累计46/50次模型调用。真实朋友首连和产品入口仍待验收。[记录](hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E05：官方同revision镜像双独立容器36项隔离检查及本人memory/合成MCP通过；总43/50次调用。E06 Google Calendar只读OAuth入口已在Chrome准备，待本人Google条款与Desktop client确认，真实Calendar尚未读取。[记录](hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E04：17/30次调用完成固定ISO时间自然语言创建/取消、取消到期零执行、gateway停机跨到期后补执行一次、重启前后幂等重放与冲突409；限定gate通过，路线继续验证、未采用。[记录](hermes-reuse-spike.md)。
+
+2026-10-30 Hermes E03：正式gateway模型到期执行/本地结果通过，memory自然语言删除后新会话不再召回，Web中文聊天通过；90秒相对时间自然语言创建失败，手机布局粗糙，自然语言取消与双用户安全仍待验。[记录](hermes-reuse-spike.md)。
+
+2026-10-30 Hermes：充值后qwen3.8-flash连通，真实文件、跨新进程memory保存/修改召回、自然语言cron创建通过；测试提醒已取消、memory已删除。原版安装、Dashboard HTTP200、no-agent定时脚本通过；完整模型到期投递/手机/双用户隔离仍未验证，路线继续验证、未采用。见[执行记录](hermes-reuse-spike.md)。
+
 更新：2026-10-26。
 状态：C01 云端多用户 Chatbot 已完成；D01 已完成；R01 云浏览器连接路线验证进行中；联网搜索、memory、订单、付款及取餐未验证。
 
 文档职责：本文件只记录已经执行的验收、回归与真实运行，包括环境、预期、实际结果和脱敏证据。Hypothesis、失败路线处置和下一候选写入 [Experiments](../experiments/README.md)；计划中的检查不能写成已完成证据。完整边界见 [Delivery README](README.md)。
+
+## VM01 · 独立个人VM（2026-10-28）
+
+任务包①通过：原ChatUI提交合成任务、关闭网页后完成、查询与实际下载；正常重启新VM后同任务complete，模型调用保持4次，报告和artifact哈希不变，两次下载逐字节一致。控制台最终显示“已停止 / 节省停机模式”，原共享ECS运行。没有执行真实订单、自动唤醒、调度或执行中恢复。详细环境、失败、成本边界与ignored证据索引见[VM01交付](personal-vm-vm01.md)。
 
 ## 已完成的可行性验证
 
@@ -205,3 +228,110 @@
 必要鉴权、真实错用户UI403、执行容器无Key / 非root / internal网络 / 公网直连失败、原配置hash与权限 / 三个账号 / 两条既有本人会话保留通过。构造API查询的流式error诊断证据不足单独保留，由实际QA UI补足；未运行全套聊天回归 / 压测。ECS试用显示差0.030元、小时0.306元，模型最终账单未核实；不视为任务实付金额。demo保持在线。
 
 [交付与逐项证据](runtime-m1.md)。每用户独立VM、完整Runtime选型、生产故障恢复等仍未验证；本轮通过不关闭原M1阶段全部gate。
+
+
+## DOC02 · Multi-user System Architecture
+
+- 日期：2026-10-28；状态：已完成（文档范围）。
+- 交付：[唯一 System Architecture](../design/system-architecture.md)；一张 fleet-level Main Diagram、S1–S6 / P1–P4 component mapping、multi-user walkthrough、state authority、on-demand lifecycle、capacity 和 evidence snapshot；[ADR 0004](../decisions/0004-multi-user-control-plane.md)保持 Proposed。
+- 同步 README、Design README、Implementation Plan 的入口与当前看板；保留 M0-A anchor 和历史 experiment / delivery 记录。
+- 静态检查：5 份主文档的本地链接目标存在、Markdown fences 闭合；唯一 Mermaid main diagram 和所有 component IDs / 三个 user states / 历史 anchor 均存在；git diff --check 通过。
+- 未执行：Mermaid visual rendering（本地无 Mermaid renderer / Chromium，CDN DNS 不可达）、代码或云端运行测试、automatic lifecycle、multi-user isolation 和 capacity tests。Diagram 的 visual rendering 尚待实际 viewer 检查。
+- 结论：唯一 architecture 已整理并可供设计评审；本次未修改 runtime code 或云资源，M1–M4 的运行验收状态不变。
+## ESTIMATE01 · 工程工时估算文档
+
+- 日期：2026-10-28；状态：已完成（文档范围）。用户要求将本次工时估算写入 System Architecture。
+- 交付：[Engineering Effort Estimate](../design/system-architecture.md#engineering-effort-estimate)，记录从当前状态起骨架 50–80h、基本可用再加 90–160h、累计 140–240h；建议累计预算约 180h，保留至 240h。补充交付范围、估算前提、外部依赖、日历时间口径和重估节点；Implementation Plan 已链接本节与估算。
+- 静态检查：Python 检查 Architecture / Implementation Plan 的本地链接目标存在、Markdown fences 闭合、估算区间与唯一章节存在，通过；git diff --check 通过。估算属于工程判断，未以实际开发速度校准。
+- 未执行：代码测试、云部署、运行实验或真实业务验收；M1–M4 和现有实验状态不变。
+
+
+## PLAN01 · 首版优先级与发布范围调整
+
+- 日期：2026-10-28；状态：已完成（文档范围）。用户要求明确先做什么、第二件事及后续优先级，并写入项目文档；明确目标为 1,000 注册 / 20 并发，接受较慢体验、核心逻辑正确。
+- 交付：[Implementation Plan](implementation-plan.md) 顶部 L01–L06，包含交付顺序、依赖、状态、exit gates、首轮 timebox 与重估节点；[ADR 0005](../decisions/0005-launch-priorities.md)记录范围和顺序决策；PRD 增补规模与体验边界，Architecture 增补首版实现范围，README 同步当前入口，ADR 0004 标注后续顺序调整。
+- 静态检查：Python 检查六份修改 / 新建主文档的本地链接目标存在、Markdown fences 闭合、L01–L06 条目齐全，通过；git diff --check 通过。未验证 Markdown anchor 的 viewer 跳转或 Mermaid 渲染。
+- 原 140–240h 估算保留历史并标注范围不适用；L01 / L02 各一个有效工作日仅为首轮 timebox，没有宣称整体可在固定新工时内上线。完成基础与连接路线结论后重估。
+- 未执行：代码修改、运行测试、云端变更、真实连接 / 订单操作或容量验证。既有 C01 / M1 / VM01 / R01 状态保留，L01–L06 均待开始。
+
+
+## L01 · Task foundation 本地 acceptance（2026-10-28）
+
+负责人：Codex。实现 / 边界：[L01 delivery](task-foundation-l01.md)；路线与失败历史：[experiment](../experiments/L01-task-foundation.md)；选择：[ADR 0006](../decisions/0006-l01-single-broker-task-contract.md)。
+
+预期：durable acceptance、owner-scoped idempotency、atomic claim / lease、query / restart、cancel 和 interruption 不 replay。实际：本地 HTTP 8 组 PASS；固定 digest 镜像实际 LangGraph / ChatOpenAI + 三 tools PASS；临时真实 ChatUI / Mongo 的 UI 提交、refresh、查询与 API / broker / worker restart 后原 task / artifact 保留 PASS；实际 ChatUI HTTP clientRequestId 并发及 API restart 后重放只建一个 task PASS；必要 Compose / config checks PASS。
+
+原 UI task 调用数重启后保持4，artifact 与 workspace 字节一致。模型 transport 为 deterministic mock，真实推理 0 次。下载按钮显示 Downloaded；未单独核对浏览器文件字节。临时 Docker project、synthetic account / data 已清理，现有服务未重建。
+
+Evidence：`evidence/l01/local-smoke.json`、`container-smoke.json`、`ui-api-smoke.json`、`ui-smoke.json`、`chatui-result.png`、`chatui-after-restart.png`；均为 ignored 本地脱敏 / 合成 evidence。失败及 harness 修正保留于 experiment。
+
+用户选择先交付本地结果，cloud deployment 下一轮做。控制台刷新确认两台云 VM 均 stopped；本轮未启动 / 上传 / 修改云服务。因此 L01 状态为待验证，尚未关闭云端 gate。真实品牌 / 订单、automatic lifecycle、capacity 未执行。
+
+### 2026-10-29 续接：登录 blocker
+
+2026-10-28 已启动两台既有 VM，并分别完成 `/root/l01-backup-shared/original.tar.gz`、`/root/l01-backup-personal/original.tar.gz` 与 baseline 备份。共享 M1 原3个任务均 complete、累计12次调用，预算已满；个人 VM 原1个任务 complete、累计4次调用。未重置预算，未提交新 task，新增模型调用0。
+
+无凭证增量包经既有 Workbench 终端传输，两机 SHA256 均为 `edfbab3a60ce7f6d7d5d35bf2ac9fade5af63ee0af267eaced480a583972f3ef`。共享 deploy operator 返回 deployed，worker 保持停止；个人 deploy 在 Compose up 阶段失败，具体 Docker 原因尚未取得。源码已复制，不能视为部署成功。发现并补充 TLS proxy 转发 Idempotency-Key；本地语法及个人 VM Compose checks 通过。operator / stage 保存在本机 ignored `work/l01-cloud-stage/` 和两机 `/root/l01-stage/`。
+
+2026-10-29 重新打开控制台被重定向至阿里云登录页；旧 Workbench tabs 已关闭，当前无法重新核查 VM、完成 smoke 或恢复节省停机。需用户在浏览器登录既有阿里云账号。两台 VM 最后确认状态为运行中，**尚未确认停机，可能持续消耗额度**。恢复访问后优先检查运行状态、个人 VM Docker 错误与共享 worker 状态；完成验收或安全回退后恢复两台节省停机。L01 保持待验证，L02 未开始。
+
+### 2026-10-29 云部署续接结果（待最终 ChatUI 查询）
+
+阿里云登录恢复，核实两台实例仍运行。个人 VM 固定镜像为 dangling image；通过原 image ID `sha256:5b706bcee1ca154a1e2987303aaeca0eb27f97919cccee4bb604226c2f8abf61` 成功应用 L01，无拉取 / 升级。TLS ingress 需显式 restart 加载新增 Idempotency-Key forwarding；首次受控提交400，重启后用同一key复测通过，没有增加第二次操作。
+
+- 两套 broker 返回 `l01-v1`；旧任务、artifact / result、私有 env / workspace 与 baseline 一致；匿名401、wrong owner403、owner200。
+- 共享平台 → 个人VM私网TLS：可信证书成功，不受信证书拒绝，匿名401、wrong owner403。
+- 新合成任务 `cc150759-a51f-4212-bd0e-bfae4073ce98`：queued acceptance、相同key返回同ID、查询queued、取消→cancelled、同key不同内容409。worker保持停止直至取消，真实模型新增0次。跨机脚本结果保存在共享 `/root/l01-backup-shared/tls-smoke.json`。
+- 正常stop / up后两机snapshot比对通过：个人 `calls=4`、statuses complete/cancelled；共享 `calls=12`、三个complete。原ID、结果、artifact及workspace未变。两机 `/root/l01-backup-*/before-restart.json` 保留基线。
+- 共享公网IP已变为47.238.248.124；在原备份基础上仅修改.env的CHAT_DOMAIN / DOMAIN_CLIENT / DOMAIN_SERVER并重建API / Caddy，原credentials不更换。新HTTPS入口 `https://chat.47.238.248.124.sslip.io/` 实际浏览器成功加载登录页。此origin变化需要原用户重新登录。
+- 尚待：实际ChatUI内查询原任务 / cancelled任务，及结束恢复两台节省停机。L01保持待验证；不以跨机HTTP检查代替最终UI证据。未开始L02。
+
+### 2026-10-29 最终验收与收尾：通过
+
+用户原账号已登录。实际 ChatUI 选择 VM01Runtime / vm01-agent，`我的任务` 返回原task `2b5b7c26-bda4-4e73-bfd4-465d42c718e5` complete与新task cancelled；重开保存的聊天后仍可读。继续查询原ID，页面显示三工具步骤、原Markdown报告与50 CNY结果。证据：`evidence/l01/cloud-chatui-result.png`。查询不调用模型；本轮真实模型新增0次。
+
+控制台最终刷新确认两台既有实例均已停止；分别选中核实均为“节省停机模式”。磁盘、账号、credentials、state、workspace、备份保留。证据：`evidence/l01/cloud-economical-stop.png`；restart证据为同目录cloud-personal-restart.png和cloud-shared-restart.png。中断期间两机运行消耗未由自动lifecycle控制；本轮未核实逐项现金账单。
+
+L01-E02状态：通过；路线采用。L01 delivery与Implementation Plan标记已完成，L02未开始。Cloud running cancellation / hard-crash全面回归复用E01本地证据，本次新增cloud检查覆盖queued cancellation、跨机TLS与部署、正常restart和实际ChatUI查询。未提交Git、未创建订单或新增云资源。
+
+下次启动：个人VM使用原固定image ID缓存（无registry tag），并在源码变更后重启相关进程；若公网IP改变，先核查并增量更新HTTPS hostname / origins。正常VM停机可能留下writer lock；如遇该情况按ADR0006先确认所有broker完全停止再人工移除lock，禁止运行中抢锁或重置state。
+# REUSE-DOC01 · 复用方案文档检查（2026-10-29）
+
+- 接手补充：复用方案已直接列出 LIA/nanobot/Codex repo、官方文档、本地建议目录、阅读顺序及实验/交付记录位置；产品 PDF/MD 已原样复制进 `docs/product/discovery/`，便于跨机器接手。
+
+- 已交付 `docs/design/open-source-reuse-plan.md`，覆盖复用边界、源码管理、分阶段流程、G1–G9、微信 adapter 和云部署验收。
+- 已检查文档内部相对链接均存在、G1–G9 齐全；README、design 导航和 implementation-plan 已关联。
+- 本次仅文档检查；未运行 LIA、模型、connector 或云部署测试。此前 Docker socket 预检受 sandbox 权限限制，未据此宣称底座失败。
+
+
+## LIA-SPIKE01 · LIA 本地原版能力验证（2026-10-29）
+
+- 固定 v4.1.0 / b32961fc98b7dbed89b372a8a92c2b3e889a963d，源码 tracked diff 为空；使用独立 build/environment overlay 修复软件源连接与构建 OOM。
+- 完整前端生产构建/TypeScript、后端依赖构建、数据库迁移、Web/API readiness、真实 A/B 注册/合成邮件验证/admin 激活/登录、focused HTTP 与浏览器检查已执行。67 项基础子检查最新结果通过；模型前置条件未满足单列未验证。
+- API/Web/PostgreSQL/Redis 正常重启后身份/会话、作业、修改过的 memory 与剩余提醒保留；memory 删除及 logout 后拒绝通过。已测资源拒绝跨用户/匿名读写。
+- 关页提醒、改期提醒、重启后提醒各归档一次，延迟 8.23/35.39/35.76 秒；取消项未出现，实际重开原账号可见。仅产品内归档，不代表手机系统 push。
+- 未配置 provider keys，真实自然语言 SSE 返回明确模型配置错误；未用 mock 替代。G1 通过，完整 G2–G5 未通过；真实连接隔离、自然语言/跨聊天 recall、手机 push、服务停机到期等仍缺证据。
+- 没有新云资源、真实订单或上游全量测试。路线继续验证，未采用。详细结果、失败历史与复现见 [交付记录](lia-reuse-spike.md)、[实验](../experiments/LIA-reuse.md)、[脚本](../../scripts/lia-reuse/README.md)。
+
+### LIA-E02 · Qwen 配置后复测（2026-10-30）
+
+Qwen key 已保存不代表有效。默认美国区和中国区 `/compatible-mode/v1` 实际聊天均返回 AuthenticationError / 401 / invalid_api_key；SSE 为明确中文模型配置错误，无成功模型回答。切区仅修改私有环境 `QWEN_BASE_URL`，源码未改。格式布尔检查无首尾空白/引号、非 Coding Plan key；无明文输出。需要在本地页面更换有效 key，G3/G4 保持未验证。[E02 证据](lia-reuse-spike.md#e02-最新状态--2026-10-30)。
+
+### LIA-E03 · 真实 Qwen 与自然语言任务（2026-10-30）
+
+用户更新 key 后，中国区 Qwen 真实回答成功。原版管理 API 适配六个 OpenAI 槽位到 Qwen，源码未改。复合请求两次澄清；单项建任务返回“已创建”，实际 A/B 无 E03 任务。日志定位 structured output 缺字段、router 0 confidence 降级普通回复；G3 失败。Memory embeddings 缺 Gemini，G4 未验证。17 条非零 token 请求记录、输入 74,173 / 输出 4,008；实际费用未核实。失败回复、实际列表、配置 before/after 与诊断保留在 ignored evidence/lia-reuse/e03-*。见[最新交付](lia-reuse-spike.md)。
+
+
+2026-10-30 LIA-E04：静态代码确认解析异常进入普通聊天的路径；本机 HTTP 验收审批被拒，新增模型调用0，未改源码/配置，G3保持失败。见 [执行记录](lia-reuse-spike.md)。
+
+
+2026-10-30 LIA-E04续：权限阻断解除；两条真实建任务请求均未创建，分别选错工具/无效澄清。16次模型请求记录；失败保护局部修复13项离线检查通过，完整G3仍失败，建议搁置当前组合。上游lint/unit因缺task未执行成功。见[执行记录](lia-reuse-spike.md)。
+
+
+## HC01 · Personal Hermes cloud interface · 2026-10-31
+
+Completed for single-user web access. Existing native gateway/dashboard already had enabled systemd supervision; added an owner-only Nous OAuth registration, exact public origin and enabled Caddy HTTPS service on the existing second VM. Existing web-port rules reused; older VM remains stopped.
+
+Passed: real CLI/model marker; controlled service restart with config/memory hashes retained; public TLS; anonymous config/auth-me 401; authenticated browser qwen3.8-27b reply `WEB-CLOUD-READY`; reload retaining login/conversation; 390×844 layout. All three services active/enabled, gateway user lingering enabled. Remote terminal closed after setup; browser interface remains usable independently.
+
+Not performed: full VM reboot, in-flight crash recovery, physical-phone input/touch, all-day soak or full upstream tests. Deployment/source validation and `git diff --check` passed. No tokens recorded in shared evidence. [Deployment, evidence and rollback](hermes-cloud.md) · [Experiment](../experiments/Hermes-cloud.md) · [ADR 0007](../decisions/0007-personal-hermes-cloud-access.md).

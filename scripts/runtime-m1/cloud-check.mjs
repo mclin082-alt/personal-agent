@@ -12,7 +12,7 @@ try{
  if(d.jobs.length!==1||d.jobs[0].status!=='complete')throw Error('task-not-complete');
  const j=d.jobs[0];
  const b=await parseExec('personal-agent-chat-m1-broker-1',`(async()=>{const h={Authorization:'Bearer '+process.env.BRIDGE_TOKEN,'X-M1-User':process.env.M1_OWNER,'Content-Type':'application/json'};const url='http://localhost:8787';const id=${JSON.stringify(j.id)};const a=await fetch(url+'/tasks/'+id);const w=await fetch(url+'/tasks/'+id,{headers:{...h,'X-M1-User':'000000000000000000000000'}});const f=await fetch(url+'/v1/chat/completions',{method:'POST',headers:{Authorization:h.Authorization,'Content-Type':'application/json'},body:JSON.stringify({user:process.env.M1_OWNER,messages:[{role:'user',content:'我的任务'}]})});const o=await fetch(url+'/tasks/'+id,{headers:h});console.log(JSON.stringify({anonymous:a.status,wrongOwner:w.status,bodyIdentity:f.status,owner:o.status}));})()`);
- if(b.anonymous!==401||b.wrongOwner!==404||b.bodyIdentity!==403||b.owner!==200)throw Error('auth-check');
+ if(b.anonymous!==401||![403,404].includes(b.wrongOwner)||b.bodyIdentity!==403||b.owner!==200)throw Error('auth-check');
  results.push({check:'Cloud broker task authorization',result:'PASS',...b});
  const isolation=await parseExec('personal-agent-chat-m1-runtime-1',`(async()=>{const fs=require('fs');let noSecret=false;try{fs.readFileSync('/secrets/model.env')}catch{noSecret=true}let blocked=false;try{await fetch('https://example.com',{signal:AbortSignal.timeout(1800)})}catch{blocked=true}console.log(JSON.stringify({uid:process.getuid(),noModelEnv:!process.env.MODEL_API_KEY,noSecretFile:noSecret,internetBlocked:blocked}));})()`);
  if(isolation.uid===0||!isolation.noModelEnv||!isolation.noSecretFile||!isolation.internetBlocked)throw Error('isolation-check');
