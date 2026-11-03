@@ -2,8 +2,8 @@ import { eq, sql } from 'drizzle-orm';
 import { systemHeartbeats } from '../../db/schema.ts';
 import type { Db } from '../../platform/db.ts';
 
-// 系统模块只访问系统表（无 user_id），因此这里的函数不接收 UserScope。
-// 用户数据模块的 repo 函数第一个参数必须是 UserScope。
+// The system module only touches system tables (no user_id), so these functions take no UserScope.
+// Repo functions in user-data modules must take a UserScope as their first parameter.
 
 export async function pingDb(db: Db): Promise<boolean> {
   try {

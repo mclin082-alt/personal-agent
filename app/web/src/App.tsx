@@ -28,7 +28,7 @@ export function App() {
   return (
     <main className="page">
       <h1>学生事务助理</h1>
-      <p className="muted">S0 脚手架：尚无产品功能。</p>
+      <p className="muted">S0 scaffold: no product features yet.</p>
       <section className="card" aria-live="polite">
         <h2>系统状态</h2>
         {state.kind === 'loading' && <p>检查中…</p>}

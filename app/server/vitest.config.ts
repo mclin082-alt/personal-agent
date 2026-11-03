@@ -1,16 +1,16 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-// 本地从仓库根目录 .env 读取 DATABASE_URL；CI 直接提供环境变量。
+// Locally, DATABASE_URL is read from the repo-root .env; CI provides the environment variable directly.
 try {
   process.loadEnvFile(fileURLToPath(new URL('../../.env', import.meta.url)));
 } catch {
-  // 没有 .env 时使用已有环境变量。
+  // With no .env file, fall back to the existing environment variables.
 }
 
 export default defineConfig({
   test: {
-    // 集成测试共用一个数据库，串行执行，避免互相干扰。
+    // Integration tests share one database, so run them serially to avoid interference.
     fileParallelism: false,
     testTimeout: 20_000,
     hookTimeout: 30_000,

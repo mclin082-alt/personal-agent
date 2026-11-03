@@ -1,89 +1,91 @@
-# Stage 1 代码架构 · 学生事务助理 v0.2
+# Stage 1 Code Architecture · University Student Errand Assistant v0.2
 
-日期：2026-11-03。状态：**目标设计（ADR 0012 Accepted）**，尚无代码。对应任务：[N03](../delivery/implementation-plan.md#当前计划--学生事务助理-v022026-11-03)。
-依据：[PRD v0.2](../product/prd-v0.2.md)、[ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md)；技术栈与 repo 结构的选择理由见 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Accepted）。
+> Language: English (translated 2026-11-03 from the Chinese original).
 
-文档职责：说明 v0.2 系统准备怎样落地（模块、数据、状态、目录、构建顺序）。本文所有内容均为**建议**；实现与验证状态以 delivery 为准。
+Date: 2026-11-03. Status: **Target design (ADR 0012 Accepted)**; S0 scaffold implemented, product modules not yet. Task: [N03](../delivery/implementation-plan.md#当前计划--学生事务助理-v022026-11-03).
+Basis: [PRD v0.2](../product/prd-v0.2.md), [ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md); rationale for the tech stack and repo structure in [ADR 0012](../decisions/0012-stage1-code-architecture.md) (Accepted).
 
-## 1. 设计原则
+Scope of this document: how the v0.2 system is meant to be built (modules, data, states, directories, build order). Everything here is a **proposal**; implementation and verification status live in delivery.
 
-1. **一个共享系统、一个代码库、两个进程。** 模块化单体（modular monolith）：`api` 进程处理请求，`worker` 进程处理后台任务（理解、提醒、跟进、渠道连接）。pilot 规模（10–30 人）不需要微服务。
-2. **模型提议，状态机决定。** 模型只产出 `TaskProposal`（数据）。任务的创建与状态变更只能经过 `domain` 中的状态机，并标明执行者（user / system）。模型不能直接写任务状态。
-3. **不要求用户点「完成」。** 状态机约束系统，不增加用户负担。学生不回应时，任务按规则自动归档为 Unverified，不再提醒（见 §4）。
-4. **每次读写都带 `UserScope`。** `user_id` 只来自服务器会话；所有 repository 函数的第一个参数是 `UserScope`，没有不带 scope 的查询入口（F01）。
-5. **渠道只是适配器。** 微信与 App 都把消息转换成同一种 `InboundMessage`，之后的流程完全相同（ADR 0010）。微信的具体连接机制被封装在适配器内，不影响其他模块（§6）。
-6. **敏感内容不进日志。** 日志只记 ID、状态和耗时；消息正文、截图、取件码、渠道凭证不写入日志（F03、F11）。
-7. **方便 AI coding agent 修改。** TypeScript 全栈、类型共享；领域规则集中在一个无 IO 的包里，测试最密；每个模块有固定的文件结构。
+## 1. Design principles
 
-## 2. 总体结构
+1. **One shared system, one codebase, two processes.** A modular monolith: the `api` process serves requests; the `worker` process runs background work (understanding, reminders, follow-up, channel connections). Pilot scale (10–30 people) does not need microservices.
+2. **The model proposes; the state machine decides.** The model only produces a `TaskProposal` (data). Task creation and state changes go only through the state machine in `domain`, with the actor recorded (user / system). The model cannot write task state directly.
+3. **Students are not required to tap "done".** The state machine constrains the system, not the student. If the student does not respond, the task is auto-archived as Unverified by rule and reminders stop (see §4).
+4. **Every read and write carries a `UserScope`.** `user_id` comes only from the server session; the first parameter of every repository function is a `UserScope`; there is no query entry point without a scope (F01).
+5. **Channels are adapters.** WeChat and the App both convert messages into the same `InboundMessage`; everything after that is identical (ADR 0010). The WeChat connection mechanism is encapsulated in its adapter and does not affect other modules (§6).
+6. **Sensitive content stays out of logs.** Logs record only IDs, states and durations; message text, screenshots, pickup codes and channel credentials are never logged (F03, F11).
+7. **Easy for AI coding agents to change.** Full-stack TypeScript with shared types; domain rules live in one IO-free package with the densest tests; every module has a fixed file layout.
 
-图的 PNG 版本在 [diagrams/](diagrams/)；以下 Mermaid 为源文件，修改时两者同步。
+## 2. Overall structure
 
-### 2.1 运行时：系统由哪些部分组成
+PNG versions of the diagrams are in [diagrams/](diagrams/); the Mermaid below is the source. Keep both in sync when editing.
+
+### 2.1 Runtime: what the system is made of
 
 ```mermaid
 flowchart TB
-  subgraph STU["学生的手机"]
+  subgraph STU["Student's phone"]
     direction LR
-    WX["微信 AI 联系人"]
-    PWA["手机 Web App（PWA）"]
-    CAL["手机自带日历"]
+    WX["WeChat AI contact"]
+    PWA["Mobile Web App (PWA)"]
+    CAL["Phone built-in calendar"]
   end
-  subgraph HOST["云主机（Docker Compose）"]
-    CADDY["Caddy（HTTPS）"]
-    subgraph API["api 进程"]
-      R["HTTP 路由<br/>会话 → user_id"]
+  subgraph HOST["Cloud host (Docker Compose)"]
+    CADDY["Caddy (HTTPS)"]
+    subgraph API["api process"]
+      R["HTTP routes<br/>session → user_id"]
     end
-    subgraph WORKER["worker 进程"]
-      GW["微信连接管理器"]
-      J["后台 job<br/>理解 / 提醒 / 跟进"]
+    subgraph WORKER["worker process"]
+      GW["WeChat connection manager"]
+      J["Background jobs<br/>understand / remind / follow up"]
     end
-    PG[("PostgreSQL<br/>业务数据 + 任务队列")]
-    FS[("文件存储<br/>截图 / 文件")]
+    PG[("PostgreSQL<br/>business data + job queue")]
+    FS[("File storage<br/>screenshots / files")]
   end
-  subgraph EXT["外部服务"]
+  subgraph EXT["External services"]
     direction LR
-    QWEN["通义千问 Qwen-VL"]
-    APNS["Apple 推送服务"]
+    QWEN["Qwen-VL (Tongyi Qianwen)"]
+    APNS["Apple Push Service"]
   end
   PWA -->|HTTPS JSON| CADDY --> R
-  WX <-->|官方 AI 渠道| GW
-  PWA -.->|下载 ICS| CAL
+  WX <-->|official AI channel| GW
+  PWA -.->|download ICS| CAL
   R --> PG
   R --> FS
   GW --> PG
   J --> PG
-  J -->|提取任务| QWEN
+  J -->|extract task| QWEN
   J -->|Web Push| APNS
 ```
 
-### 2.2 代码：仓库里的代码怎样组成
+### 2.2 Code: how the repository is composed
 
 ```mermaid
 flowchart LR
-  subgraph WEB["app/web（React PWA）"]
-    PAGES["pages<br/>登录 · 对话 · 任务 · 日历 · 设置"]
+  subgraph WEB["app/web (React PWA)"]
+    PAGES["pages<br/>login · chat · tasks · calendar · settings"]
   end
-  subgraph SERVER["app/server（Node + Fastify）"]
-    ENTRY["入口<br/>main-api.ts · main-worker.ts"]
-    subgraph IN["入口模块"]
-      identity["identity<br/>邀请 · 登录 · UserScope"]
-      channels["channels<br/>App / 微信适配器"]
+  subgraph SERVER["app/server (Node + Fastify)"]
+    ENTRY["entry points<br/>main-api.ts · main-worker.ts"]
+    subgraph IN["Entry modules"]
+      identity["identity<br/>invite · login · UserScope"]
+      channels["channels<br/>App / WeChat adapters"]
     end
-    subgraph CORE["核心流程模块"]
-      inbox["inbox<br/>收件 · 去重 · 对话"]
-      understanding["understanding<br/>提取 → proposal"]
-      tasks["tasks<br/>确认 · 列表 · 日历"]
-      reminders["reminders<br/>调度 · ICS · Push"]
-      followup["followup<br/>完成了吗 · 归档"]
+    subgraph CORE["Core flow modules"]
+      inbox["inbox<br/>receive · dedup · conversation"]
+      understanding["understanding<br/>extract → proposal"]
+      tasks["tasks<br/>confirm · list · calendar"]
+      reminders["reminders<br/>schedule · ICS · Push"]
+      followup["followup<br/>did you finish · archive"]
     end
-    subgraph SUP["支撑模块"]
-      privacy["privacy<br/>删除"]
-      pilot["pilot<br/>指标"]
+    subgraph SUP["Supporting modules"]
+      privacy["privacy<br/>deletion"]
+      pilot["pilot<br/>metrics"]
     end
-    PLATFORM["platform/<br/>config · db · logger（脱敏）<br/>auth · jobs · storage · llm"]
+    PLATFORM["platform/<br/>config · db · logger (redacting)<br/>auth · jobs · storage · llm"]
   end
-  DOMAIN["packages/domain<br/>状态机 · 证据等级 · zod schema<br/>（无 IO）"]
+  DOMAIN["packages/domain<br/>state machine · evidence levels · zod schemas<br/>(no IO)"]
   PAGES -->|HTTP JSON| ENTRY
   ENTRY --> identity
   ENTRY --> channels
@@ -93,277 +95,277 @@ flowchart LR
   tasks --> DOMAIN
   CORE --> PLATFORM
   SUP --> PLATFORM
-  PAGES -.->|共享类型| DOMAIN
+  PAGES -.->|shared types| DOMAIN
 ```
 
-箭头表示「调用」。依赖规则：模块可以用 `platform` 与 `domain`；`domain` 不依赖任何东西；模块之间只调用对方的 `index.ts`；任务状态只能经 `tasks` → `domain` 状态机改变。
+Arrows mean "calls". Dependency rules: modules may use `platform` and `domain`; `domain` depends on nothing; modules call each other only through the other's `index.ts`; task state changes only via `tasks` → the `domain` state machine.
 
-### 2.3 一条通知怎样变成任务
+### 2.3 How one notice becomes a task
 
 ```mermaid
 sequenceDiagram
   autonumber
-  actor S as 学生
-  participant CH as channels（微信 / App）
+  actor S as Student
+  participant CH as channels (WeChat / App)
   participant IN as inbox
   participant UN as understanding
   participant Q as Qwen-VL
-  participant TK as tasks + 状态机
+  participant TK as tasks + state machine
   participant RM as reminders / followup
-  S->>CH: 转发「高数作业周五 23:59 交」
-  CH->>IN: InboundMessage（user_id 来自会话 / 连接）
-  IN->>IN: 去重 → 保存（Captured）
-  IN-->>UN: job（只带 message_id）
-  UN->>Q: 文字 / 图片
+  S->>CH: forwards "高数作业周五 23:59 交" (math homework due Fri 23:59)
+  CH->>IN: InboundMessage (user_id from session / connection)
+  IN->>IN: dedup → save (Captured)
+  IN-->>UN: job (carries message_id only)
+  UN->>Q: text / image
   Q-->>UN: JSON
-  UN->>UN: 校验 → TaskProposal（Understood）
-  UN->>CH: 回复「高数作业，周五 23:59 截止，对吗？」
-  S->>CH: 对
-  CH->>TK: 确认（actor = user）
-  TK->>TK: 状态机 → Planned
-  TK->>RM: 安排提醒
-  RM-->>S: 截止前提醒（App / Push / 手机日历）
-  RM-->>S: 截止后问一次「完成了吗」
-  alt 学生回「好了」
-    S->>TK: actor = user → Completed（User-Confirmed）
-  else 3 天无回应
-    RM->>TK: actor = system → Archived（Unverified）
+  UN->>UN: validate → TaskProposal (Understood)
+  UN->>CH: reply "Math homework, due Fri 23:59. Correct?"
+  S->>CH: yes
+  CH->>TK: confirm (actor = user)
+  TK->>TK: state machine → Planned
+  TK->>RM: schedule reminders
+  RM-->>S: reminder before deadline (App / Push / phone calendar)
+  RM-->>S: after deadline, asks once "Did you finish?"
+  alt Student replies "done"
+    S->>TK: actor = user → Completed (User-Confirmed)
+  else No reply for 3 days
+    RM->>TK: actor = system → Archived (Unverified)
   end
 ```
 
-## 3. 模块
+## 3. Modules
 
-| 模块 | 职责 | 对应需求 |
+| Module | Responsibility | Requirements |
 | --- | --- | --- |
-| `identity` | 邀请、注册、登录、会话；生成 `UserScope` | F01、F12 |
-| `inbox` | 接收各渠道消息，保存正文与附件引用；按内容 hash 去重；记录系统回复，组成统一对话 | F02、F03、F06 |
-| `understanding` | 调用模型，从文字 / 图片提取任务类型、截止时间、地点、要求与逐字段置信度；低置信度生成追问；输出 `TaskProposal` | F04 |
-| `tasks` | 确认 proposal 后创建或更新任务；列表、日历、修改、延期、取消；所有变更写 `task_events` | F05、F06 |
-| `reminders` | 计算提醒时间并调度；App 内提醒、Web Push；生成 ICS 日历文件（同一任务固定 UID） | F07、F08 |
-| `followup` | 截止后询问一次「完成了吗」；处理回答；到期自动归档 | F09 |
-| `channels` | `ChannelAdapter` 接口；`webapp` 与 `wechat` 两个实现；连接、断开、凭证加密保存 | F03、F10 |
-| `privacy` | 删除消息、任务、连接与账号数据 | F10、F11 |
-| `pilot` | 记录产品事件，计算 pilot 指标 | F12 |
-| `system` | 健康检查与 worker 心跳；只访问无 `user_id` 的系统表（S0 已实现） | — |
+| `identity` | Invite, registration, login, sessions; creates `UserScope` | F01, F12 |
+| `inbox` | Receives messages from all channels, stores text and attachment references; dedups by content hash; records system replies to form one conversation | F02, F03, F06 |
+| `understanding` | Calls the model to extract task type, deadline, place, requirements and per-field confidence from text / images; generates follow-up questions on low confidence; outputs a `TaskProposal` | F04 |
+| `tasks` | Creates or updates tasks after a proposal is confirmed; list, calendar, edit, postpone, cancel; every change writes `task_events` | F05, F06 |
+| `reminders` | Computes and schedules reminder times; in-App reminders, Web Push; generates ICS calendar files (fixed UID per task) | F07, F08 |
+| `followup` | Asks "Did you finish?" once after the deadline; handles the answer; auto-archives on expiry | F09 |
+| `channels` | `ChannelAdapter` interface; `webapp` and `wechat` implementations; connect, disconnect, encrypted credential storage | F03, F10 |
+| `privacy` | Deletes messages, tasks, connections and account data | F10, F11 |
+| `pilot` | Records product events, computes pilot metrics | F12 |
+| `system` | Health check and worker heartbeat; touches only system tables with no `user_id` (implemented in S0) | — |
 
-**模块边界规则：**
+**Module boundary rules:**
 
-- 模块之间只通过对方 `index.ts` 导出的 service 调用，不直接访问对方的表。
-- 跨模块的后台工作通过任务队列（job）传递，job payload 只带 ID，不带正文。
-- 外部内容（消息、截图文字、模型输出）一律视为数据：先经 zod schema 校验，才能进入业务逻辑。
+- Modules call each other only through services exported from the other's `index.ts`, never by reading the other's tables directly.
+- Cross-module background work goes through the job queue; job payloads carry IDs only, never message text.
+- External content (messages, screenshot text, model output) is always treated as data: validated with a zod schema before it can enter business logic.
 
-## 4. 生命周期与状态
+## 4. Lifecycle and states
 
-**为什么要状态机（2026-11-03 讨论）：** 状态机约束的是系统和模型，不是学生。学生做完不点「完成」是常态；没有状态机时，系统可能在截止时间到、或提醒发出后「顺手」把任务标成完成，模型也可能凭一句模糊的话改状态（LIA 的 G3 失败就是「声称成功、实际无记录」）。有了状态机：
+**Why a state machine (2026-11-03 discussion):** the state machine constrains the system and the model, not the student. It is normal for a student to finish something and never tap "done". Without a state machine, the system might "conveniently" mark a task complete when the deadline passes or a reminder is sent, and the model might change state based on one vague sentence (LIA's G3 failure was exactly "claimed success, no actual record"). With a state machine:
 
-- 状态只能按下表变化；未列出的转移一律拒绝；
-- 每次变化记录执行者（user / system），模型不是合法执行者；
-- 学生不回应时，任务停在「未确认」，到期自动归档为 Unverified，不假装完成，也不继续打扰。
+- State changes only as listed in the table below; any transition not listed is rejected;
+- Every change records the actor (user / system); the model is not a valid actor;
+- If the student does not respond, the task stays "unconfirmed" and is auto-archived as Unverified on expiry: it never pretends to be complete, and it stops nagging.
 
-PRD 生命周期跨越三个实体，不全在 `tasks` 表里：
+The PRD lifecycle spans three entities, not just the `tasks` table:
 
-| 阶段 | 实体 | 说明 |
+| Stage | Entity | Notes |
 | --- | --- | --- |
-| Captured | `messages` | 消息已持久保存 |
-| Understood | `task_proposals` | 模型提取结果，等待学生确认；可被修改或否认 |
-| Planned → … | `tasks` | 学生确认后才创建（PRD F05） |
+| Captured | `messages` | The message is durably saved |
+| Understood | `task_proposals` | Model extraction awaiting student confirmation; can be edited or rejected |
+| Planned → … | `tasks` | Created only after the student confirms (PRD F05) |
 
-**任务状态机**（`packages/domain`，纯函数）：
+**Task state machine** (`packages/domain`, pure functions):
 
-| 当前状态 | 事件 | 执行者 | 下一个状态 | 证据等级 |
+| Current state | Event | Actor | Next state | Evidence level |
 | --- | --- | --- | --- | --- |
-| （无） | 确认 proposal | user | Planned | — |
-| Planned | 修改 / 延期 | user | Planned（重新计算提醒） | — |
-| Planned | 学生说「开始了」（可选） | user | In Progress | — |
-| Planned / In Progress | 到达截止时间 | system | Follow-up（发出一次询问） | — |
-| Planned / In Progress / Follow-up | 学生说「做完了」 | user | Completed | User-Confirmed |
-| Follow-up | 学生说「没做成」 | user | Failed | — |
-| Follow-up | 询问后 N 天无回应（默认 3 天，可配置） | system | Archived | Unverified |
-| 任一非终止状态 | 取消 | user | Cancelled | — |
+| (none) | confirm proposal | user | Planned | — |
+| Planned | edit / postpone | user | Planned (reminders recomputed) | — |
+| Planned | student says "started" (optional) | user | In Progress | — |
+| Planned / In Progress | deadline reached | system | Follow-up (one question sent) | — |
+| Planned / In Progress / Follow-up | student says "done" | user | Completed | User-Confirmed |
+| Follow-up | student says "didn't make it" | user | Failed | — |
+| Follow-up | no response N days after asking (default 3, configurable) | system | Archived | Unverified |
+| Any non-terminal state | cancel | user | Cancelled | — |
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Planned: 学生确认 proposal
-  Planned --> Planned: 修改 / 延期
-  Planned --> InProgress: 学生说开始了（可选）
-  Planned --> FollowUp: 到截止时间（system）
-  InProgress --> FollowUp: 到截止时间（system）
-  Planned --> Completed: 学生说做完了
-  InProgress --> Completed: 学生说做完了
-  FollowUp --> Completed: 学生说做完了
-  FollowUp --> Failed: 学生说没做成
-  FollowUp --> Archived: N 天无回应（system）
-  Planned --> Cancelled: 学生取消
-  InProgress --> Cancelled: 学生取消
-  FollowUp --> Cancelled: 学生取消
+  [*] --> Planned: student confirms proposal
+  Planned --> Planned: edit / postpone
+  Planned --> InProgress: student says started (optional)
+  Planned --> FollowUp: deadline reached (system)
+  InProgress --> FollowUp: deadline reached (system)
+  Planned --> Completed: student says done
+  InProgress --> Completed: student says done
+  FollowUp --> Completed: student says done
+  FollowUp --> Failed: student says didn't make it
+  FollowUp --> Archived: N days no response (system)
+  Planned --> Cancelled: student cancels
+  InProgress --> Cancelled: student cancels
+  FollowUp --> Cancelled: student cancels
   Completed --> [*]
   Failed --> [*]
   Archived --> [*]
   Cancelled --> [*]
 ```
 
-- Verified Success 需要可核验的外部证据（例如提交成功截图），首版只预留字段，不自动判定。
-- `Archived` 是对 Task Catalog 生命周期的补充，表示「已过期、未确认」，不等于完成（见 PRD F09）。
-- 终止状态（Completed / Failed / Cancelled / Archived）不再产生提醒；进入终止状态时取消所有待发提醒。
-- 状态机拒绝未列出的转移；model 不是合法执行者。
+- Verified Success requires verifiable external evidence (for example a successful-submission screenshot); the first release only reserves the field and does not judge automatically.
+- `Archived` is an addition to the Task Catalog lifecycle meaning "expired, unconfirmed"; it is not completion (see PRD F09).
+- Terminal states (Completed / Failed / Cancelled / Archived) produce no more reminders; entering a terminal state cancels all pending reminders.
+- The state machine rejects unlisted transitions; the model is not a valid actor.
 
-## 5. 数据模型（主要表）
+## 5. Data model (main tables)
 
-所有业务表带 `user_id`，并对 `user_id` 建索引。
+Every business table has a `user_id`, indexed.
 
-| 表 | 关键字段 |
+| Table | Key fields |
 | --- | --- |
-| `users` | id、display_name、login_identifier（规范化后唯一）、identifier_kind（phone / email）、identifier_verified_at（首版为空）、password_hash（argon2id）、created_at、deleted_at |
-| `password_resets` | user_id、token_hash、expires_at、used_at（管理员生成，一次性） |
-| `invites` | code_hash、created_by、used_by、expires_at |
-| `sessions` | id_hash、user_id、expires_at |
-| `channel_connections` | user_id、channel（`wechat`）、status、credential_ciphertext、external_account_ref、connected_at、disconnected_at |
-| `messages` | user_id、direction（in / out）、channel、external_message_id、content_hash、text、received_at |
-| `attachments` | user_id、message_id、storage_key、mime、size |
-| `task_proposals` | user_id、message_id、extracted（JSON）、field_confidence（JSON）、status（pending / accepted / edited / rejected）、target_task_id（更新已有任务时） |
-| `tasks` | user_id、type（submit / attend / collect）、title、due_at、location、requirements、state、evidence_level、source_message_id、dedupe_key |
-| `task_events` | user_id、task_id、actor（user / system）、event、from_state、to_state、at |
-| `reminders` | user_id、task_id、fire_at、kind（app / push）、status（scheduled / sent / cancelled） |
-| `push_subscriptions` | user_id、endpoint、keys |
-| `pilot_events` | user_id、event、at（不含正文） |
+| `users` | id, display_name, login_identifier (unique after normalization), identifier_kind (phone / email), identifier_verified_at (empty in the first release), password_hash (argon2id), created_at, deleted_at |
+| `password_resets` | user_id, token_hash, expires_at, used_at (admin-generated, single-use) |
+| `invites` | code_hash, created_by, used_by, expires_at |
+| `sessions` | id_hash, user_id, expires_at |
+| `channel_connections` | user_id, channel (`wechat`), status, credential_ciphertext, external_account_ref, connected_at, disconnected_at |
+| `messages` | user_id, direction (in / out), channel, external_message_id, content_hash, text, received_at |
+| `attachments` | user_id, message_id, storage_key, mime, size |
+| `task_proposals` | user_id, message_id, extracted (JSON), field_confidence (JSON), status (pending / accepted / edited / rejected), target_task_id (when updating an existing task) |
+| `tasks` | user_id, type (submit / attend / collect), title, due_at, location, requirements, state, evidence_level, source_message_id, dedupe_key |
+| `task_events` | user_id, task_id, actor (user / system), event, from_state, to_state, at |
+| `reminders` | user_id, task_id, fire_at, kind (app / push), status (scheduled / sent / cancelled) |
+| `push_subscriptions` | user_id, endpoint, keys |
+| `pilot_events` | user_id, event, at (no message text) |
 
-**去重（F06）：**
+**Dedup (F06):**
 
-- 消息层：同一用户、同一 `content_hash` 在设定时间窗内重复到达时，复用已有消息与 proposal，不新建。
-- 任务层：提取结果与该用户未结束任务的 `dedupe_key`（类型 + 规范化标题 + 截止日期）相同时，proposal 标记为「更新已有任务」，而不是新建。
+- Message level: when the same user sends the same `content_hash` again within a time window, reuse the existing message and proposal instead of creating new ones.
+- Task level: when an extraction matches the `dedupe_key` (type + normalized title + due date) of one of that user's open tasks, the proposal is marked "update existing task" rather than "create new".
 
-**隔离（F01）：** 应用层由 `UserScope` 保证；PostgreSQL Row-Level Security 作为第二道防线，是否在首版启用在 S1 决定。
+**Isolation (F01):** guaranteed at the application layer by `UserScope`; PostgreSQL Row-Level Security is a second line of defense, whether to enable it in the first release is decided in S1.
 
-## 6. 渠道适配器与微信
+## 6. Channel adapters and WeChat
 
 ```ts
 interface ChannelAdapter {
   channel: 'webapp' | 'wechat';
-  startConnect(scope: UserScope): Promise<ConnectChallenge>; // 例如二维码
+  startConnect(scope: UserScope): Promise<ConnectChallenge>; // e.g. a QR code
   disconnect(scope: UserScope, connectionId: string): Promise<void>;
   reply(target: ReplyTarget, text: string): Promise<ReplyResult>;
 }
-// 入站：适配器把各自格式转换为 InboundMessage，交给 inbox.receive()
+// Inbound: the adapter converts its own format to InboundMessage and hands it to inbox.receive()
 ```
 
-- `webapp` 适配器：App 内直接发送，由 `api` 调用 `inbox.receive()`。
-- `wechat` 适配器：微信官方个人 AI 渠道。连接机制尚未在本项目验证（ADR 0010）。两种可能都能放进这个接口：
-  - **每个学生一条连接（类似登录会话）：** 在 `worker` 中运行一个连接管理器，为每个 `channel_connections` 维持接收循环，断线重连，过期时标记为需重新扫码。
-  - **一个机器人身份、消息带发送者：** 在 `api` 中提供 webhook 路由。
-- 无论哪种，其余模块只看到 `InboundMessage`，不受影响。
-- 微信的真实行为在 MVP 构建阶段（S6）直接用真实账号测试，结果记录到 [RM01](../experiments/RM01-reminders-and-channels.md) B 部分；不单独做脱离系统的原型。
-- 凭证只以密文存入 `channel_connections`，解密只发生在适配器内；不进入模型、日志或 job payload。
-- 微信只用于接收与即时回复；提醒不依赖微信主动推送（ADR 0010、0011）。
+- `webapp` adapter: direct sending inside the App; `api` calls `inbox.receive()`.
+- `wechat` adapter: WeChat's official personal AI channel. The connection mechanism is not yet validated in this project (ADR 0010). Two possibilities both fit this interface:
+  - **One connection per student (like a login session):** run a connection manager in `worker` that keeps a receive loop for each `channel_connections` row, reconnects on drop, and marks the connection as needing a new QR scan when it expires.
+  - **One bot identity, messages carry the sender:** expose a webhook route in `api`.
+- Either way, the other modules only see `InboundMessage` and are unaffected.
+- Real WeChat behavior is tested with real accounts during the MVP build (S6), with results recorded in [RM01](../experiments/RM01-reminders-and-channels.md) part B; no separate prototype outside the system.
+- Credentials are stored only as ciphertext in `channel_connections`; decryption happens only inside the adapter; they never enter the model, logs or job payloads.
+- WeChat is used only for receiving and immediate replies; reminders do not depend on WeChat push (ADR 0010, 0011).
 
-## 7. 理解（understanding）
+## 7. Understanding
 
-- 输入：消息正文、图片（经签名 URL 或 base64 传给模型）、消息到达时间、用户时区（默认 Asia/Shanghai）。
-- 调用：`platform/llm` 统一封装 Qwen（含视觉），要求 JSON 输出；输出经 zod 校验，失败重试一次，仍失败则回复「没看懂，请补充」。
-- 规则：相对时间（「下周五」）以消息到达时间换算；缺失字段为空，不编造；任一关键字段置信度低于阈值时生成追问，而不是猜测。
-- 评测：`app/server/eval/` 放合成通知样本（作业、调课、快递，文字与截图），用脚本统计截止时间 / 地点的提取准确率，作为 pilot「提取错误率」的基线。样本只用合成内容。
+- Input: message text, images (passed to the model via signed URL or base64), message arrival time, user time zone (default Asia/Shanghai).
+- Call: `platform/llm` wraps Qwen (including vision) with JSON output; the output is validated with zod, retried once on failure, and if it still fails the reply is "I couldn't understand this, please add detail".
+- Rules: relative times ("next Friday") are resolved against the message arrival time; missing fields stay empty, never invented; if any key field's confidence is below the threshold, generate a follow-up question instead of guessing.
+- Evaluation: `app/server/eval/` holds synthetic notice samples (assignments, schedule changes, parcels; text and screenshots), and a script measures extraction accuracy for deadline / place as the baseline for the pilot's "extraction error rate". Samples are synthetic only.
 
-## 8. 提醒与跟进
+## 8. Reminders and follow-up
 
-- 调度：基于 PostgreSQL 的持久任务队列；`reminders` 表是事实来源，队列只负责到点唤醒；重启后不丢、不重复发送（发送前检查状态）。
-- App 内提醒：任务列表与对话中显示。
-- Web Push：iPhone 主屏 Web App 作为第二渠道（RM01 C 验证）。
-- ICS：每个任务一个日历文件，`UID` 固定为任务 ID，带 VALARM；截止变更后提示学生重新加入（RM01 A 验证同 UID 是更新还是重复）。
-- 跟进：截止后通过最近使用的渠道问一次「完成了吗」。微信不能主动发送，所以微信只在学生下次发消息时附带询问；App 内显示在任务和对话中。
+- Scheduling: a durable PostgreSQL-backed job queue; the `reminders` table is the source of truth and the queue only wakes up at the due time; nothing is lost or double-sent across restarts (status is checked before sending).
+- In-App reminders: shown in the task list and conversation.
+- Web Push: iPhone home-screen Web App as the second channel (validated by RM01 C).
+- ICS: one calendar file per task with `UID` fixed to the task ID and a VALARM; after a deadline change the student is prompted to add it again (RM01 A validates whether the same UID updates or duplicates).
+- Follow-up: after the deadline, ask "Did you finish?" once through the most recently used channel. WeChat cannot send proactively, so on WeChat the question is attached the next time the student messages; in the App it appears in the task and the conversation.
 
-## 9. 目录结构
+## 9. Directory structure
 
 ```text
-package.json                 # pnpm workspace 根
-pnpm-workspace.yaml          # app/web、app/server、packages/*（不含 app/chat）
+package.json                 # pnpm workspace root
+pnpm-workspace.yaml          # app/web, app/server, packages/* (excludes app/chat)
 tsconfig.base.json
 app/
-  chat/                      # C01 历史资产，不改动、不加入 workspace
+  chat/                      # C01 historical asset, untouched, not in the workspace
   web/                       # React + Vite PWA
-    src/pages/               # 登录、对话、任务列表、日历、任务详情、设置
-    src/api/                 # 调用 server 的类型安全 client
+    src/pages/               # login, chat, task list, calendar, task detail, settings
+    src/api/                 # type-safe client for the server
   server/
     src/
-      main-api.ts            # api 进程入口
-      main-worker.ts         # worker 进程入口
-      platform/              # config、db、logger（脱敏）、auth、jobs、storage、llm、errors
+      main-api.ts            # api process entry
+      main-worker.ts         # worker process entry
+      platform/              # config, db, logger (redacting), auth, jobs, storage, llm, errors
       modules/
         identity/ inbox/ understanding/ tasks/ reminders/
-        followup/ channels/ privacy/ pilot/
-          index.ts           # 对外 service（唯一入口）
-          routes.ts          # HTTP 路由（如有）
-          jobs.ts            # 后台 job（如有）
-          repo.ts            # 数据访问，第一个参数是 UserScope
+        followup/ channels/ privacy/ pilot/ system/
+          index.ts           # public service (the only entry point)
+          routes.ts          # HTTP routes (if any)
+          jobs.ts            # background jobs (if any)
+          repo.ts            # data access; first parameter is UserScope
           *.test.ts
     db/migrations/
-    eval/                    # 提取质量评测（合成样本）
-    test/isolation/          # 双用户隔离测试
+    eval/                    # extraction quality evaluation (synthetic samples)
+    test/isolation/          # two-user isolation tests
 packages/
-  domain/                    # 状态机、证据等级、任务类型、proposal / API schema（zod）；无 IO
+  domain/                    # state machine, evidence levels, task types, proposal / API schemas (zod); no IO
 deploy/
-  compose.yaml               # postgres、migrate、api、worker（Caddy 在 S7 加入）
+  compose.yaml               # postgres, migrate, api, worker (Caddy added in S7)
   Dockerfile
 ```
 
-## 10. 测试与检查
+## 10. Tests and checks
 
-| 层 | 内容 |
+| Layer | Content |
 | --- | --- |
-| `domain` 单元测试 | 状态机所有合法 / 非法转移；终止状态不再提醒；model 不能作为执行者 |
-| 隔离测试 | 两个用户；每个 HTTP 路由与 service 都验证无法读写对方的消息、任务、提醒、连接（F01） |
-| 去重测试 | 同一通知重复到达只产生一个任务（F06） |
-| 提醒测试 | 重启 worker 后不丢、不重发；取消 / 完成后不再发送（F07） |
-| 提取评测 | `eval/` 脚本，记录准确率；不作为 CI 门槛，作为质量基线 |
-| 端到端 | Playwright：登录 → 发送通知 → 确认 → 任务出现 → 下载 ICS |
-| 日志检查 | 测试中扫描日志输出，确认不含消息正文、凭证、取件码样式文本 |
+| `domain` unit tests | All legal / illegal state transitions; terminal states stop reminders; the model cannot be an actor |
+| Isolation tests | Two users; every HTTP route and service is checked to prevent reading or writing the other's messages, tasks, reminders and connections (F01) |
+| Dedup tests | The same notice arriving repeatedly produces one task (F06) |
+| Reminder tests | After a worker restart nothing is lost or re-sent; nothing is sent after completion / cancellation (F07) |
+| Extraction evaluation | `eval/` script that records accuracy; a quality baseline, not a CI gate |
+| End-to-end | Playwright: login → send notice → confirm → task appears → download ICS |
+| Log check | Tests scan log output to confirm no message text, credentials or pickup-code-like text |
 
-## 11. 部署
+## 11. Deployment
 
-- 一台云主机，Docker Compose：PostgreSQL、`api`、`worker`、Caddy（HTTPS）。
-- 文件存储：`platform/storage` 抽象；开发用本地磁盘，部署用私有对象存储或加密卷。
-- 模型 key 只在 `server` 环境变量中，不进入前端。
-- **部署地区待定：** 大陆机房的域名需 ICP 备案，影响 pilot 时间；香港机房无需备案，但大陆访问质量需实测。在 S7 部署前决定（PRD 待定问题 3）。
+- One cloud host, Docker Compose: PostgreSQL, `api`, `worker`, Caddy (HTTPS).
+- File storage: `platform/storage` abstraction; local disk in development, private object storage or an encrypted volume in deployment.
+- The model key lives only in `server` environment variables and never reaches the frontend.
+- **Region to be decided:** a mainland-China host needs ICP filing for the domain, which affects pilot timing; a Hong Kong host needs no filing but access quality from mainland China must be measured. Decide before S7 deployment (PRD open question 3).
 
-## 12. 构建顺序（walking skeleton）
+## 12. Build order (walking skeleton)
 
-每一步都可运行、可测试、可演示；先打通最薄的完整链路，再逐项补齐。
+Each step is runnable, testable and demoable; get the thinnest complete path working first, then fill in item by item.
 
-| 步骤 | 内容 | 覆盖需求 |
+| Step | Content | Requirements |
 | --- | --- | --- |
-| S0 | 脚手架：workspace、TypeScript、lint、测试、compose、migration、CI 检查 | — |
-| S1 | 邀请注册、登录、会话、`UserScope`；隔离测试框架 | F01、F12（邀请） |
-| S2 | App 发送文字 → 模型提取 → proposal → 确认 → 任务列表 | F02、F04、F05、F06 |
-| S3 | 图片与文件上传；视觉提取；提取评测脚本 | F02、F04、F11 |
-| S4 | 日历视图；提醒调度；ICS；Web Push | F06、F07、F08 |
-| S5 | 跟进询问、回答处理、自动归档 | F09 |
-| S6 | 微信适配器：扫码连接、入站、回复、断开（真实账号测试，结果写入 RM01 B） | F03、F10 |
-| S7 | 删除、隐私说明、pilot 指标；云端部署 | F10、F11、F12 |
+| S0 | Scaffold: workspace, TypeScript, lint, tests, compose, migration, CI checks | — |
+| S1 | Invite registration, login, sessions, `UserScope`; isolation test framework | F01, F12 (invite) |
+| S2 | App sends text → model extraction → proposal → confirm → task list | F02, F04, F05, F06 |
+| S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 |
+| S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 |
+| S5 | Follow-up question, answer handling, auto-archive | F09 |
+| S6 | WeChat adapter: QR connect, inbound, reply, disconnect (tested with real accounts, results written to RM01 B) | F03, F10 |
+| S7 | Deletion, privacy notice, pilot metrics; cloud deployment | F10, F11, F12 |
 
-## 13. 待定
+## 13. Open items
 
-1. ~~登录方式~~：已决定，见 [ADR 0013](../decisions/0013-pilot-invite-and-login.md)（邀请制；手机号或邮箱 + 密码；不发验证码）。
-2. 微信回复能否直接完成确认（PRD 待定问题 1）：架构两种都支持（确认是一个 user 事件，可来自任何渠道）；S6 前决定。
-3. 部署地区与合规主体：S7 前决定。
-4. PostgreSQL RLS 是否首版启用：S1 决定。
+1. ~~Login method~~: decided, see [ADR 0013](../decisions/0013-pilot-invite-and-login.md) (invite-only; phone or email + password; no verification codes).
+2. Whether a WeChat reply can directly complete confirmation (PRD open question 1): the architecture supports both (confirmation is a user event that can come from any channel); decide before S6.
+3. Deployment region and compliance entity: decide before S7.
+4. Whether to enable PostgreSQL RLS in the first release: decide in S1.
 
-## 14. 向 Muse 式个人 Agent 演进
+## 14. Evolution toward a Muse-style personal agent
 
-本架构为后续阶段预留了扩展点；以下是方向，不是已接受的计划。
+This architecture leaves extension points for later stages; what follows is a direction, not an accepted plan.
 
 ```mermaid
 flowchart LR
-  S1["Stage 1（现在）<br/>通知 → 任务 → 提醒 → 跟进<br/>Web + 微信"]
-  S2["Stage 2<br/>+ memory 模块：长期偏好、课表、常用地点<br/>+ iPhone 原生 App（复用同一 API）"]
-  S3["Stage 3<br/>+ agent 模块：模型调用工具<br/>代办 Book / Pay 等（确认 + action grant）"]
-  S4["Stage 4（Tier 2 / 3）<br/>+ 每用户隔离执行环境<br/>独立 runtime 服务，由 worker 调度"]
+  S1["Stage 1 (now)<br/>notice → task → remind → follow up<br/>Web + WeChat"]
+  S2["Stage 2<br/>+ memory module: long-term preferences, timetable, usual places<br/>+ iPhone native App (same API)"]
+  S3["Stage 3<br/>+ agent module: model calls tools<br/>handle Book / Pay etc. (confirmation + action grant)"]
+  S4["Stage 4 (Tier 2 / 3)<br/>+ per-user isolated execution environment<br/>separate runtime service, scheduled by worker"]
   S1 --> S2 --> S3 --> S4
 ```
 
-| 未来能力 | 在本架构中的位置 | 需要保持的前提 |
+| Future capability | Where it fits | Preconditions to keep |
 | --- | --- | --- |
-| 长期 memory | 新增 `memory` 模块；同一 PostgreSQL（可用 pgvector） | 所有 memory 读写同样带 `UserScope`，可删除 |
-| 原生 App（iPhone / Android） | 只是新的前端，调用同一 HTTP JSON API | `api` 保持纯 JSON API，不做服务端渲染；schema 来自 `domain` |
-| 新任务类型（Pay、Book、Travel …） | `domain` 增加类型与状态规则；`understanding` 增加提取 schema | 状态机仍是唯一写状态的入口 |
-| 代办外部动作 | 新增 `agent` 模块：工具注册、模型循环 | 沿用 L01 规则：动作前持久化 grant、需用户确认、未知结果不自动重放 |
-| 每用户隔离执行环境 | 独立 runtime 服务（参考 M0/M1、VM01、Hermes），`worker` 通过 job 调度 | 执行区不持有模型 key 与他人数据（M0/M1 已验证做法） |
-| 更多渠道 | 新的 `ChannelAdapter` 实现 | 渠道内容一律视为数据 |
-| 规模扩大 | `worker` 或微信网关拆为独立服务；api 水平扩展 | 模块间只通过 service / job 交互 |
+| Long-term memory | New `memory` module; same PostgreSQL (pgvector possible) | All memory reads and writes also carry `UserScope` and are deletable |
+| Native App (iPhone / Android) | Just a new frontend calling the same HTTP JSON API | `api` stays a pure JSON API with no server-side rendering; schemas come from `domain` |
+| New task types (Pay, Book, Travel …) | `domain` adds types and state rules; `understanding` adds extraction schemas | The state machine remains the only way to write state |
+| Acting on external systems | New `agent` module: tool registry, model loop | Reuse L01 rules: persist the grant before acting, require user confirmation, never auto-replay unknown outcomes |
+| Per-user isolated execution environment | Separate runtime service (see M0/M1, VM01, Hermes), scheduled by `worker` via jobs | The execution zone holds no model key or other users' data (approach verified in M0/M1) |
+| More channels | New `ChannelAdapter` implementations | Channel content is always treated as data |
+| Larger scale | Split `worker` or the WeChat gateway into separate services; scale `api` horizontally | Modules interact only via services / jobs |

@@ -5,7 +5,7 @@ const configSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().default('0.0.0.0'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  /** 心跳超过这个秒数未更新，健康检查把 worker 报告为 stale。 */
+  /** If the heartbeat is older than this many seconds, the health check reports the worker as stale. */
   WORKER_STALE_AFTER_SECONDS: z.coerce.number().int().positive().default(180),
 });
 
@@ -15,7 +15,7 @@ export class ConfigError extends Error {
   override readonly name = 'ConfigError';
 }
 
-/** 启动时校验环境变量；缺失或非法时抛出，进程应拒绝启动。错误信息只含变量名，不含值。 */
+/** Validates environment variables at startup; throws when any is missing or invalid, and the process must refuse to start. Error messages contain variable names only, never values. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const parsed = configSchema.safeParse(env);
   if (!parsed.success) {

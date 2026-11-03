@@ -10,7 +10,7 @@ export interface AppDeps {
   readonly now?: () => Date;
 }
 
-/** 构建 api 应用；所有 HTTP 路由挂在 /api 下。测试直接用 app.inject()。 */
+/** Builds the api app; all HTTP routes live under /api. Tests use app.inject() directly. */
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({ logger: loggerOptions(deps.config.LOG_LEVEL) });
   await app.register(

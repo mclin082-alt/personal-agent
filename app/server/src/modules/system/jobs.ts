@@ -9,7 +9,7 @@ export async function handleHeartbeat(db: Db, now: Date = new Date()): Promise<v
   await recordHeartbeat(db, WORKER_HEARTBEAT_NAME, now);
 }
 
-/** 注册心跳 job：每分钟一次，启动时立即一次。 */
+/** Registers the heartbeat job: once a minute, and once immediately at startup. */
 export async function registerSystemJobs(jobs: Jobs, db: Db): Promise<void> {
   await jobs.createQueue(HEARTBEAT_QUEUE);
   await jobs.work(HEARTBEAT_QUEUE, async () => {

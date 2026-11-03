@@ -20,7 +20,7 @@ export default defineConfig({
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
       workbox: {
-        // API 响应不进入 service worker 缓存。
+        // API responses never enter the service worker cache.
         navigateFallbackDenylist: [/^\/api\//],
       },
     }),

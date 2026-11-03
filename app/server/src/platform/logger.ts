@@ -1,8 +1,8 @@
 import { type DestinationStream, type Logger, type LoggerOptions, pino } from 'pino';
 
 /**
- * 不得进入日志的字段（PRD F03、F11）。日志只记录 ID、状态与耗时。
- * pino 的 `*.x` 只匹配一层嵌套，因此同时列出顶层与一层嵌套。
+ * Fields that must never reach logs (PRD F03, F11). Logs record only IDs, states and durations.
+ * pino's `*.x` matches only one level of nesting, so both the top level and one nested level are listed.
  */
 const SENSITIVE_KEYS = [
   'text',

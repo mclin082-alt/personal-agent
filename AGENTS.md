@@ -2,7 +2,7 @@
 
 本文件面向当前及以后参与开发的 coding agent，作为项目接手和协作说明。具体需求、设计与进度以对应文档为准。
 
-主要使用中文，自然保留 English technical terms 与 product names。清晰、简洁、直接。
+**Language (updated 2026-11-03):** The project owner reads English faster than Chinese. Write all new communication, documents, code comments, commit messages, and identifiers in English. Keep Chinese only where it is the actual data or product text (for example sample student notices, UI strings, and Chinese terms such as 备案, with a short English gloss when first used). Existing Chinese documents are historical; translate a document to English when it is next substantively edited, and add a one-line language note at the top. Be clear, concise, and direct.
 
 ## 项目目标
 

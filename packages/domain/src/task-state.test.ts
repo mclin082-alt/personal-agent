@@ -10,7 +10,7 @@ import {
   transition,
 } from './task-state.ts';
 
-// 与 Stage 1 架构 §4 的表格逐行对应。
+// One-to-one with the table in Stage 1 architecture §4.
 const LEGAL: ReadonlyArray<[TaskState, TaskEvent, 'user' | 'system', TaskState, string?]> = [
   ['planned', 'edit', 'user', 'planned'],
   ['planned', 'start', 'user', 'in_progress'],

@@ -12,7 +12,7 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemRouteDeps
   const now = deps.now ?? (() => new Date());
   app.get('/healthz', async (_req, reply) => {
     const health = await getHealth(deps.db, now(), deps.staleAfterSeconds);
-    // 数据库不可用才返回 503；worker 心跳过期只标记 degraded。
+    // Return 503 only when the database is unavailable; a stale worker heartbeat only marks the status degraded.
     return reply.code(health.db === 'ok' ? 200 : 503).send(health);
   });
 }

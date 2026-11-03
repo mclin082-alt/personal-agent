@@ -1,11 +1,11 @@
 import path from 'node:path';
 
 /**
- * 模块边界规则（Stage 1 架构 §3、ADR 0012）：
- * 1. 模块外的代码只能导入某模块的 index.ts，不能导入其内部文件。
- * 2. platform/ 与 db/ 不能导入任何模块。
- * 3. packages/domain 不做 IO：只允许相对导入与 zod。
- * 路径统一使用 posix 风格、相对仓库根目录。
+ * Module boundary rules (Stage 1 architecture §3, ADR 0012):
+ * 1. Code outside a module may import only that module's index.ts, never its internal files.
+ * 2. platform/ and db/ may not import any module.
+ * 3. packages/domain does no IO: only relative imports and zod are allowed.
+ * Paths are always posix-style and relative to the repository root.
  */
 
 export interface SourceFile {

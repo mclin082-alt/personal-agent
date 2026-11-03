@@ -1,8 +1,8 @@
 import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
 /**
- * 系统表（无 user_id）：只记录进程心跳，不含任何用户数据。
- * 用户数据表从 S1 开始添加，且必须带 user_id。
+ * System table (no user_id): records process heartbeats only and holds no user data.
+ * User-data tables are added from S1 on and must always carry user_id.
  */
 export const systemHeartbeats = pgTable('system_heartbeats', {
   name: text('name').primaryKey(),

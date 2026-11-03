@@ -1,51 +1,53 @@
-# ADR 0013 · Pilot 注册与登录：邀请制 + 手机号或邮箱 + 密码
+# ADR 0013 · Pilot registration and login: invite-only + phone or email + password
 
-日期：2026-11-03。状态：**Accepted**（用户 2026-11-03 确认）。
-关联：[PRD v0.2](../product/prd-v0.2.md) F01、F12 与待定问题 2；[ADR 0012](0012-stage1-code-architecture.md)；[Stage 1 架构](../design/stage1-architecture.md)；[research](../research/china-app-filing-and-notifications.md)。
+> Language: English (translated 2026-11-03 from the Chinese original).
+
+Date: 2026-11-03. Status: **Accepted** (user confirmed 2026-11-03).
+Related: [PRD v0.2](../product/prd-v0.2.md) F01, F12 and open question 2; [ADR 0012](0012-stage1-code-architecture.md); [Stage 1 architecture](../design/stage1-architecture.md); [research](../research/china-app-filing-and-notifications.md).
 
 ## Context
 
-PRD v0.2 要求仅受邀学生可注册（F12），登录方式待定。2026-11-03 讨论中：
+PRD v0.2 requires that only invited students can register (F12) and left the login method open. In the 2026-11-03 discussion:
 
-- 用户认为长期「用户越多越好」，担心邀请码挡住用户；
-- 用户同意 pilot 阶段保持邀请制；
-- 用户认为登录用手机号、邮箱都可以；短信验证码接入困难，首版不做。
+- The user thinks that in the long run "more users is better" and worried that invite codes would block users;
+- The user agreed to keep invite-only during the pilot;
+- The user said phone number or email are both fine for login, and that integrating SMS verification codes is hard, so it is out of the first release.
 
 ## Decision
 
-1. **Pilot 保持邀请制。** 注册需要有效邀请码；邀请码一次性、有有效期，只存 hash。是否开放注册是 `identity` 模块的配置（`invite` / `open`），以后切换不需要改代码。
-2. **登录名：手机号或邮箱，二选一。** 注册时填写其一作为登录名，加密码。系统统一规范化（手机号去空格与 +86 前缀，邮箱转小写）后保证唯一。
-3. **首版不发送任何验证码**（短信与邮件都不做）。因此登录名**未经验证**：只用于登录，不当作实名，也不用于找回密码。
-4. **忘记密码：** pilot 期间由管理员生成一次性、短时有效的重置链接，由管理员自行交给学生；系统不自动发送。
-5. **安全要求：** 密码用 argon2id 存储；会话为服务器端 session，cookie 设 HttpOnly、Secure、SameSite=Lax；登录与注册限流；`user_id` 只来自 session（F01）。
-6. **以后接入验证码时**，在同一账号上补充「已验证」标记，不迁移账号。
+1. **Keep invite-only for the pilot.** Registration requires a valid invite code; codes are single-use, expire, and are stored only as hashes. Whether registration is open is a configuration of the `identity` module (`invite` / `open`), so switching later needs no code change.
+2. **Login name: phone number or email, either one.** At registration the student provides one of them as the login name, plus a password. The system normalizes it (phone: strip spaces and the +86 prefix; email: lowercase) and guarantees uniqueness.
+3. **No verification codes at all in the first release** (neither SMS nor email). The login name is therefore **unverified**: it is used only to log in, is not treated as real-name identity, and is not used for password recovery.
+4. **Forgotten password:** during the pilot an admin generates a single-use, short-lived reset link and hands it to the student; the system sends nothing automatically.
+5. **Security requirements:** passwords stored with argon2id; server-side sessions, with cookies HttpOnly, Secure, SameSite=Lax; rate limiting on login and registration; `user_id` comes only from the session (F01).
+6. **When verification codes are added later**, add a "verified" flag to the same account; no account migration.
 
-## 为什么 pilot 用邀请制
+## Why invite-only for the pilot
 
-邀请码只是 pilot 的门槛，不是产品的增长策略：
+The invite code is a pilot gate, not a growth strategy:
 
-1. **合规：** 面向公众的生成式 AI 应用需要属地网信办登记，可能需要公司主体；小规模受邀测试是否适用尚未核实（research 中标为「待核实」）。开放注册意味着公开提供服务，风险更明确。
-2. **pilot 的目标是学习：** 10–30 人时可以逐个了解识别错误与打扰感受；人数一多，这类反馈反而拿不到。
-3. **成本与隐私可控：** 每条截图都要调用模型，截图含取件码和第三方信息；在未经真实使用验证前，限制影响面。
+1. **Compliance:** public generative-AI apps need to be registered with the local Cyberspace Administration, and may need a company entity; whether a small invited test is covered is unverified (marked "to be verified" in the research doc). Open registration means offering the service to the public, which makes the exposure clearer.
+2. **The pilot's goal is learning:** with 10–30 people we can find out individually where extraction was wrong and which reminders felt annoying; with many more people that feedback is no longer available.
+3. **Cost and privacy stay controlled:** every screenshot calls the model, and screenshots contain pickup codes and third-party information; limit the blast radius until the system has been proven in real use.
 
 ## Alternatives
 
-- **开放注册 + 人数上限：** 增长更快，但合规问题与开放注册相同。合规确认后可直接切换。
-- **短信验证码登录：** 国内用户最习惯，也便于以后实名；但需要短信服务商，以及签名与模板审核（通常需要主体）。用户确认首版不做。
-- **邮件验证码 / magic link：** 需要邮件发送服务与送达率处理；国内学生常用邮箱的送达情况未验证。首版不做。
-- **只用邀请码登录（无密码）：** 实现最简单，但邀请码泄露即账号泄露，且无法换设备登录。
+- **Open registration with a cap:** faster growth, but the same compliance issue as open registration. Can be switched on directly once compliance is confirmed.
+- **SMS verification code login:** the most familiar for Chinese users and helps with real-name verification later; but it needs an SMS provider and signature and template review (usually requires an entity). The user confirmed it is out of the first release.
+- **Email code / magic link:** needs an email-sending service and deliverability handling; deliverability to the mailboxes students commonly use is unverified. Not in the first release.
+- **Invite code only as login (no password):** simplest, but a leaked code is a leaked account and the student cannot log in on another device.
 
 ## Evidence
 
-用户 2026-11-03 决定；合规事实见 research（含「待核实」项）。本 ADR 未执行新实验。
+User decision on 2026-11-03; compliance facts in the research doc (including "to be verified" items). This ADR ran no new experiment.
 
 ## Consequences
 
-- 收益：不依赖短信或邮件服务，S1 可以立即实现；学生可用自己习惯的手机号或邮箱。
-- 代价：登录名未验证，可能有人填写不属于自己的号码或邮箱；找回密码需要管理员手工处理。
-- 新增义务：管理员生成邀请码与重置链接的命令行工具；对外开放前重审本 ADR（验证码与实名要求）。
+- Benefit: no dependency on SMS or email services, so S1 can be implemented immediately; students use the phone number or email they are used to.
+- Cost: the login name is unverified, so someone might enter a number or email that is not theirs; password recovery needs manual admin handling.
+- New obligations: a command-line tool for admins to generate invite codes and reset links; revisit this ADR (verification codes and real-name requirements) before opening to the public.
 
 ## Validation / Revisit
 
-- S1 验收：邀请注册、手机号与邮箱两种登录名、错误密码限流、重置链接一次性有效、双用户隔离测试。
-- 对外开放注册前、或合规咨询结论出来后重审。
+- S1 acceptance: invite registration, phone and email login names, rate limiting on wrong passwords, reset links valid once only, two-user isolation tests.
+- Revisit before opening registration to the public, or once the compliance advice is in.

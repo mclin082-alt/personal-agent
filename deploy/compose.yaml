@@ -1,5 +1,5 @@
-# Stage 1 部署描述（S0）。真实凭证只来自未入库的 deploy/.env。
-# 本地开发不需要 Docker：见 docs/delivery/stage1-s0.md「本地运行」。
+# Stage 1 deployment description (S0). Real credentials come only from the untracked deploy/.env.
+# Local development does not need Docker: see "Running locally" in docs/delivery/stage1-s0.md.
 name: personal-agent
 
 services:

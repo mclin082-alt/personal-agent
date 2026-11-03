@@ -1,4 +1,4 @@
-# 一个镜像同时承载 api 与 worker（不同启动命令），以及构建好的 web 静态文件。
+# One image serves both api and worker (different start commands), plus the built web static files.
 FROM node:22-bookworm-slim AS deps
 WORKDIR /repo
 RUN corepack enable

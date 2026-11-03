@@ -1,6 +1,6 @@
 import { runMigrations } from '../src/scripts/migrate.ts';
 
-/** 集成测试使用的数据库。CI 与本地都通过 DATABASE_URL 提供；未提供时测试失败而不是跳过。 */
+/** Database used by integration tests. CI and local runs both provide it via DATABASE_URL; if missing, tests fail rather than skip. */
 export function testDatabaseUrl(): string {
   const url = process.env.DATABASE_URL;
   if (!url) {

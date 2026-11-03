@@ -1,4 +1,4 @@
-# app/chat（C01 历史资产）不在 workspace 内。
+# app/chat (C01 historical asset) is not in the workspace.
 packages:
   - app/web
   - app/server
