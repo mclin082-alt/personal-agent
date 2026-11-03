@@ -10,9 +10,9 @@
 
 ## 当前状态（2026-11-03）
 
-- **产品方向待重审。** 正式验收基线仍是 [PRD v0.1](docs/product/prd-v0.1.md)（瑞幸：本人取餐 → 朋友独立取餐），但之后的讨论转向大学生事务与共享 control plane（[Task Catalog V0.2](docs/product/discovery/task-catalog-v0.2.md)、[Strategy Brief](docs/product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md)）。需要你决定的问题见 [项目地图 §4](docs/project-map.md#4-目前悬而未决需要你决定的事)。
-- **最近的工作：** Hermes 本地验证 E01–E07（继续验证、未采用）；本人云端 Hermes 网页可用，iCloud / 微信连接未完成；[ADR 0008](docs/decisions/0008-repo-lark-boundary.md)（Repo / Lark 分工）为 Proposed。
-- **任务明细：** [Implementation Plan](docs/delivery/implementation-plan.md)。历次进度原文：[Status Log](docs/delivery/status-log.md)。
+- **方向已确定：** 大学生事务助理，自有 App 为主场、微信为输入渠道之一、共享系统、Web 先行。见 [PRD v0.2](docs/product/prd-v0.2.md) 与 [项目地图 §4](docs/project-map.md#4-方向决定2026-11-03)。
+- **下一步：** RM01 提醒与渠道实验、Stage 1 system design。见 [Implementation Plan 当前计划](docs/delivery/implementation-plan.md)。
+- **所有计划的状态：** [计划登记表](docs/project-map.md#5-计划登记表)。历次进度原文：[Status Log](docs/delivery/status-log.md)。
 
 ## 从这里开始
 
@@ -20,13 +20,14 @@
 | --- | --- |
 | 我在做什么、走过哪些阶段、现在停在哪里 | [项目地图](docs/project-map.md) |
 | 产品长期做什么 | [产品愿景](docs/product/vision.md) |
-| v0.1 正式验收什么（瑞幸） | [PRD v0.1](docs/product/prd-v0.1.md) |
+| 当前产品要交付什么 | [PRD v0.2](docs/product/prd-v0.2.md) |
+| 旧的瑞幸 v0.1 验收（历史） | [PRD v0.1](docs/product/prd-v0.1.md) |
 | 学生方向的候选任务与成功标准 | [Task Catalog V0.2](docs/product/discovery/task-catalog-v0.2.md) |
-| 外部 AI 讨论得到的战略建议（草稿） | [Strategy Brief](docs/product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md) |
+| 外部 AI 讨论得到的战略建议（草稿，部分采纳） | [Strategy Brief](docs/product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md) |
 | 任务状态、做了什么、还剩什么 | [Implementation Plan](docs/delivery/implementation-plan.md) |
 | 某个方案试过什么、为什么失败 | [Experiments](docs/experiments/README.md) |
-| 平台整体架构（每用户环境版本） | [System Architecture](docs/design/system-architecture.md) |
-| 瑞幸 v0.1 怎样实现 | [技术设计](docs/design/technical-design.md) |
+| 每用户环境架构（后续分层参考） | [System Architecture](docs/design/system-architecture.md) |
+| 瑞幸 v0.1 怎样实现（历史） | [技术设计](docs/design/technical-design.md) |
 | 怎样处理安全 | [安全设计](docs/design/security-design.md) |
 | Muse 的架构与参考产品 | [Muse 架构研究](docs/research/meta-muse-architecture.md)、[参考产品](docs/research/reference-products.md) |
 | 为什么做了每个选择 | [Decisions / ADR](docs/decisions/README.md) |
@@ -53,7 +54,7 @@ personal-agent/
 
 被 `.gitignore` 排除、只在原开发机上的：`work/`（上游源码 clone）、`private/`、`docs/delivery/evidence/`（脱敏原始证据）。
 
-AGENTS.md 面向参与开发的 coding agent。接手项目时先读 AGENTS.md，再按其指引阅读本文件、项目地图、PRD 和实施计划。
+AGENTS.md 面向参与开发的 coding agent。接手项目时先读 AGENTS.md，再按其指引阅读本文件、项目地图、PRD v0.2 和实施计划顶部的当前计划。
 
 ## 文档职责与规则
 

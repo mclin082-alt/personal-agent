@@ -1,5 +1,7 @@
 # ADR 0005 · 首版规模与交付优先级
 
+> **状态更新（2026-11-03）：Superseded by [ADR 0009](0009-shared-system-first.md)。** 瑞幸闭环与 1,000 / 20 首版范围不再是当前顺序；当前顺序见 [Implementation Plan](../delivery/implementation-plan.md)。
+
 日期：2026-10-28。Status：**Accepted（发布范围与开发顺序）**。不代表实现或容量通过。
 
 ## Context

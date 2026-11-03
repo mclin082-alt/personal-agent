@@ -1,5 +1,7 @@
 # 开源复用方案、流程与验收
 
+> **状态（2026-11-03）：历史计划。** LIA 已暂停；[ADR 0009](../decisions/0009-shared-system-first.md) 选择自建精简系统，Hermes 作为参考。本文保留原文。
+
 日期：2026-10-29。状态：**实施方案草案；LIA 继续验证、未采用。** 已执行本地阶段 A：G1 通过、其余 gate 有未验证项，见[实际交付](../delivery/lia-reuse-spike.md)与[实验记录](../experiments/LIA-reuse.md)。下方为实施方法，运行状态以交付记录为准。
 
 ## 0. Coding agent 接手入口

@@ -1,5 +1,7 @@
 # PRD · v0.1 瑞幸点单
 
+> **状态（2026-11-03）：Superseded by [PRD v0.2](prd-v0.2.md)。** 瑞幸点单不再是当前验收基线；本文保留原文与历史证据。见 [项目地图 · 计划登记表](../project-map.md#5-计划登记表)。
+
 状态：需求基线草案，依据当前讨论整理；实现尚未开始。
 更新：2026-10-28（补充上线规模与体验边界）。
 关联：[实施计划](../delivery/implementation-plan.md) · [技术设计](../design/technical-design.md)。

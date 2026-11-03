@@ -1,5 +1,7 @@
 # ADR 0002 · 保留 LibreChat 交互层，独立部署 Agent Runtime
 
+> **状态更新（2026-11-03）：部分 Superseded by [ADR 0009](0009-shared-system-first.md)。** LibreChat 不再作为产品交互层；独立 runtime 与模型代理的实验结论保留。
+
 日期：2026-10-26。状态：Accepted（仅限下述已验证的接口与 runtime 方向）。
 Supersedes：[ADR 0001](0001-agent-foundation.md) 的整体底座假设；保留 C01 已完成的聊天能力与历史。
 

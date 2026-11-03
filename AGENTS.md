@@ -6,12 +6,12 @@
 
 ## 项目目标
 
-先让发起者完成瑞幸真实取餐，再让一位朋友以自己的账号独立完成。朋友的首次连接服务流程属于 v0.1 验收范围。
+面向中国大学生的 Muse 式事务助理：学生通过自有 App 或微信发送通知，系统自动理解为任务，提醒、跟进并按证据记录完成状态。当前验收基线为 docs/product/prd-v0.2.md；瑞幸 v0.1 为历史计划。
 
 ## 工作规则
 
-- 开工先读 README.md、docs/project-map.md、docs/product/prd-v0.1.md、docs/delivery/implementation-plan.md；当前任务存在 experiment ledger 时一并阅读。
-- 产品方向与底座正在重审（见 docs/project-map.md §4）。用户确认前，PRD v0.1 仍是正式验收基线；不要把 Strategy Brief、Task Catalog 等草稿当作已接受的需求。LibreChat、Hermes 等底座均需在选定源码版本上确认功能与实现路径。
+- 开工先读 README.md、docs/project-map.md、docs/product/prd-v0.2.md、docs/delivery/implementation-plan.md 顶部「当前计划」；当前任务存在 experiment ledger 时一并阅读。
+- 同一时间只有一个当前计划（docs/project-map.md §5 计划登记表）。替代旧计划须新 ADR，并在旧文件顶部加状态行、更新登记表；不改写旧文件正文。不要把 Strategy Brief、Task Catalog 等草稿当作已接受的需求。
 - 进度条目写入 docs/delivery/status-log.md 与 implementation-plan.md，不在 README 顶部追加。
 - 把要求、方案和证据分开；公开文档可用、代码已存在、部署已通过、真实业务已成功是不同状态。
 - 不确定路线先建 experiment：执行前写 hypothesis、成功条件、停止条件和投入边界；执行后保留失败、证据不足与搁置记录，不用新方案覆盖旧结果。

@@ -1,6 +1,6 @@
 # Personal Agent for China: Product and Technical Strategy Brief
 
-> **Repo 注记（2026-11-03）：** 本文是与外部 AI 讨论形成的工作草稿，写作时**未参考本 repo**，不是 PRD，也不是已接受的决定。其中「No code has been written」与 repo 现状不符：C01、M0/M1、VM01、L01、LIA、Hermes 等已有代码和验收证据。本文与 repo 正式记录的冲突（首个场景、每用户 VM vs 共享 control plane、底座、渠道）列在 [项目地图 §4](../project-map.md#4-目前悬而未决需要你决定的事)。正文保持原样。按 [ADR 0008](../decisions/0008-repo-lark-boundary.md)（Proposed），确认后原文将移到 Lark，仍有效的结论合入 vision / ADR。
+> **Repo 注记（2026-11-03）：** 本文是与外部 AI 讨论形成的工作草稿，写作时**未参考本 repo**，不是 PRD，也不是已接受的决定。其中「No code has been written」与 repo 现状不符：C01、M0/M1、VM01、L01、LIA、Hermes 等已有代码和验收证据。2026-11-03 讨论后已采纳：学生场景、共享系统、自建精简系统（[ADR 0009](../decisions/0009-shared-system-first.md)）；**未采纳**：concierge pilot 与人工审核（[ADR 0010](../decisions/0010-wechat-as-one-channel.md)），以及只依赖微信（[ADR 0011](../decisions/0011-web-first-and-phone-native-reminders.md)）。正文保持原样。按 [ADR 0008](../decisions/0008-repo-lark-boundary.md)（Proposed），确认后原文将移到 Lark，仍有效的结论合入 vision / ADR。
 
 **Version:** 0.2 (handoff edition) | **Date:** 2026-11-02 | **Status:** Working draft, for review | **Audience:** Any collaborator or AI assistant picking up this work with no prior context
 
