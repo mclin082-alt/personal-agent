@@ -4,6 +4,10 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-03 · Stage 1 代码架构草案（N03）
+
+N03 草案完成，待用户确认：[Stage 1 架构](../design/stage1-architecture.md)（模块化单体、状态机、数据模型、渠道适配器、目录、S0–S7 构建顺序）与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Proposed，TypeScript + PostgreSQL）。PRD F09 补充跟进规则：只问一次，无回应自动归档为 Unverified。微信连接机制改为在 MVP S6 用真实账号验证。仅文档，未写代码、未执行检查。
+
 ## 2026-11-03 · 方向决定
 
 用户确认：大学生事务（Q1）；共享系统、自建精简系统，Hermes 作参考（Q2 / Q3）；自有 App 为主场、微信官方 AI 渠道为输入之一、系统自动处理（Q4）；Web 先行、iPhone 后续、Android 待定，提醒用手机自带能力（Q5）。新增 [PRD v0.2](../product/prd-v0.2.md)、[ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md)、[research](../research/china-app-filing-and-notifications.md)、[RM01](../experiments/RM01-reminders-and-channels.md)（计划中）；旧计划顶部加状态行。仅文档，未执行实验或部署。

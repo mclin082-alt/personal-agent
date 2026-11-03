@@ -4,6 +4,7 @@
 
 ## 本目录负责
 
+- [stage1-architecture.md](stage1-architecture.md)：**当前**。学生事务助理 v0.2 的代码架构：模块化单体、模块、状态机、数据模型、渠道适配器、目录结构与 S0–S7 构建顺序；设计草案，尚无代码。
 - [open-source-reuse-plan.md](open-source-reuse-plan.md)：开源底座复用草案、LIA spike → 适配 → 微信 → 阿里云流程及工程验收；候选尚未采用。
 - [system-architecture.md](system-architecture.md)：唯一 platform System Architecture；维护 fleet-level Main Diagram、Shared Control Plane、Per-user Environment、state ownership、capacity 与 component evidence snapshot。当前为 target design，implementation status 以 delivery 为准。
 - [technical-design.md](technical-design.md)：瑞幸 v0.1 业务组件、数据流、接口、持久化与恢复，承接平台架构。

@@ -56,6 +56,8 @@ App 内直接发送  ──┼──▶ 同一个收件箱 ──▶   • 任�
 
 沿用 Task Catalog 生命周期：Captured → Understood → Planned → In Progress → Follow-up → Completed / Cancelled / Failed。完成证据分为 **Verified Success**、**User-Confirmed Success**、**Unverified**。
 
+学生不回应时，任务在跟进后自动进入「已归档（Unverified）」：不等于完成，只表示不再提醒（见 F09；状态机见 [Stage 1 架构](../design/stage1-architecture.md#4-生命周期与状态)）。
+
 强约束：创建提醒 ≠ 完成；课程结束 ≠ 已出席；文件准备好 ≠ 已提交；短信收到 ≠ 已取件。
 
 ## 功能需求与验收
@@ -70,7 +72,7 @@ App 内直接发送  ──┼──▶ 同一个收件箱 ──▶   • 任�
 | F06 | 任务与日历 | App 中有任务列表与日历视图；支持修改、延期、取消；去重：同一通知重复转发不产生重复任务 |
 | F07 | 提醒（App 内） | 截止前按设定提醒；任务完成 / 取消后不再提醒 |
 | F08 | 提醒（手机自带） | 每个任务可一键加入手机自带日历并带提醒；我们的系统保存真实任务，手机里只是提醒副本 |
-| F09 | 完成核对 | 截止后跟进；状态区分 Verified / User-Confirmed / Unverified；不因提醒已发而宣称完成 |
+| F09 | 完成核对 | 截止后跟进；状态区分 Verified / User-Confirmed / Unverified；不因提醒已发而宣称完成。不要求学生主动点「完成」：截止后只询问一次「完成了吗」；学生回复「好了」记为 User-Confirmed；无回应则数天后（默认 3 天）自动归档为 Unverified，不再提醒、不再出现在待办中（2026-11-03 补充） |
 | F10 | 用户控制与删除 | 可删除消息、任务、连接与账号数据；断开微信后停止该渠道收发 |
 | F11 | 隐私 | 截图中第三方信息、取件码等敏感内容按最小化处理，不写入日志；明确告知数据用途 |
 | F12 | 邀请 pilot | 仅受邀学生可注册；可统计 pilot 指标（见下） |
@@ -97,4 +99,4 @@ App 内直接发送  ──┼──▶ 同一个收件箱 ──▶   • 任�
 1. 微信回复是否直接完成确认，还是只回「已收到」、在 App 中确认？
 2. 登录方式：手机号验证码、邀请码或其他。
 3. 对外开放前的合规：生成式 AI 应用登记、App 备案、是否需要公司主体（见 [research](../research/china-app-filing-and-notifications.md)）。
-4. 系统架构与多微信连接的承载方式（后续 design）。
+4. 系统架构与多微信连接的承载方式：代码架构草案见 [Stage 1 架构](../design/stage1-architecture.md) 与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Proposed）；微信连接机制在 MVP 中用真实账号验证。
