@@ -34,4 +34,10 @@
 - `design/`：当前目标实现与安全设计，区分建议、已实现和已验证。
 - `delivery/`：任务状态、执行记录、验收 / 回归结果与脱敏证据。
 
-详细边界见各目录的 `README.md`。代码导入方式确定后再建立 `app/`。
+详细边界见各目录的 `README.md`。
+
+## 代码
+
+- 结构与规则见 docs/design/stage1-architecture.md（§3 模块、§9 目录）与 ADR 0012；`app/chat/` 为 C01 历史资产，不在 workspace 内。
+- 本地运行见 docs/delivery/stage1-s0.md「本地运行」。提交前运行 `pnpm check`（lint、类型检查、模块边界、测试）。
+- 用户数据的 repo 函数第一个参数是 `UserScope`；任务状态只能经 `packages/domain` 状态机改变。

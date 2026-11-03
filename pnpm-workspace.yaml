@@ -1,0 +1,7 @@
+# app/chat（C01 历史资产）不在 workspace 内。
+packages:
+  - app/web
+  - app/server
+  - packages/*
+onlyBuiltDependencies:
+  - esbuild

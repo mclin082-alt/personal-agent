@@ -43,7 +43,7 @@ App 内直接发送  ──┼──▶ 同一个收件箱 ──▶   • 任�
 
 ## 核心流程
 
-1. 受邀学生登录 Web App（登录方式待定）；服务器可信会话确定唯一内部 `user_id`。
+1. 受邀学生用邀请码注册，以手机号或邮箱 + 密码登录 Web App（[ADR 0013](../decisions/0013-pilot-invite-and-login.md)）；服务器可信会话确定唯一内部 `user_id`。
 2. 学生可扫码连接自己的微信 AI 联系人（可选）。
 3. 学生在微信或 App 中发送通知：文字、截图或文件。
 4. 系统识别（含图片）：要做什么、截止时间、地点、要求，以及置信度。
@@ -97,6 +97,6 @@ App 内直接发送  ──┼──▶ 同一个收件箱 ──▶   • 任�
 ## 待定问题
 
 1. 微信回复是否直接完成确认，还是只回「已收到」、在 App 中确认？
-2. 登录方式：手机号验证码、邀请码或其他。
+2. ~~登录方式~~：已决定（2026-11-03）：pilot 邀请制注册，手机号或邮箱 + 密码，首版不发验证码，见 [ADR 0013](../decisions/0013-pilot-invite-and-login.md)。
 3. 对外开放前的合规：生成式 AI 应用登记、App 备案、是否需要公司主体（见 [research](../research/china-app-filing-and-notifications.md)）。
 4. 系统架构与多微信连接的承载方式：代码架构草案见 [Stage 1 架构](../design/stage1-architecture.md) 与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Accepted）；微信连接机制在 MVP 中用真实账号验证。

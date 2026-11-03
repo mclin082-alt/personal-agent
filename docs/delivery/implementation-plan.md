@@ -10,8 +10,8 @@
 | --- | --- | --- | --- |
 | N01 | 记录方向决定 | PRD v0.2、ADR 0009–0011、research、RM01 计划入库；旧计划标注状态 | **已完成**（2026-11-03，仅文档） |
 | N02 | RM01 提醒与渠道实验 | A–D 各项有设备级结果（含失败 / 证据不足）；更新 ADR 0011 细节 | 待开始 |
-| N03 | Stage 1 system design | 模块与数据模型、多微信连接承载、L01 规则复用方式、部署位置；写入 design 并按需 ADR | **架构已接受**（2026-11-03）：[Stage 1 架构](../design/stage1-architecture.md)（含 5 张架构图）、[ADR 0012](../decisions/0012-stage1-code-architecture.md) Accepted；注册门槛 / 登录方式与部署地区待定；仅文档 |
-| N04 | Web App MVP | PRD F01–F12 验收条件通过；隔离与去重检查有证据 | 待开始；依赖 N03 确认；按 S0–S7 构建（见 [架构 §12](../design/stage1-architecture.md#12-构建顺序walking-skeleton)），微信连接在 S6 实测；RM01 A/C/D 结果在 S4 前需要 |
+| N03 | Stage 1 system design | 模块与数据模型、多微信连接承载、L01 规则复用方式、部署位置；写入 design 并按需 ADR | **已完成**（2026-11-03）：[Stage 1 架构](../design/stage1-architecture.md)（含 5 张架构图）、[ADR 0012](../decisions/0012-stage1-code-architecture.md)、[ADR 0013](../decisions/0013-pilot-invite-and-login.md) Accepted；部署地区待 S7 前决定 |
+| N04 | Web App MVP | PRD F01–F12 验收条件通过；隔离与去重检查有证据 | **进行中**：S0 本地验收通过（2026-11-03，[记录](stage1-s0.md)；容器运行与 CI 首跑未验证）；下一步 S1；按 S0–S7 构建（见 [架构 §12](../design/stage1-architecture.md#12-构建顺序walking-skeleton)），微信连接在 S6 实测；RM01 A/C/D 结果在 S4 前需要 |
 | N05 | Pilot 准备 | 招募 10–30 名学生；同意书与数据说明；合规咨询（生成式 AI 登记、是否需要公司主体） | 待开始；可并行 |
 | N06 | Pilot 运行与报告 | 2–4 周；PRD 指标报告；决定是否继续及下一阶段范围 | 待开始；依赖 N04、N05 |
 | N07 | iPhone 原生 App | App 备案（约一个月，提前启动）；系统日历 / 提醒写入；分享菜单 | pilot 后；Android 视 N02 结果再定 |

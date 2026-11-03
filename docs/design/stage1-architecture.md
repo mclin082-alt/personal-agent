@@ -144,6 +144,7 @@ sequenceDiagram
 | `channels` | `ChannelAdapter` 接口；`webapp` 与 `wechat` 两个实现；连接、断开、凭证加密保存 | F03、F10 |
 | `privacy` | 删除消息、任务、连接与账号数据 | F10、F11 |
 | `pilot` | 记录产品事件，计算 pilot 指标 | F12 |
+| `system` | 健康检查与 worker 心跳；只访问无 `user_id` 的系统表（S0 已实现） | — |
 
 **模块边界规则：**
 
@@ -152,6 +153,12 @@ sequenceDiagram
 - 外部内容（消息、截图文字、模型输出）一律视为数据：先经 zod schema 校验，才能进入业务逻辑。
 
 ## 4. 生命周期与状态
+
+**为什么要状态机（2026-11-03 讨论）：** 状态机约束的是系统和模型，不是学生。学生做完不点「完成」是常态；没有状态机时，系统可能在截止时间到、或提醒发出后「顺手」把任务标成完成，模型也可能凭一句模糊的话改状态（LIA 的 G3 失败就是「声称成功、实际无记录」）。有了状态机：
+
+- 状态只能按下表变化；未列出的转移一律拒绝；
+- 每次变化记录执行者（user / system），模型不是合法执行者；
+- 学生不回应时，任务停在「未确认」，到期自动归档为 Unverified，不假装完成，也不继续打扰。
 
 PRD 生命周期跨越三个实体，不全在 `tasks` 表里：
 
@@ -206,7 +213,8 @@ stateDiagram-v2
 
 | 表 | 关键字段 |
 | --- | --- |
-| `users` | id、display_name、created_at、deleted_at |
+| `users` | id、display_name、login_identifier（规范化后唯一）、identifier_kind（phone / email）、identifier_verified_at（首版为空）、password_hash（argon2id）、created_at、deleted_at |
+| `password_resets` | user_id、token_hash、expires_at、used_at（管理员生成，一次性） |
 | `invites` | code_hash、created_by、used_by、expires_at |
 | `sessions` | id_hash、user_id、expires_at |
 | `channel_connections` | user_id、channel（`wechat`）、status、credential_ciphertext、external_account_ref、connected_at、disconnected_at |
@@ -292,7 +300,8 @@ app/
 packages/
   domain/                    # 状态机、证据等级、任务类型、proposal / API schema（zod）；无 IO
 deploy/
-  compose.yaml               # postgres、api、worker、caddy
+  compose.yaml               # postgres、migrate、api、worker（Caddy 在 S7 加入）
+  Dockerfile
 ```
 
 ## 10. 测试与检查
@@ -331,7 +340,7 @@ deploy/
 
 ## 13. 待定
 
-1. 登录方式（PRD 待定问题 2）：建议 pilot 用邀请码 + 密码，暂不接短信验证码。S1 前决定。
+1. ~~登录方式~~：已决定，见 [ADR 0013](../decisions/0013-pilot-invite-and-login.md)（邀请制；手机号或邮箱 + 密码；不发验证码）。
 2. 微信回复能否直接完成确认（PRD 待定问题 1）：架构两种都支持（确认是一个 user 事件，可来自任何渠道）；S6 前决定。
 3. 部署地区与合规主体：S7 前决定。
 4. PostgreSQL RLS 是否首版启用：S1 决定。

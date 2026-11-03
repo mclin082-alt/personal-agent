@@ -69,7 +69,7 @@
 | Q4 | 渠道 | 自有 App 为主场；微信官方 AI 渠道是输入之一，消息进同一收件箱；系统自动处理，不做人工审核 | [ADR 0010](decisions/0010-wechat-as-one-channel.md) |
 | Q5 | 平台与提醒 | 手机 Web 先行 → pilot 后 iPhone App → Android 待定；提醒用手机自带日历 / 提醒事项 / 闹钟的副本 | [ADR 0011](decisions/0011-web-first-and-phone-native-reminders.md) |
 
-仍未决定：微信回复是否直接完成确认；登录方式；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。
+仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。
 
 ## 5. 计划登记表
 
@@ -77,7 +77,7 @@
 
 | 计划 | 状态 | 替代者 | 相关文档 | 相关代码 |
 | --- | --- | --- | --- | --- |
-| **学生事务助理 v0.2** | **当前** | — | [PRD v0.2](product/prd-v0.2.md)、[ADR 0009](decisions/0009-shared-system-first.md)–[0011](decisions/0011-web-first-and-phone-native-reminders.md)、[Stage 1 架构](design/stage1-architecture.md) 与 [ADR 0012](decisions/0012-stage1-code-architecture.md)（Accepted）、[RM01](experiments/RM01-reminders-and-channels.md)、[research](research/china-app-filing-and-notifications.md)、[Implementation Plan 顶部](delivery/implementation-plan.md) | 尚无 |
+| **学生事务助理 v0.2** | **当前** | — | [PRD v0.2](product/prd-v0.2.md)、[ADR 0009](decisions/0009-shared-system-first.md)–[0011](decisions/0011-web-first-and-phone-native-reminders.md)、[Stage 1 架构](design/stage1-architecture.md) 与 [ADR 0012](decisions/0012-stage1-code-architecture.md)（Accepted）、[RM01](experiments/RM01-reminders-and-channels.md)、[research](research/china-app-filing-and-notifications.md)、[ADR 0013](decisions/0013-pilot-invite-and-login.md)、[S0](delivery/stage1-s0.md)、[Implementation Plan 顶部](delivery/implementation-plan.md) | `app/web/`、`app/server/`、`packages/domain/`、`deploy/` |
 | 瑞幸 v0.1（PRD v0.1、P01–P10、D / R / V 任务） | Superseded | PRD v0.2 | [PRD v0.1](product/prd-v0.1.md)、[技术设计](design/technical-design.md)、[ADR 0001](decisions/0001-agent-foundation.md)、[R01](experiments/R01-connection.md)、[D01](delivery/foundation-d01.md) | `scripts/foundation/`、`scripts/connection/` |
 | C01 云端聊天 | 已完成（历史资产） | — | [C01](delivery/cloud-chat-c01.md)、[ADR 0002 · cloud chat](decisions/0002-cloud-chat-deployment.md) | `app/chat/` |
 | 个人云平台 M0–M4 / L01–L06（每用户环境、1,000 / 20） | Superseded（L01 规则复用） | ADR 0009 | [System Architecture](design/system-architecture.md)、[ADR 0002](decisions/0002-independent-runtime.md)–[0006](decisions/0006-l01-single-broker-task-contract.md)、[M0](delivery/runtime-m0.md)、[M1](delivery/runtime-m1.md)、[VM01](delivery/personal-vm-vm01.md)、[L01](delivery/task-foundation-l01.md) | `scripts/runtime-m0/`、`scripts/runtime-m1/`、`scripts/personal-vm/` |

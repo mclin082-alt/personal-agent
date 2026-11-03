@@ -4,6 +4,10 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-03 · 登录决定与 S0 脚手架
+
+用户决定：pilot 保持邀请制；登录名手机号或邮箱 + 密码；首版不发短信 / 邮件验证码。记录为 [ADR 0013](../decisions/0013-pilot-invite-and-login.md)（含「为什么 pilot 用邀请制」）；「为什么要状态机」写入 [Stage 1 架构 §4](../design/stage1-architecture.md#4-生命周期与状态)。S0 脚手架本地验收通过：`pnpm check`（lint、strict 类型检查、边界检查、33 个测试）、migration、api / worker 实际运行与健康检查、PWA 构建与手机视口截图。Docker 镜像与 GitHub Actions 首跑未验证。[S0 记录](stage1-s0.md)。
+
 ## 2026-11-03 · ADR 0012 接受，补充架构图
 
 用户以「满足当前需求，并能演进到 Muse 式个人 Agent」为条件接受 ADR 0012；评估写入 ADR 的 Fit 节。[Stage 1 架构](../design/stage1-architecture.md) 新增 5 张 Mermaid 图（运行时、代码组成、通知 → 任务流程、任务状态、演进路线），PNG 渲染在 `docs/design/diagrams/`。注册门槛（邀请制或开放）与登录方式仍待用户决定。仅文档，未写代码。
