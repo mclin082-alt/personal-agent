@@ -18,6 +18,23 @@
 
 同时需处理：ADR 0008 待确认；核对阿里云运行中实例费用；轮换 Lark 页面中疑似暴露的凭证。
 
+### Now / Next / Later（滚动）
+
+**滚动覆盖，不保留历史。** 每天收工时更新；当天的快照同时写入 [Status Log](status-log.md) 的 Tomorrow。Now 项使用上表的任务 ID。Next / Later 只表示先后与把握程度，不是日期承诺。
+
+**Now（下一个工作日，2–4 项，▶ 为第一项）**
+
+1. ▶ N03 Stage 1 system design 起草
+2. N02 RM01：列出 A–D 的设备清单与成功 / 停止条件
+3. 核对阿里云运行中实例及费用（只读）
+4. 轮换 Lark 页面疑似暴露的凭证（本人操作）
+
+**Next（接下来约 1–2 周）：** N02 设备级实验执行；N03 定稿并按需写 ADR；N05 招募与合规咨询启动；ADR 0008 确认。
+
+**Later（之后）：** N04 Web App MVP；N06 Pilot 运行与报告；N07 iPhone 原生 App（备案需提前启动，见 N07 行）。
+
+**Maybe later（想法池，未承诺）：** 暂无。
+
 ---
 
 2026-10-31 HC03 · Personal cloud iCloud Calendar: blocked on Apple authentication. User confirmed a fresh app-specific password; direct server PROPFIND returned HTTP 401 on both endpoints. No known verified alternate email; retries stopped and sanitized Apple Support draft prepared. Connector remains disabled; full read/write and Mac-offline acceptance remain open. [Record](hermes-cloud.md#hc03-latest-result--fresh-password-rejected-2026-10-31).

@@ -4,6 +4,30 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 每日条目模板（2026-11-03 起）
+
+每天收工时在本节下方、最新条目之上追加一条；条目只追加、不回改。「Tomorrow」是当天结束时的计划快照，滚动的当前计划在 [Implementation Plan · Now / Next / Later](implementation-plan.md#now--next--later滚动)，收工时同步覆盖。
+
+```markdown
+## YYYY-MM-DD · 一句话标题
+**Done：** ……
+**Evidence：** 链接；没有则写「无」（仅文档 / 未执行检查要明说）
+**Not done / blocked：** ……
+**Tomorrow：**
+1. ▶ 第一项（任务 ID，如 N02）
+2. ……（共 2–4 项）
+```
+
+## 2026-11-03 · 建立日志与滚动计划机制
+**Done：** 确认 `status-log.md` 即项目日志，不另建文件；在 `implementation-plan.md` 加入 Now / Next / Later 滚动块；本文件加入每日条目模板。
+**Evidence：** 仅文档改动，无代码、实验或部署；未执行任何检查。做法参考外部博客与厂商页（非权威标准），采纳的是「日志只追加、计划滚动覆盖、每日留 Tomorrow 快照」。
+**Not done / blocked：** N02–N07 均未开始；ADR 0008 仍待确认；阿里云实例费用未核对；Lark 页面疑似暴露凭证尚未轮换。
+**Tomorrow：**
+1. ▶ N03 Stage 1 system design 起草（模块与数据模型、多微信连接承载、L01 规则复用、部署位置）
+2. N02 RM01：逐项列出 A–D 的设备清单与每项的成功 / 停止条件
+3. 核对阿里云运行中实例及费用（只读查看，不改资源）
+4. 轮换 Lark 页面中疑似暴露的凭证（由本人操作，不进聊天或 Git）
+
 ## 2026-11-03 · 方向决定
 
 用户确认：大学生事务（Q1）；共享系统、自建精简系统，Hermes 作参考（Q2 / Q3）；自有 App 为主场、微信官方 AI 渠道为输入之一、系统自动处理（Q4）；Web 先行、iPhone 后续、Android 待定，提醒用手机自带能力（Q5）。新增 [PRD v0.2](../product/prd-v0.2.md)、[ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md)、[research](../research/china-app-filing-and-notifications.md)、[RM01](../experiments/RM01-reminders-and-channels.md)（计划中）；旧计划顶部加状态行。仅文档，未执行实验或部署。
