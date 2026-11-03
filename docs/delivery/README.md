@@ -5,6 +5,7 @@
 ## 本目录负责
 
 - `implementation-plan.md`：phase、task、依赖、当前状态、下一动作与完成 gate；一个 task 可链接多次 experiment。
+- `status-log.md`：按日期追加的进度流水（原 README 顶部条目已迁入）；README 只保留一条当前状态。
 - `validation-log.md`：已经执行的验收、回归和真实运行记录，包括预期、实际结果、环境与脱敏证据。
 - 专项执行记录与 `evidence/`：可复现步骤、版本、机器结果和脱敏截图。
 

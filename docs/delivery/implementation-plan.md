@@ -1,5 +1,7 @@
 # Implementation Plan · v0.1
 
+> **阅读提示（2026-11-03）：** 本文件按日期追加，包含三套并存的计划：L01–L06 Prioritized Roadmap（10-28，最后一次正式排序，仅 L01 完成）、M0–M4 milestone（10-26）、P0–P6 / D / R / V 瑞幸细化清单。10-29 之后的工作（REUSE-DOC01、LIA、Hermes、HC01–HC04）**未纳入 L01–L06 排序**，L02 未开始。产品方向确定前不存在唯一的「下一项任务」；阶段与待决问题见 [项目地图](../project-map.md)。
+
 2026-10-31 HC03 · Personal cloud iCloud Calendar: blocked on Apple authentication. User confirmed a fresh app-specific password; direct server PROPFIND returned HTTP 401 on both endpoints. No known verified alternate email; retries stopped and sanitized Apple Support draft prepared. Connector remains disabled; full read/write and Mac-offline acceptance remain open. [Record](hermes-cloud.md#hc03-latest-result--fresh-password-rejected-2026-10-31).
 
 2026-10-31 HC04 · Personal cloud WeChat connection: in progress, native Weixin QR login requested on the existing VM; waiting for the user's scan/confirmation. Browser safety policy blocked automatic opening of the QR page. Owner access settings and real DM/reply remain unverified. [Record](hermes-cloud.md#wechat-connection--hc04).
