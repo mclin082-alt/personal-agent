@@ -1,6 +1,24 @@
 # Implementation Plan · v0.1
 
-> **阅读提示（2026-11-03）：** 本文件按日期追加，包含三套并存的计划：L01–L06 Prioritized Roadmap（10-28，最后一次正式排序，仅 L01 完成）、M0–M4 milestone（10-26）、P0–P6 / D / R / V 瑞幸细化清单。10-29 之后的工作（REUSE-DOC01、LIA、Hermes、HC01–HC04）**未纳入 L01–L06 排序**，L02 未开始。产品方向确定前不存在唯一的「下一项任务」；阶段与待决问题见 [项目地图](../project-map.md)。
+> **阅读提示（2026-11-03）：** 本文件按日期追加，下方历史部分包含三套并存的计划：L01–L06 Prioritized Roadmap（10-28，最后一次正式排序，仅 L01 完成）、M0–M4 milestone（10-26）、P0–P6 / D / R / V 瑞幸细化清单。10-29 之后的工作（REUSE-DOC01、LIA、Hermes、HC01–HC04）**未纳入 L01–L06 排序**，L02 未开始。方向已于 2026-11-03 确定，当前计划见紧接的下一节。
+
+## 当前计划 · 学生事务助理 v0.2（2026-11-03）
+
+**本节是唯一的当前计划。** 以下所有章节（L01–L06、M0–M4、P0–P6、LIA、Hermes 等）均为历史记录，按日期保留；各计划状态见 [项目地图 · 计划登记表](../project-map.md#5-计划登记表)。产品范围：[PRD v0.2](../product/prd-v0.2.md)。
+
+| ID | 交付内容 | 完成条件 | 依赖 / 状态 |
+| --- | --- | --- | --- |
+| N01 | 记录方向决定 | PRD v0.2、ADR 0009–0011、research、RM01 计划入库；旧计划标注状态 | **已完成**（2026-11-03，仅文档） |
+| N02 | RM01 提醒与渠道实验 | A–D 各项有设备级结果（含失败 / 证据不足）；更新 ADR 0011 细节 | 待开始 |
+| N03 | Stage 1 system design | 模块与数据模型、多微信连接承载、L01 规则复用方式、部署位置；写入 design 并按需 ADR | 待开始；可与 N02 并行 |
+| N04 | Web App MVP | PRD F01–F12 验收条件通过；隔离与去重检查有证据 | 待开始；依赖 N02、N03 |
+| N05 | Pilot 准备 | 招募 10–30 名学生；同意书与数据说明；合规咨询（生成式 AI 登记、是否需要公司主体） | 待开始；可并行 |
+| N06 | Pilot 运行与报告 | 2–4 周；PRD 指标报告；决定是否继续及下一阶段范围 | 待开始；依赖 N04、N05 |
+| N07 | iPhone 原生 App | App 备案（约一个月，提前启动）；系统日历 / 提醒写入；分享菜单 | pilot 后；Android 视 N02 结果再定 |
+
+同时需处理：ADR 0008 待确认；核对阿里云运行中实例费用；轮换 Lark 页面中疑似暴露的凭证。
+
+---
 
 2026-10-31 HC03 · Personal cloud iCloud Calendar: blocked on Apple authentication. User confirmed a fresh app-specific password; direct server PROPFIND returned HTTP 401 on both endpoints. No known verified alternate email; retries stopped and sanitized Apple Support draft prepared. Connector remains disabled; full read/write and Mac-offline acceptance remain open. [Record](hermes-cloud.md#hc03-latest-result--fresh-password-rejected-2026-10-31).
 

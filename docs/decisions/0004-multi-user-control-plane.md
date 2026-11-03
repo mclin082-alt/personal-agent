@@ -1,5 +1,7 @@
 # ADR 0004 · Shared Control Plane and On-demand Personal Environments
 
+> **状态更新（2026-11-03）：Superseded by [ADR 0009](0009-shared-system-first.md)** 作为首版目标；每用户环境设计保留为后续分层参考。
+
 日期：2026-10-28。Status：**Proposed**，用于本轮 target architecture；implementation / capacity 尚待 experiment。
 
 ## Context

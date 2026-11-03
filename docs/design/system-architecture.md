@@ -1,5 +1,7 @@
 # Personal Agent · System Architecture
 
+> **状态（2026-11-03）：不再是首版目标架构。** [ADR 0009](../decisions/0009-shared-system-first.md) 确定首版为共享系统；本文描述的每用户个人环境保留为后续 Tier 2 / 3 参考。Stage 1 system design 尚未编写。见 [项目地图 · 计划登记表](../project-map.md#5-计划登记表)。
+
 更新：2026-10-28。Status：**Target architecture / implementation in progress**。
 
 **本文件是整个产品 System Architecture 的 single source of truth。** Main diagram、component boundaries、state ownership 和 deployment direction 都在这里维护。README 只提供入口；[Implementation Plan](../delivery/implementation-plan.md)维护 task status；[Validation Log](../delivery/validation-log.md)维护验证证据。

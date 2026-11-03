@@ -4,6 +4,10 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-03 · 方向决定
+
+用户确认：大学生事务（Q1）；共享系统、自建精简系统，Hermes 作参考（Q2 / Q3）；自有 App 为主场、微信官方 AI 渠道为输入之一、系统自动处理（Q4）；Web 先行、iPhone 后续、Android 待定，提醒用手机自带能力（Q5）。新增 [PRD v0.2](../product/prd-v0.2.md)、[ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md)、[research](../research/china-app-filing-and-notifications.md)、[RM01](../experiments/RM01-reminders-and-channels.md)（计划中）；旧计划顶部加状态行。仅文档，未执行实验或部署。
+
 ## 原 README 顶部条目（2026-10-30 — 2026-10-31，Hermes 阶段）
 
 2026-10-31 Hermes E07 recorded: local invited-user portal, trusted A/B routing, two real browser chats and persistence checks passed; 11 automated cases passed. Local model budget 48/50. Web OAuth is prepared with synthetic checks; real client/consent, per-tenant MCP integration, physical-phone and friend onboarding remain open. [E07 record](hermes-reuse-spike.md#e07--local-trusted-portal-and-mobile-layout).

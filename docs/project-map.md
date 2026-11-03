@@ -1,6 +1,6 @@
 # 项目地图 · Project Map
 
-更新：2026-11-03。用途：回答「我在做什么、做过什么、现在停在哪里、下一步要先决定什么」。本文只做**导航与归纳**，不新增需求或决定；细节和证据以链接到的原文档为准。
+更新：2026-11-03（含方向决定）。用途：回答「我在做什么、做过什么、现在停在哪里、下一步要先决定什么」。本文只做**导航与归纳**，不新增需求或决定；细节和证据以链接到的原文档为准。
 
 ## 1. 一句话：我在做什么
 
@@ -13,7 +13,9 @@
 | 首个验证场景（wedge） | 瑞幸到店自取 → 基础云端聊天 → Muse 式个人云平台 → 大学生事务（Submit / Attend / Collect） → 本人自用的 Hermes 助理 |
 | 构建方式（build vs reuse） | LibreChat 做底座 → LibreChat 交互层 + 自建 LangGraph runtime + 每用户 VM → 整套复用开源产品（LIA） → 复用 Hermes |
 
-所以 repo 里有多套「当前计划」并存。它们不是互相矛盾的错误，而是不同阶段留下的记录；问题在于**新阶段开始时没有正式关闭或替代旧阶段**（见第 4 节）。
+所以 repo 里曾有多套「当前计划」并存：新阶段开始时没有正式关闭旧阶段。**2026-11-03 起，方向已确定（第 4 节），且只有一个当前计划（第 5 节）。**
+
+**当前方向：** 面向中国大学生的 Muse 式事务助理。自有 App 为主场，微信是输入渠道之一；共享系统、自建精简系统；手机 Web 先行，提醒使用手机自带日历 / 提醒能力。见 [PRD v0.2](product/prd-v0.2.md)。
 
 ## 2. 六个阶段
 
@@ -55,21 +57,37 @@
 - 没有 1,000 / 20 容量验证、自动启停或双用户独立环境的业务闭环。
 - LIA、Hermes 都未被 ADR 采用为底座。
 
-## 4. 目前悬而未决、需要你决定的事
+## 4. 方向决定（2026-11-03）
 
-以下冲突在 repo 中均可查到，目前**没有一份文档给出最终答案**。决定之后，用新的 PRD / ADR 记录，并把被替代的文档标为 Superseded。
+原先的冲突已由用户在 2026-11-03 讨论中决定：
 
-| # | 问题 | 选项 A（repo 现有正式记录） | 选项 B（较新的讨论） |
+| # | 问题 | 决定 | 记录 |
 | --- | --- | --- | --- |
-| Q1 | 首个验证场景 | 瑞幸到店自取（[PRD v0.1](product/prd-v0.1.md)，AGENTS.md 项目目标） | 大学生事务：Submit / Attend / Collect（[Task Catalog](product/discovery/task-catalog-v0.2.md)、Strategy Brief） |
-| Q2 | 首批用户的架构 | 每人一台持久个人环境 + 按需计算，首版 1,000 注册 / 20 并发（[ADR 0004](decisions/0004-multi-user-control-plane.md)、[0005](decisions/0005-launch-priorities.md)） | 共享多租户 control plane，前 10–100 人不分配 VM / agent 实例（Strategy Brief D2、D3） |
-| Q3 | 底座 | LibreChat 交互层 + 自建 LangGraph runtime（[ADR 0002](decisions/0002-independent-runtime.md)，已有 L01） | Hermes（继续验证中）；或 Brief 建议的自建 thin control plane，开源 agent 只作参考与以后的 runtime |
-| Q4 | 渠道 | 手机 Web | 微信。Brief 要求不用非官方自动化；HC04 使用 Hermes 自带 Weixin 插件，是否属于官方允许渠道**尚未核实** |
-| Q5 | 文档分工 | 现有六类目录 | [ADR 0008](decisions/0008-repo-lark-boundary.md)：Lark 为思考层、repo 为承诺层（Proposed，待确认后迁移） |
+| Q1 | 首个验证场景 | 大学生事务：Submit / Attend / Collect | [PRD v0.2](product/prd-v0.2.md) |
+| Q2 | 首批用户的架构 | 一个共享系统；每用户独立环境留作后续分层 | [ADR 0009](decisions/0009-shared-system-first.md) |
+| Q3 | 底座 | 自建精简系统（AI coding agent 编写），复用 L01 等已验证资产；Hermes 作为本人助理与参考 | [ADR 0009](decisions/0009-shared-system-first.md) |
+| Q4 | 渠道 | 自有 App 为主场；微信官方 AI 渠道是输入之一，消息进同一收件箱；系统自动处理，不做人工审核 | [ADR 0010](decisions/0010-wechat-as-one-channel.md) |
+| Q5 | 平台与提醒 | 手机 Web 先行 → pilot 后 iPhone App → Android 待定；提醒用手机自带日历 / 提醒事项 / 闹钟的副本 | [ADR 0011](decisions/0011-web-first-and-phone-native-reminders.md) |
 
-**Strategy Brief 与 repo 的事实出入：** Brief 写「No code has been written」，与 repo 中 C01、M1、L01、Hermes 等代码和验收证据不符。Brief 的 Section 7 模块（channel adapter、task store、approval gate、audit log…）大多能在已有资产中找到起点，见第 3 节。
+仍未决定：微信回复是否直接完成确认；登录方式；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。
 
-## 5. 编号速查
+## 5. 计划登记表
+
+**规则：同一时间只有一个「当前计划」。** 其他计划都标明状态和替代者，文件保留原位、正文不改，只在顶部加一行状态。新计划替代旧计划时，用 ADR 记录，并更新本表与旧文件顶部状态行。
+
+| 计划 | 状态 | 替代者 | 相关文档 | 相关代码 |
+| --- | --- | --- | --- | --- |
+| **学生事务助理 v0.2** | **当前** | — | [PRD v0.2](product/prd-v0.2.md)、[ADR 0009](decisions/0009-shared-system-first.md)–[0011](decisions/0011-web-first-and-phone-native-reminders.md)、[RM01](experiments/RM01-reminders-and-channels.md)、[research](research/china-app-filing-and-notifications.md)、[Implementation Plan 顶部](delivery/implementation-plan.md) | 尚无 |
+| 瑞幸 v0.1（PRD v0.1、P01–P10、D / R / V 任务） | Superseded | PRD v0.2 | [PRD v0.1](product/prd-v0.1.md)、[技术设计](design/technical-design.md)、[ADR 0001](decisions/0001-agent-foundation.md)、[R01](experiments/R01-connection.md)、[D01](delivery/foundation-d01.md) | `scripts/foundation/`、`scripts/connection/` |
+| C01 云端聊天 | 已完成（历史资产） | — | [C01](delivery/cloud-chat-c01.md)、[ADR 0002 · cloud chat](decisions/0002-cloud-chat-deployment.md) | `app/chat/` |
+| 个人云平台 M0–M4 / L01–L06（每用户环境、1,000 / 20） | Superseded（L01 规则复用） | ADR 0009 | [System Architecture](design/system-architecture.md)、[ADR 0002](decisions/0002-independent-runtime.md)–[0006](decisions/0006-l01-single-broker-task-contract.md)、[M0](delivery/runtime-m0.md)、[M1](delivery/runtime-m1.md)、[VM01](delivery/personal-vm-vm01.md)、[L01](delivery/task-foundation-l01.md) | `scripts/runtime-m0/`、`scripts/runtime-m1/`、`scripts/personal-vm/` |
+| 开源复用 LIA | 暂停 | ADR 0009 | [复用方案](design/open-source-reuse-plan.md)、[LIA](experiments/LIA-reuse.md) | `scripts/lia-reuse/` |
+| Hermes 多用户底座（E01–E07） | 不作为底座；保留参考 | ADR 0009 | [Hermes ledger](experiments/Hermes-reuse.md)、[交付](delivery/hermes-reuse-spike.md) | `scripts/hermes-reuse/`、`scripts/hermes-portal/` |
+| 本人云端 Hermes（HC01–HC04） | 进行中（个人使用，非产品） | — | [Hermes cloud](delivery/hermes-cloud.md)、[ADR 0007](decisions/0007-personal-hermes-cloud-access.md) | `scripts/hermes-cloud/` |
+| Strategy Brief 建议 | 部分采纳 | ADR 0009–0011 | [Brief](product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md) | — |
+| Repo / Lark 分工 | Proposed | — | [ADR 0008](decisions/0008-repo-lark-boundary.md) | — |
+
+## 6. 编号速查
 
 | 编号 | 含义 | 所属阶段 |
 | --- | --- | --- |
@@ -86,10 +104,14 @@
 | LIA-SPIKE01、G1–G5 | LIA 原版验证及其五个 gate | 4 |
 | H01-E01…E07 | Hermes 本地验证各轮 | 5 |
 | HC01–HC04 | 本人云端 Hermes：网页、安卓键盘、iCloud 日历、微信 | 5 |
+| F01–F12 | PRD v0.2 功能需求 | 当前 |
+| T01–T03 | Submit / Attend / Collect 任务类型 | 当前 |
+| RM01 | 提醒与输入渠道实验 | 当前 |
+| N01–N07 | 当前交付任务（Implementation Plan 顶部） | 当前 |
 
 注意：`docs/decisions/` 中有两个 ADR 0002（cloud chat 与 independent runtime），是当时编号重复，均保留。
 
-## 6. 文件放在哪里
+## 7. 文件放在哪里
 
 | 想找 | 位置 |
 | --- | --- |
