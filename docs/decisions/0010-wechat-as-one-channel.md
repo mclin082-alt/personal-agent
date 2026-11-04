@@ -1,5 +1,7 @@
 # ADR 0010 · 微信是输入渠道之一，App 是主场
 
+> **Note 2026-11-04:** RM01 part B was not run as a separate test ([ADR 0016](0016-web-phase-dashboard-without-reminders.md), [RM01](../experiments/RM01-reminders-and-channels.md)); inbound message types are recorded during S6 with real accounts. This decision is unchanged.
+
 日期：2026-11-03。状态：**Accepted**。关联：[PRD v0.2](../product/prd-v0.2.md)、[RM01](../experiments/RM01-reminders-and-channels.md)。
 
 ## Context

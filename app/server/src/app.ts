@@ -36,7 +36,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     for (const m of [r.method].flat()) if (m !== 'HEAD') routes.push(`${m} ${r.url}`);
   });
   await app.register(cookie);
-  // Upload limits (ADR 0016); the inbox repeats the content checks.
+  // Upload limits (ADR 0017); the inbox repeats the content checks.
   await app.register(multipart, {
     limits: {
       fileSize: MAX_FILE_BYTES,

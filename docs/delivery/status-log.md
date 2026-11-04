@@ -5,7 +5,7 @@
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
 ## 2026-11-04 · S3 image and PDF upload, evaluation set
-**Done:** Recorded the user's file-type decision as [ADR 0016](../decisions/0016-s3-upload-file-types.md) (images and PDF up to 5 pages; other types rejected with a clear message) and updated PRD F02, the S3 row and architecture §7. Built N04 · S3 ([record](stage1-s3.md)): multipart upload, type detection by content, images re-encoded without metadata, text PDFs read as text, scanned PDFs as page images, separate text and vision models, 4-image cap with a note for skipped pages, owner-only attachment download, dedup including file contents, web file picker and thumbnails; 12 synthetic samples with a generator and `pnpm eval`.
+**Done:** Recorded the user's file-type decision as [ADR 0017](../decisions/0017-s3-upload-file-types.md) (images and PDF up to 5 pages; other types rejected with a clear message) and updated PRD F02, the S3 row and architecture §7. Built N04 · S3 ([record](stage1-s3.md)): multipart upload, type detection by content, images re-encoded without metadata, text PDFs read as text, scanned PDFs as page images, separate text and vision models, 4-image cap with a note for skipped pages, owner-only attachment download, dedup including file contents, web file picker and thumbnails; 12 synthetic samples with a generator and `pnpm eval`.
 **Evidence:** `pnpm check` passes (132 tests: domain 42, server 90); `pnpm eval --dry` built all 12 inputs; live run with api + worker + mock model on an iPhone 13 viewport (screenshot → vision model, PDF → text model, docx refused in browser and on the server); logs clean; RLS mutation check on `attachments`.
 **Not done / blocked:** No real model call, so no accuracy numbers (DashScope blocked from this container, no key). Native dependencies in the Docker image and the first CI run unverified.
 **Tomorrow:**
@@ -37,6 +37,14 @@
 3. N02 · RM01: list devices for parts A–D with success and stop conditions
 4. Check the running Alibaba Cloud instances and their cost (read-only)
 5. Rotate the credentials that may be exposed on a Lark page (owner does this)
+## 2026-11-04 · Web phase without reminders; RM01 not run
+**Done:** User decided the Web phase is a dashboard that sends no reminders; reminders (F07, F08) move to the native App (N07). Recorded as [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md), which partly supersedes ADR 0011 and keeps the native-App ideas (writing to the phone's Calendar / Reminders; Android-only, opt-in SMS reading for pickup codes; iOS cannot read SMS). [RM01](../experiments/RM01-reminders-and-channels.md) translated to English: A, C, D shelved without running; B not run separately (owner's prior WeChat agent experience; PDF, merged chat history and mini-program cards still unverified, to be recorded during S6). PRD v0.2: F07 / F08 marked deferred, F14 dashboard added, pilot metric on annoying reminders replaced by dashboard usage. Implementation plan: N02 closed, S4 is now dashboard + calendar, idea pool updated. Architecture, project map, ADR 0010 / 0011 status lines and README pointer synced.
+**Evidence:** Docs only; no code changed and no checks run. The Web App platform limits cited in ADR 0016 are general knowledge, not tested here.
+**Not done / blocked:** S1 not started; first GitHub Actions run of the S0 workflow unchecked; ADR 0008, Alibaba Cloud cost check and Lark credential rotation pending. Architecture diagrams still show reminders (noted in the doc, not redrawn).
+**Tomorrow:**
+1. ▶ N04 · S1: write the S1 acceptance criteria record, then build invite registration, login, sessions, RLS and isolation tests
+2. Check the running Alibaba Cloud instances and their cost (read-only)
+3. Rotate the credentials that may be exposed on a Lark page (owner does this)
 
 ## 2026-11-04 · One plan view and database-level isolation decided
 **Done:** Made the plan structure explicit: one current plan (v0.2); N01–N08 are project tasks; S0–S7 are N04's build steps. Added an S0–S7 status table to the [implementation plan](implementation-plan.md#n04-build-steps-s) and translated its current-plan section to English; architecture §12 now defines order only and points there for status. Corrected the Now list (N03 was still listed first though done). User approved PostgreSQL Row-Level Security: recorded as [ADR 0015](../decisions/0015-database-row-level-security.md) and synced to architecture §5 / §12 / §13, the S0 record, the project map and AGENTS.md.

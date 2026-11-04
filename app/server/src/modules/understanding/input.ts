@@ -3,7 +3,7 @@ import { hasTextLayer, inspectPdf, prepareModelImage, renderPdfPages } from '../
 import { extractionUserPrompt } from './prompt.ts';
 
 /**
- * Turns a message and its attachments into one model request (ADR 0016):
+ * Turns a message and its attachments into one model request (ADR 0017):
  * images are downscaled; text PDFs go in as text; scanned PDFs as page images.
  * At most MAX_MODEL_IMAGES images per call (ADR 0014); pages beyond that are skipped and reported.
  */

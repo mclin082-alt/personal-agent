@@ -4,7 +4,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import sharp from 'sharp';
 
 /**
- * Image and PDF processing (ADR 0016). Everything here works on bytes the server already
+ * Image and PDF processing (ADR 0017). Everything here works on bytes the server already
  * checked by magic number; any decode failure is reported as unreadable, never thrown raw.
  */
 export class MediaError extends Error {

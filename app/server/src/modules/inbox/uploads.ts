@@ -9,7 +9,7 @@ import {
 } from '@pa/domain';
 import { inspectPdf, MediaError, normalizeStoredImage } from '../../platform/media.ts';
 
-/** A checked upload, ready to store (ADR 0016). */
+/** A checked upload, ready to store (ADR 0017). */
 export interface PreparedFile {
   readonly kind: 'image' | 'pdf';
   readonly mime: 'image/jpeg' | 'application/pdf';

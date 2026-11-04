@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Task: fourth step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)). Requirements: PRD F02, F04, F11. Decisions: [ADR 0016](../decisions/0016-s3-upload-file-types.md) (file types, recorded at the start of S3), [ADR 0014](../decisions/0014-model-usage-limits.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
+Task: fourth step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)). Requirements: PRD F02, F04, F11. Decisions: [ADR 0017](../decisions/0017-s3-upload-file-types.md) (file types, recorded at the start of S3), [ADR 0014](../decisions/0014-model-usage-limits.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
 Status: **Local acceptance passed with a scripted model and a local mock model server** (2026-11-04). **A real model call and real accuracy numbers are still unverified**: DashScope is blocked from this container (proxy 403) and no key was given. First CI run and container run also unverified.
 
 ## Goal
@@ -11,13 +11,13 @@ A student can send a screenshot or a PDF notice, with or without text, and get t
 
 ## Decision recorded
 
-The user decided the file types before S3: images and PDF (max 5 pages); Word, Excel and other types rejected with a clear message; a scanned PDF falls back to page images; the image cap from ADR 0014 stays. Recorded as [ADR 0016](../decisions/0016-s3-upload-file-types.md); PRD F02, the S3 row in the implementation plan, and architecture §7 / §12 were updated to match.
+The user decided the file types before S3: images and PDF (max 5 pages); Word, Excel and other types rejected with a clear message; a scanned PDF falls back to page images; the image cap from ADR 0014 stays. Recorded as [ADR 0017](../decisions/0017-s3-upload-file-types.md); PRD F02, the S3 row in the implementation plan, and architecture §7 / §12 were updated to match.
 
 ## Scope
 
 Included: `attachments` table under RLS; `platform/storage` (local disk, random keys); `platform/media` (`sharp` for images, `pdfjs-dist` for PDF text, `@napi-rs/canvas` for rendering scanned pages); multipart upload `POST /api/messages/upload`; `GET /api/attachments/:id`; type detection by content bytes; separate text and vision models (`MODEL_NAME`, `MODEL_VISION_NAME`); dedup that includes file contents; web file picker, thumbnails and PDF chips; synthetic samples, generator, `pnpm eval` with per-kind scoring.
 
-Not included: Word, Excel, HEIC, GIF and other types (ADR 0016); deletion of files (S7); encryption at rest and object storage (S7 deployment); calendar and reminders (S4).
+Not included: Word, Excel, HEIC, GIF and other types (ADR 0017); deletion of files (S7); encryption at rest and object storage (S7 deployment); calendar and reminders (S4).
 
 ## Effort
 

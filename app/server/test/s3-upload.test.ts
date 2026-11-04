@@ -8,7 +8,7 @@ import { extraction, fakeLlm } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 import { file, multipart, type Part } from './multipart.ts';
 
-/** S3: image and PDF upload (ADR 0016), model input per type, rejections, access control. */
+/** S3: image and PDF upload (ADR 0017), model input per type, rejections, access control. */
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
 const PNG = fixture('notice.png');
 const TEXT_PDF = fixture('notice-text.pdf');
@@ -130,7 +130,7 @@ describe('S3 uploads', () => {
     expect(vision.calls[0]?.user).not.toContain('<pdf_text');
   });
 
-  it('at most 4 images per model call; skipped scanned pages are reported (ADR 0014, ADR 0016)', async () => {
+  it('at most 4 images per model call; skipped scanned pages are reported (ADR 0014, ADR 0017)', async () => {
     const res = await upload(a, [
       file(PNG, '1.png', 'image/png'),
       file(PNG, '2.png', 'image/png'),
@@ -145,7 +145,7 @@ describe('S3 uploads', () => {
     expect((await dbs.owner.db.execute(sql`select images from llm_usage`)).rows).toEqual([{ images: 4 }]);
   });
 
-  it('rejects unsupported types by content, whatever the name or declared type (ADR 0016)', async () => {
+  it('rejects unsupported types by content, whatever the name or declared type (ADR 0017)', async () => {
     const docx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(200)]);
     const heic = Buffer.concat([Buffer.from('\0\0\0\x18ftypheic'), Buffer.alloc(100)]);
     const cases: [Buffer, string, string][] = [

@@ -218,7 +218,7 @@ export const llmUsage = pgTable(
   (t) => [index('llm_usage_user_at_idx').on(t.userId, t.at), index('llm_usage_at_idx').on(t.at)],
 );
 
-/** S3: files attached to an inbound message (ADR 0016). Bytes live in platform/storage. */
+/** S3: files attached to an inbound message (ADR 0017). Bytes live in platform/storage. */
 export const attachments = pgTable(
   'attachments',
   {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Upload rules (ADR 0016, ADR 0014). All values are shared by the server and the web app. */
+/** Upload rules (ADR 0017, ADR 0014). All values are shared by the server and the web app. */
 export const MAX_ATTACHMENTS = 4;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const PDF_MAX_PAGES = 5;
@@ -21,7 +21,7 @@ export type FileKind = 'jpeg' | 'png' | 'webp' | 'pdf';
 const startsWith = (b: Uint8Array, sig: readonly number[], offset = 0) =>
   b.length >= offset + sig.length && sig.every((v, i) => b[offset + i] === v);
 
-/** File type from content (magic bytes), never from the name or declared type (ADR 0016 §5). */
+/** File type from content (magic bytes), never from the name or declared type (ADR 0017 §5). */
 export function detectFileKind(b: Uint8Array): FileKind | null {
   if (startsWith(b, [0xff, 0xd8, 0xff])) return 'jpeg';
   if (startsWith(b, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'png';

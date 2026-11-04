@@ -44,7 +44,7 @@ export async function sendMessage(text: string) {
   return sendMessageResponseSchema.parse(await call('POST', '/api/messages', { text }));
 }
 
-/** Text and/or files (ADR 0016). Upload errors come back with their own codes. */
+/** Text and/or files (ADR 0017). Upload errors come back with their own codes. */
 export async function uploadMessage(text: string, files: readonly File[]) {
   const form = new FormData();
   if (text) form.append('text', text);

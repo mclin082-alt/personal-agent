@@ -35,7 +35,7 @@ const configSchema = z.object({
     .optional()
     .transform((v) => v || undefined),
   MODEL_NAME: z.string().min(1).default('qwen3.8-flash'),
-  /** Used when a message has images or scanned PDF pages (ADR 0016). */
+  /** Used when a message has images or scanned PDF pages (ADR 0017). */
   MODEL_VISION_NAME: z.string().min(1).default('qwen3-vl-plus'),
   MODEL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   MODEL_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4000).default(800),

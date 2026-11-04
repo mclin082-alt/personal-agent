@@ -1,5 +1,5 @@
 /**
- * Extraction evaluation (architecture §7, ADR 0016). Synthetic samples only.
+ * Extraction evaluation (architecture §7, ADR 0017). Synthetic samples only.
  *
  *   pnpm eval          # calls the configured model (needs MODEL_API_KEY); ~12 calls
  *   pnpm eval --dry    # builds every model input without calling a model

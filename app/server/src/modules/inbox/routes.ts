@@ -25,7 +25,7 @@ export function registerInboxRoutes(app: FastifyInstance, deps: { inbox: Inbox; 
 
   const uploadError = (error: UploadErrorCode) => ({ error });
 
-  /** multipart/form-data: optional `text` field and 1–4 `files` (ADR 0016). */
+  /** multipart/form-data: optional `text` field and 1–4 `files` (ADR 0017). */
   app.post('/messages/upload', auth, async (req, reply) => {
     if (!req.isMultipart()) return reply.code(400).send({ error: 'invalid_request' });
     const raw: RawFile[] = [];
