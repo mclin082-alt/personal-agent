@@ -41,3 +41,5 @@
 - 结构与规则见 docs/design/stage1-architecture.md（§3 模块、§9 目录）与 ADR 0012；`app/chat/` 为 C01 历史资产，不在 workspace 内。
 - 本地运行见 docs/delivery/stage1-s0.md「本地运行」。提交前运行 `pnpm check`（lint、类型检查、模块边界、测试）。
 - 用户数据的 repo 函数第一个参数是 `UserScope`；任务状态只能经 `packages/domain` 状态机改变。
+- User-data tables use PostgreSQL RLS (ADR 0015): user-scoped work runs as `pa_app` inside a transaction that sets `app.user_id`; the `pa_system` role is only for the allowlisted cross-user paths. Every new user table ships with its RLS policy in the same migration.
+- Task status: N tasks and S build steps are tracked only in the current-plan section of docs/delivery/implementation-plan.md; design docs define content and order, not status.

@@ -77,4 +77,4 @@ Known limitations:
 
 - In S0 only the `system` module demonstrates the internal module layout (`index` / `routes` / `jobs` / `repo` / `health`); `system` only touches system tables with no `user_id`, so it does not take a `UserScope`.
 - The `UserScope` type is defined; its creation entry point is left to the `identity` module in S1.
-- PostgreSQL RLS is not added (decided in S1).
+- PostgreSQL RLS is not added in S0. Decided 2026-11-04: enabled from S1 ([ADR 0015](../decisions/0015-database-row-level-security.md)).

@@ -1,40 +1,63 @@
-# Implementation Plan · v0.1
+# Implementation Plan
 
-> **阅读提示（2026-11-03）：** 本文件按日期追加，下方历史部分包含三套并存的计划：L01–L06 Prioritized Roadmap（10-28，最后一次正式排序，仅 L01 完成）、M0–M4 milestone（10-26）、P0–P6 / D / R / V 瑞幸细化清单。10-29 之后的工作（REUSE-DOC01、LIA、Hermes、HC01–HC04）**未纳入 L01–L06 排序**，L02 未开始。方向已于 2026-11-03 确定，当前计划见紧接的下一节。
+> Language: the current-plan section below is English (translated 2026-11-04). Everything after the `---` line is the historical log in its original language and is not edited.
+>
+> **Reading note:** this file used to hold several plans side by side (L01–L06 roadmap of 10-28, M0–M4 milestones of 10-26, P0–P6 / D / R / V Luckin checklist). The direction was settled on 2026-11-03; only the section below is current. The status of every plan is in the [project map · plan register](../project-map.md#5-计划登记表).
 
-## 当前计划 · 学生事务助理 v0.2（2026-11-03）
+## Current plan · University Student Errand Assistant v0.2
 
-**本节是唯一的当前计划。** 以下所有章节（L01–L06、M0–M4、P0–P6、LIA、Hermes 等）均为历史记录，按日期保留；各计划状态见 [项目地图 · 计划登记表](../project-map.md#5-计划登记表)。产品范围：[PRD v0.2](../product/prd-v0.2.md)。
+**This is the only current plan.** Product scope: [PRD v0.2](../product/prd-v0.2.md).
 
-| ID | 交付内容 | 完成条件 | 依赖 / 状态 |
+How to read it:
+
+- **N01–N08** are project-level tasks. Their status lives in the table below.
+- **S0–S7** are the build steps inside N04 (Web App MVP). Their order and content are defined in [architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton); their status lives in the S table below, not in the design doc.
+- **Now / Next / Later** is the rolling short list of what to work on, using N and S IDs.
+
+### Project tasks (N)
+
+| ID | Deliverable | Done when | Dependencies / status |
 | --- | --- | --- | --- |
-| N01 | 记录方向决定 | PRD v0.2、ADR 0009–0011、research、RM01 计划入库；旧计划标注状态 | **已完成**（2026-11-03，仅文档） |
-| N02 | RM01 提醒与渠道实验 | A–D 各项有设备级结果（含失败 / 证据不足）；更新 ADR 0011 细节 | 待开始 |
-| N03 | Stage 1 system design | 模块与数据模型、多微信连接承载、L01 规则复用方式、部署位置；写入 design 并按需 ADR | **已完成**（2026-11-03）：[Stage 1 架构](../design/stage1-architecture.md)（含 5 张架构图）、[ADR 0012](../decisions/0012-stage1-code-architecture.md)、[ADR 0013](../decisions/0013-pilot-invite-and-login.md) Accepted；部署地区待 S7 前决定 |
-| N04 | Web App MVP | PRD F01–F12 验收条件通过；隔离与去重检查有证据 | **进行中**：S0 本地验收通过（2026-11-03，[记录](stage1-s0.md)；容器运行与 CI 首跑未验证）；下一步 S1；按 S0–S7 构建（见 [架构 §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)），微信连接在 S6 实测；RM01 A/C/D 结果在 S4 前需要 |
-| N05 | Pilot 准备 | 招募 10–30 名学生；同意书与数据说明；合规咨询（生成式 AI 登记、是否需要公司主体） | 待开始；可并行 |
-| N06 | Pilot 运行与报告 | 2–4 周；PRD 指标报告；决定是否继续及下一阶段范围 | 待开始；依赖 N04、N05 |
+| N01 | Record the direction decisions | PRD v0.2, ADR 0009–0011, research and the RM01 plan committed; old plans marked with their status | **Done** (2026-11-03, docs only) |
+| N02 | RM01 reminders and channels experiment | Device-level results for parts A–D, including failures and insufficient evidence; ADR 0011 details updated | Not started. A, C, D are needed before S4; B is answered during S6 |
+| N03 | Stage 1 system design | Modules, data model, hosting of multiple WeChat connections, how L01 rules are reused, deployment location; written to design, with ADRs as needed | **Done** (2026-11-03): [Stage 1 architecture](../design/stage1-architecture.md) with 5 diagrams; [ADR 0012](../decisions/0012-stage1-code-architecture.md), [0013](../decisions/0013-pilot-invite-and-login.md), [0014](../decisions/0014-model-usage-limits.md), [0015](../decisions/0015-database-row-level-security.md) Accepted. Deployment region still open (decide before S7) |
+| N04 | Web App MVP | PRD F01–F13 acceptance criteria pass; isolation and dedup checks have evidence | **In progress**: S0 done, S1 next. See the S table below |
+| N05 | Pilot preparation | Recruit 10–30 students; consent form and data notice; compliance advice (generative-AI registration, whether a company entity is needed) | Not started; can run in parallel |
+| N06 | Pilot run and report | 2–4 weeks; report on PRD metrics; decide whether to continue and the next stage's scope | Not started; depends on N04, N05 |
+| N07 | iPhone native App | App filing (备案, about one month, start early); writing to the system calendar / reminders; share menu | After the pilot; Android decided from N02 results |
 | N08 | Model usage metering and limits (F13) | `llm_usage` table; per-user daily / weekly caps; per-call limits; global monthly budget breaker; capped users still get reminders; tests for isolation and resets ([ADR 0014](../decisions/0014-model-usage-limits.md), [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits)) | Not started; built in S2 with the first model call |
-| N07 | iPhone 原生 App | App 备案（约一个月，提前启动）；系统日历 / 提醒写入；分享菜单 | pilot 后；Android 视 N02 结果再定 |
 
-同时需处理：ADR 0008 待确认；核对阿里云运行中实例费用；轮换 Lark 页面中疑似暴露的凭证。
+Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and their cost; rotate the credentials that may be exposed on a Lark page.
 
-### Now / Next / Later（滚动）
+### N04 build steps (S)
 
-**滚动覆盖，不保留历史。** 每天收工时更新；当天的快照同时写入 [Status Log](status-log.md) 的 Tomorrow。Now 项使用上表的任务 ID。Next / Later 只表示先后与把握程度，不是日期承诺。
+| Step | Content | Requirements | Status | Record |
+| --- | --- | --- | --- | --- |
+| S0 | Scaffold: workspace, TypeScript, lint, tests, compose, migration, CI checks | — | **Done** locally (2026-11-03). Container run and first CI run unverified | [stage1-s0.md](stage1-s0.md) |
+| S1 | Invite registration; login with phone or email + password; sessions; `UserScope`; PostgreSQL RLS with `pa_app` / `pa_system` roles; two-user isolation test framework | F01, F12 (invite) | **Next.** Decisions ready: [ADR 0013](../decisions/0013-pilot-invite-and-login.md), [ADR 0015](../decisions/0015-database-row-level-security.md) | — |
+| S2 | App sends text → model extraction → proposal → confirm → task list; usage metering and limits (N08) | F02, F04, F05, F06, F13 | Not started | — |
+| S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 | Not started | — |
+| S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 | Not started; needs RM01 A, C, D (N02) | — |
+| S5 | Follow-up question, answer handling, auto-archive | F09 | Not started | — |
+| S6 | WeChat adapter: QR connect, inbound, reply, disconnect, tested with real accounts | F03, F10 | Not started; answers RM01 B. Decide before S6: can a WeChat reply complete confirmation (PRD open question 1) | — |
+| S7 | Deletion, privacy notice, pilot metrics; cloud deployment | F10, F11, F12 | Not started; decide the deployment region before S7 | — |
 
-**Now（下一个工作日，2–4 项，▶ 为第一项）**
+### Now / Next / Later (rolling)
 
-1. ▶ N03 Stage 1 system design 起草
-2. N02 RM01：列出 A–D 的设备清单与成功 / 停止条件
-3. 核对阿里云运行中实例及费用（只读）
-4. 轮换 Lark 页面疑似暴露的凭证（本人操作）
+**Overwritten as work moves; no history is kept here.** Update at the end of each working day; the day's snapshot also goes into the [status log](status-log.md). Now items use N / S IDs. Next and Later show order and confidence, not dates.
 
-**Next（接下来约 1–2 周）：** N02 设备级实验执行；N03 定稿并按需写 ADR；N05 招募与合规咨询启动；ADR 0008 确认。
+**Now (next working day, 2–4 items; ▶ marks the first)**
 
-**Later（之后）：** N04 Web App MVP；N06 Pilot 运行与报告；N07 iPhone 原生 App（备案需提前启动，见 N07 行）。
+1. ▶ N04 · S1: write the S1 acceptance criteria record, then build invite registration, login, sessions, RLS and isolation tests
+2. N02 · RM01: list devices for parts A–D with success and stop conditions
+3. Check the running Alibaba Cloud instances and their cost (read-only)
+4. Rotate the credentials that may be exposed on a Lark page (owner does this)
 
-**Maybe later（想法池，未承诺）：** 暂无。
+**Next (about 1–2 weeks):** N04 · S2 with N08 usage limits; run the N02 device experiments; start N05 recruiting and compliance advice; confirm ADR 0008; check the first GitHub Actions run of the S0 workflow.
+
+**Later:** N04 · S3–S7; N06 pilot run and report; N07 iPhone native App (start the filing early, see N07).
+
+**Maybe later (idea pool, not committed):** none yet.
 
 ---
 

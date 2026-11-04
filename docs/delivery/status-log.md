@@ -4,6 +4,16 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · One plan view and database-level isolation decided
+**Done:** Made the plan structure explicit: one current plan (v0.2); N01–N08 are project tasks; S0–S7 are N04's build steps. Added an S0–S7 status table to the [implementation plan](implementation-plan.md#n04-build-steps-s) and translated its current-plan section to English; architecture §12 now defines order only and points there for status. Corrected the Now list (N03 was still listed first though done). User approved PostgreSQL Row-Level Security: recorded as [ADR 0015](../decisions/0015-database-row-level-security.md) and synced to architecture §5 / §12 / §13, the S0 record, the project map and AGENTS.md.
+**Evidence:** Docs only, per the user's instruction; no code changed and no checks run.
+**Not done / blocked:** S1 not started; N02 not started; first GitHub Actions run of the S0 workflow still unchecked; ADR 0008, Alibaba Cloud cost check and Lark credential rotation still pending.
+**Tomorrow:**
+1. ▶ N04 · S1: write the S1 acceptance criteria record, then build invite registration, login, sessions, RLS and isolation tests
+2. N02 · RM01: list devices for parts A–D with success and stop conditions
+3. Check the running Alibaba Cloud instances and their cost (read-only)
+4. Rotate the credentials that may be exposed on a Lark page (owner does this)
+
 ## 2026-11-04 · Cost model and usage limits
 
 **Done:** Researched public data on Meta Muse (usage, pricing, outside cost estimates) and Today AI (Shanghai, funding; no public user numbers) in a [research note](../research/personal-agent-scale-and-cost.md); most rows are from search summaries and marked to be verified, because several news hosts could not be fetched from the session. Added a cost model and estimates for 100 / 1,000 / 10,000 users to [Stage 1 architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits). User decided on usage limits: [ADR 0014](../decisions/0014-model-usage-limits.md) (Accepted), PRD F13, plan item N08 (built in S2).
@@ -27,7 +37,7 @@ N03 草案完成，待用户确认：[Stage 1 架构](../design/stage1-architect
 
 ## 每日条目模板（2026-11-03 起）
 
-每天收工时在本节下方、最新条目之上追加一条；条目只追加、不回改。「Tomorrow」是当天结束时的计划快照，滚动的当前计划在 [Implementation Plan · Now / Next / Later](implementation-plan.md#now--next--later滚动)，收工时同步覆盖。
+每天收工时在本节下方、最新条目之上追加一条；条目只追加、不回改。「Tomorrow」是当天结束时的计划快照，滚动的当前计划在 [Implementation Plan · Now / Next / Later](implementation-plan.md#now--next--later-rolling)，收工时同步覆盖。
 
 ```markdown
 ## YYYY-MM-DD · 一句话标题

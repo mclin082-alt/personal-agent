@@ -2,7 +2,7 @@
 
 > Language: English (translated 2026-11-03 from the Chinese original).
 
-Date: 2026-11-03. Status: **Target design (ADR 0012 Accepted)**; S0 scaffold implemented, product modules not yet. Task: [N03](../delivery/implementation-plan.md#当前计划--学生事务助理-v022026-11-03).
+Date: 2026-11-03. Status: **Target design (ADR 0012 Accepted)**; S0 scaffold implemented, product modules not yet. Task: [N03](../delivery/implementation-plan.md#current-plan--university-student-errand-assistant-v02).
 Basis: [PRD v0.2](../product/prd-v0.2.md), [ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md); rationale for the tech stack and repo structure in [ADR 0012](../decisions/0012-stage1-code-architecture.md) (Accepted).
 
 Scope of this document: how the v0.2 system is meant to be built (modules, data, states, directories, build order). Everything here is a **proposal**; implementation and verification status live in delivery.
@@ -235,7 +235,12 @@ Every business table has a `user_id`, indexed.
 - Message level: when the same user sends the same `content_hash` again within a time window, reuse the existing message and proposal instead of creating new ones.
 - Task level: when an extraction matches the `dedupe_key` (type + normalized title + due date) of one of that user's open tasks, the proposal is marked "update existing task" rather than "create new".
 
-**Isolation (F01):** guaranteed at the application layer by `UserScope`; PostgreSQL Row-Level Security is a second line of defense, whether to enable it in the first release is decided in S1.
+**Isolation (F01):** two lines of defense, both from S1 ([ADR 0015](../decisions/0015-database-row-level-security.md)):
+
+1. Application layer: every user-data repo function takes a `UserScope`.
+2. Database layer: PostgreSQL Row-Level Security on every user-data table. Each user-scoped transaction runs `SET LOCAL app.user_id` from the `UserScope`; the policy allows only that user's rows, and with no setting no rows match.
+
+Database roles: `pa_app` (RLS enforced, used for all user-scoped access), `pa_system` (bypasses RLS, used only by an allowlist of cross-user or pre-login paths: login lookups, admin CLI, reminder / follow-up schedulers, the global budget breaker, pilot metrics), and a table-owner role used only by migrations. `platform/db` exposes the two runtime handles; the module boundary check fails if `pa_system` is used outside the allowlist.
 
 ## 6. Channel adapters and WeChat
 
@@ -331,10 +336,12 @@ deploy/
 
 Each step is runnable, testable and demoable; get the thinnest complete path working first, then fill in item by item.
 
+This table defines order and content only. The status of each step is tracked in the [implementation plan · N04 build steps](../delivery/implementation-plan.md#n04-build-steps-s).
+
 | Step | Content | Requirements |
 | --- | --- | --- |
 | S0 | Scaffold: workspace, TypeScript, lint, tests, compose, migration, CI checks | — |
-| S1 | Invite registration, login, sessions, `UserScope`; isolation test framework | F01, F12 (invite) |
+| S1 | Invite registration, login, sessions, `UserScope`; PostgreSQL RLS and database roles; isolation test framework | F01, F12 (invite) |
 | S2 | App sends text → model extraction → proposal → confirm → task list; usage metering and limits | F02, F04, F05, F06, F13 |
 | S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 |
 | S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 |
@@ -347,7 +354,7 @@ Each step is runnable, testable and demoable; get the thinnest complete path wor
 1. ~~Login method~~: decided, see [ADR 0013](../decisions/0013-pilot-invite-and-login.md) (invite-only; phone or email + password; no verification codes).
 2. Whether a WeChat reply can directly complete confirmation (PRD open question 1): the architecture supports both (confirmation is a user event that can come from any channel); decide before S6.
 3. Deployment region and compliance entity: decide before S7.
-4. Whether to enable PostgreSQL RLS in the first release: decide in S1.
+4. ~~PostgreSQL RLS in the first release~~: decided 2026-11-04, enabled from S1, see [ADR 0015](../decisions/0015-database-row-level-security.md).
 
 ## 14. Evolution toward a Muse-style personal agent
 
