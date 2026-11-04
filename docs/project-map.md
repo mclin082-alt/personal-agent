@@ -110,6 +110,7 @@
 | T01–T03 | Submit / Attend / Collect 任务类型 | 当前 |
 | RM01 | 提醒与输入渠道实验（not run; A / C / D shelved 2026-11-04） | 当前 |
 | DR01 | [Deployment region for the pilot](experiments/DR01-deployment-region.md) (Hong Kong candidate, mainland fallback; planned 2026-11-04) | 当前 |
+| MU01 | [Start from an open-source Muse clone (nanoMuse), then find scenarios](experiments/MU01-muse-clone-reuse.md) (owner request, opened 2026-11-05) | 当前 |
 | N01–N08 | 当前交付任务（Implementation Plan 顶部） | 当前 |
 
 注意：`docs/decisions/` 中有两个 ADR 0002（cloud chat 与 independent runtime），是当时编号重复，均保留。

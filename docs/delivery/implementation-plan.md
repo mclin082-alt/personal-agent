@@ -27,6 +27,7 @@ How to read it:
 | N07 | iPhone native App | App filing (备案, about one month, start early); reminders F07 / F08 (writing to the system calendar / reminders, local notifications); share menu; review the native-App ideas in [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md#native-app-phase-ideas-to-carry-forward) (incl. Android-only SMS reading) | After the pilot; Android decided after the pilot |
 | N08 | Model usage metering and limits (F13) | `llm_usage` table; per-user daily / weekly caps; per-call limits; global monthly budget breaker; capped users still see their dashboard and follow-ups; tests for isolation and resets ([ADR 0014](../decisions/0014-model-usage-limits.md), [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits)) | **Done** locally in S2 (2026-11-04): metering, daily / weekly caps, breaker, admin usage report; capped students keep the task list and manual tasks (S2-11); the dashboard part passed in S4 (S4-7). See [stage1-s2.md](stage1-s2.md) |
 | N09 | Real-model happy path (added 2026-11-04) | The owner pastes 3–5 real WeChat messages into the Web App with a real Qwen key; each gives a sensible proposal; one `pnpm eval` run recorded with per-kind numbers; model names, parameters and prices confirmed; fixes recorded | **Eval part done** (2026-11-04), owner-run in a Codespace: 21/21 on invented samples with `qwen3.8-max-0902` and with `deepseek-v4.1-flash` (text) + `qwen3.8-omni-flash` (vision); a 30 s timeout problem was fixed with `MODEL_EXTRA_BODY={"enable_thinking":false}`; latency median 1.2 s, max 3.7 s. **Deferred to before the pilot:** real WeChat messages (N09-2) and the price check. See [stage1-n09.md](stage1-n09.md) |
+| N10 | MU01: test the owner's "start from an open-source Muse clone" strategy (added 2026-11-05) | MU01 G1–G7 each recorded as pass / fail / not run; owner decides adopt (new ADR superseding ADR 0009) or keep the current route | **Attempt 0 done** (desk review: nanoMuse first, OpenMuse second). Attempt 1 planned in the owner's Codespace; pauses DR01 / S7a for one day, does not replace them. See [MU01](../experiments/MU01-muse-clone-reuse.md) |
 
 Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and their cost; rotate the credentials that may be exposed on a Lark page.
 
@@ -85,7 +86,7 @@ Things later steps depend on that were only in code or in conversation, not in a
 
 **Overwritten as work moves; no history is kept here.** Next and Later show order and confidence, not dates. The day-by-day plan with time estimates is **not kept here**: it lives in the [daily files](daily/README.md) (changed 2026-11-05) so that this file stays stable.
 
-**Now:** see [daily/2026-11-05.md](daily/2026-11-05.md). Aim: decide the deployment region (DR01), then start S7a. Update this pointer when the working day changes.
+**Now:** see [daily/2026-11-05.md](daily/2026-11-05.md). Aim: run MU01 Attempt 1 (owner request), then decide the deployment region (DR01) and start S7a. Update this pointer when the working day changes.
 
 **Next (about 1–2 weeks):** S7a cloud deployment; then S5 follow-up; confirm ADR 0008.
 
