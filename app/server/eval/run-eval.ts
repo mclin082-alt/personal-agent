@@ -49,7 +49,15 @@ const client = (model: string) =>
 const textModel = client(config.MODEL_NAME);
 const visionModel = client(config.MODEL_VISION_NAME);
 
-const rows: { id: string; kind: Kind; score: Score; tokens: number; images: number; error?: string }[] = [];
+const rows: {
+  id: string;
+  kind: Kind;
+  score: Score;
+  tokens: number;
+  ms: number;
+  images: number;
+  error?: string;
+}[] = [];
 for (const s of spec.samples) {
   const file = s.input === 'image' ? `${s.id}.png` : s.input.startsWith('pdf') ? `${s.id}.pdf` : null;
   const input = await buildModelInput({
@@ -73,6 +81,7 @@ for (const s of spec.samples) {
   let draft: ProposalDraft | null = null;
   let tokens = 0;
   let error: string | undefined;
+  const started = Date.now();
   try {
     const res = await llm.complete({
       system: EXTRACTION_SYSTEM_PROMPT,
@@ -87,17 +96,19 @@ for (const s of spec.samples) {
   } catch (err) {
     error = (err as Error).message;
   }
+  const ms = Date.now() - started;
   const score = scoreDraft(draft, s.expected);
   rows.push({
     id: s.id,
     kind: s.input,
     score,
     tokens,
+    ms,
     images: input.images.length,
     ...(error ? { error } : {}),
   });
   console.log(
-    `${s.id}\t${s.input}\t${score.all ? 'ok' : 'MISS'}\t${JSON.stringify(score)}${error ? `\t${error}` : ''}`,
+    `${s.id}\t${s.input}\t${score.all ? 'ok' : 'MISS'}\t${ms} ms\t${tokens} tok${score.all ? '' : `\t${JSON.stringify(score)}`}${error ? `\t${error}` : ''}`,
   );
 }
 
@@ -108,6 +119,9 @@ if (!dry) {
     ['all', summarize(rows.map((r) => r.score))],
   ]);
   console.table(summary);
+  const times = rows.map((r) => r.ms).sort((a, b) => a - b);
+  const at = (q: number) => times[Math.min(times.length - 1, Math.floor(q * times.length))] ?? 0;
+  console.log(`latency ms: median ${at(0.5)}, p90 ${at(0.9)}, max ${times.at(-1) ?? 0}`);
   mkdirSync(new URL('results/', here), { recursive: true });
   const out = new URL(`results/${new Date().toISOString().replace(/[:.]/g, '-')}.json`, here);
   writeFileSync(

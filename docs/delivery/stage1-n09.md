@@ -3,7 +3,7 @@
 > Language: English.
 
 Task: N09 in the [implementation plan](implementation-plan.md). Builds on S2 (text), S3 (images, PDFs) and S4 (dashboard), which so far ran only with a scripted / mock model.
-Status: **Prepared, not run.** The agent's cloud container cannot reach DashScope (the egress proxy refuses both `dashscope.aliyuncs.com` and `dashscope-intl.aliyuncs.com`) and has no key, so nothing below has been called against a real model. The owner runs steps 1–5 on their own machine.
+Status: **Eval part done; real-message test and price check deferred** (2026-11-04). The agent's cloud container cannot reach DashScope (its egress proxy refuses both hosts) and has no key, so the owner ran the checks in a GitHub Codespace (outside China) with their own key. Three `pnpm eval` runs on 21 invented samples are recorded below. Real WeChat messages (N09-2) were **not** tested: the owner has none to hand and chose to do it before launch. Real-world accuracy is therefore unverified.
 
 ## Goal
 
@@ -26,11 +26,11 @@ The accuracy numbers are initial working targets, not PRD requirements (the PRD 
 
 | ID | Criterion | How verified | Result |
 | --- | --- | --- | --- |
-| N09-1 | `pnpm model:check` passes: both configured model names exist on the endpoint, JSON mode returns strict JSON, no `<think>` text leaks into the reply | Owner runs it; paste the output (it prints no key) | Not run |
-| N09-2 | 3–5 real WeChat messages pasted into the Web App each give a sensible proposal: at most a minor edit (title or location) is needed, and a wrong type or time counts as a miss. At least 4 of 5 pass | Owner's judgement per message; record only the shape and outcome (see "Recording results"), never the text | Not run |
-| N09-3 | One `pnpm eval` run (21 samples) is recorded with per-kind numbers. Targets: text and WeChat-shaped text `all` ≥ 0.8; image and scanned-PDF `all` ≥ 0.75 (this also closes S3-10, which needs the real vision model) | `eval/results/<time>.json` (git-ignored); copy the summary table below | Not run |
-| N09-4 | Model names, parameters and prices are confirmed from the provider console and the config defaults updated; `pnpm admin usage` shows measured tokens and a cost close to the estimate | Owner checks the console; agent updates `config.ts` / `.env.example` | Not run |
-| N09-5 | Every failure found has a record here (cause, fix or "left as is"); no real message text, key or student data is in Git | Review of the diff and this file | Not run |
+| N09-1 | `pnpm model:check` passes: both configured model names exist on the endpoint, JSON mode returns strict JSON, no `<think>` text leaks into the reply | Owner runs it; paste the output (it prints no key) | Output not seen by the agent; the eval calls below show both models answer in JSON mode |
+| N09-2 | 3–5 real WeChat messages pasted into the Web App each give a sensible proposal: at most a minor edit (title or location) is needed, and a wrong type or time counts as a miss. At least 4 of 5 pass | Owner's judgement per message; record only the shape and outcome (see "Recording results"), never the text | **Deferred to before launch** (owner decision 2026-11-04) |
+| N09-3 | One `pnpm eval` run (21 samples) is recorded with per-kind numbers. Targets: text and WeChat-shaped text `all` ≥ 0.8; image and scanned-PDF `all` ≥ 0.75 (this also closes S3-10, which needs the real vision model) | `eval/results/<time>.json` (git-ignored); copy the summary table below | **Met** on invented samples: 21/21 in runs 2 and 3 (run 1: 17/21, four timeouts) |
+| N09-4 | Model names, parameters and prices are confirmed from the provider console and the config defaults updated; `pnpm admin usage` shows measured tokens and a cost close to the estimate | Owner checks the console; agent updates `config.ts` / `.env.example` | **Partly:** names and the thinking parameter confirmed; **prices not checked**; config defaults not yet changed |
+| N09-5 | Every failure found has a record here (cause, fix or "left as is"); no real message text, key or student data is in Git | Review of the diff and this file | Failures recorded below; no real message text or key in Git |
 
 ## Steps for the owner
 
@@ -45,20 +45,34 @@ The accuracy numbers are initial working targets, not PRD requirements (the PRD 
 
 Write only what is safe to keep. For each real message in step 4, one row: the shape (for example "merged chat record, two notices"), the outcome (ok / minor edit / wrong type / wrong time / no task found / error), and what was wrong, described without copying the text. If a failure needs the text to be fixed, the agent adds an **invented** sample of the same shape to `eval/samples.json` instead of copying yours.
 
-### Results (fill in after the run)
+### Results
 
-| Run | Date | By | What ran | Outcome |
+All runs: owner's Codespace, mainland endpoint `dashscope.aliyuncs.com`, vision model `qwen3.8-omni-flash`, 21 invented samples (4 text, 8 WeChat-shaped, 1 multi-notice, 4 image, 2 PDF text, 2 scanned PDF). The "tokens" figure is input plus output per call, from the saved result files. Latency was **not measured** in these runs (the eval did not time calls yet).
+
+| Run | Text model | `MODEL_EXTRA_BODY` | Correct | Misses |
 | --- | --- | --- | --- | --- |
-| 1 | — | — | `model:check` | — |
-| 2 | — | — | `eval` (21 samples) | — |
-| 3 | — | — | Web App, real pastes | — |
+| 1 | `qwen3.8-max-0902` | none | 17/21 | 4 × `timeout` (30 s): p01, w02, w03, w04 |
+| 2 | `qwen3.8-max-0902` | `{"enable_thinking":false}` | 21/21 | none |
+| 3 | `deepseek-v4.1-flash` | `{"enable_thinking":false}` | 21/21 | none (the saved file confirms the text model name) |
 
-Eval summary table: —
+Per-kind numbers in runs 2 and 3: every kind 1.0 (text 4, WeChat 8, multi 1, image 4, PDF text 2, scanned PDF 2).
 
-Failures and fixes: —
+Token comparison, same inputs:
+- Run 1 → run 2 (thinking off): input tokens are identical per sample, so the drop is output. Text calls fell by about 45–60% (t01 1241 → 681, w05 1658 → 708); image calls by about 15–50% (i01 1391 → 1185, i04 2211 → 1140). The four run-1 timeouts recorded no tokens.
+- Run 2 → run 3 (DeepSeek instead of Qwen max): text calls about 4–8% fewer tokens (t01 681 → 627, w03 710 → 657). Tokenizers differ, so this is not a clean cost comparison. Image and scanned-PDF rows are identical, as the vision model did not change.
+
+### Failures and fixes
+
+| Finding | Cause | Fix | Status |
+| --- | --- | --- | --- |
+| 4 of 15 text-model calls timed out at 30 s in run 1 | Most likely the model's "thinking" output: with `enable_thinking:false` the timeouts disappeared and output tokens dropped a lot. Not proven: no latency was measured, and server load could also have played a part | `MODEL_EXTRA_BODY={"enable_thinking":false}` in `.env`; also passed through `deploy/compose.yaml` (it was missing, with `MODEL_BASE_URL`) | Fixed for these samples |
+| The setting applies to both the text and the vision model | One shared setting | Worked for Qwen max, DeepSeek and `qwen3.8-omni-flash`. If a model ever rejects the field (400), split it per model | Watch |
+
+Decisions the owner stated: the long-term text model is `deepseek-v4.1-flash` (1M free tokens until 2026-12-13); vision stays `qwen3.8-omni-flash` (1M until 2026-12-17). Not yet applied to `config.ts` / `.env.example` defaults. After the free quotas end, prices apply and are unchecked.
 
 ## Known limits going in
 
 - The extraction schema holds **one task per message**; a paste with several notices (sample w05) yields one. The prompt does not say which; w05 expects the earliest deadline. Splitting a paste into several proposals is a design change, not part of N09.
 - Prices in config are high-end guesses and the vision price is unchecked ([carried-over items](implementation-plan.md#carried-over-items-added-2026-11-04)).
-- Real WeChat copy formats are unknown until step 4; w01–w09 are invented.
+- Real WeChat copy formats are unknown; w01–w09 are invented, so 21/21 says the path works, not how accurate it is on real messages. Test 3–5 real pastes before the pilot.
+- Latency is unmeasured; `pnpm eval` now prints per-call time and a median / p90 / max line. Run it once more to get the numbers.

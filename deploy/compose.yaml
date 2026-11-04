@@ -27,6 +27,9 @@ services:
       SYSTEM_DATABASE_URL: postgres://pa_system:${PA_SYSTEM_PASSWORD:?set PA_SYSTEM_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      # JSON object of extra request fields; N09 found the Qwen models time out without {"enable_thinking":false}.
+      MODEL_EXTRA_BODY: ${MODEL_EXTRA_BODY:-}
       MODEL_NAME: ${MODEL_NAME:-qwen3.8-flash}
       MODEL_VISION_NAME: ${MODEL_VISION_NAME:-qwen3-vl-plus}
       # Uploaded files (ADR 0016): the api writes, the worker reads, so both mount the same volume.
