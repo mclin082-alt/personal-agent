@@ -1,9 +1,15 @@
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { buildApp } from '../../src/app.ts';
+import { buildApp, routesOf } from '../../src/app.ts';
 import { createIdentitySystemRepo, createInviteCodes } from '../../src/modules/identity/index.ts';
-import type { Db } from '../../src/platform/db.ts';
-import { type TestDatabases, testConfig } from '../db.ts';
+import { UNDERSTANDING_QUEUE } from '../../src/modules/inbox/index.ts';
+import { handleUnderstandingJob } from '../../src/modules/understanding/index.ts';
+import type { AppDb, Db } from '../../src/platform/db.ts';
+import type { JobSender } from '../../src/platform/jobs.ts';
+import type { LlmClient } from '../../src/platform/llm.ts';
+import type { BudgetGuard } from '../../src/platform/llm-budget.ts';
+import { createServices } from '../../src/services.ts';
+import { type TestConfig, type TestDatabases, testConfig } from '../db.ts';
 
 /**
  * Two-user isolation harness (F01). Later steps add their routes and tables; the checks in
@@ -17,12 +23,55 @@ export interface TestUser {
   readonly cookie: string;
 }
 
-export async function buildTestApp(
-  dbs: TestDatabases,
-  overrides: Partial<Parameters<typeof buildApp>[0]> = {},
-) {
-  return buildApp({ config: testConfig, db: dbs.app.db, systemDb: dbs.system.db, ...overrides });
+export interface TestStackOptions {
+  readonly config?: TestConfig;
+  readonly now?: () => Date;
+  readonly llm?: LlmClient | null;
+  readonly budget?: BudgetGuard;
+  readonly db?: AppDb;
 }
+
+export interface SentJob {
+  readonly name: string;
+  readonly data: object;
+}
+
+/** App plus its services and a recorder for queued jobs (the worker is not running in tests). */
+export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {}) {
+  const config = o.config ?? testConfig;
+  const sent: SentJob[] = [];
+  const jobs: JobSender = {
+    send: async (name, data) => {
+      sent.push({ name, data });
+      return 'job';
+    },
+  };
+  const services = createServices({
+    config,
+    appDb: dbs.app.db,
+    systemDb: dbs.system.db,
+    jobs,
+    log: silentLog,
+    llm: o.llm === undefined ? null : o.llm,
+    ...(o.budget ? { budget: o.budget } : {}),
+    ...(o.now ? { now: o.now } : {}),
+  });
+  const app = await buildApp({ config, db: o.db ?? dbs.app.db, services, ...(o.now ? { now: o.now } : {}) });
+  /** Runs every queued understanding job, as the worker would. */
+  const drain = async () => {
+    while (sent.length > 0) {
+      const job = sent.shift() as SentJob;
+      if (job.name === UNDERSTANDING_QUEUE) await handleUnderstandingJob(services.understanding, job.data);
+    }
+  };
+  return { app, services, sent, drain };
+}
+
+export async function buildTestApp(dbs: TestDatabases, o: TestStackOptions = {}) {
+  return (await buildTestStack(dbs, o)).app;
+}
+
+export const silentLog = { info: () => undefined, warn: () => undefined, error: () => undefined };
 
 export async function inviteCode(dbs: TestDatabases, days = 14): Promise<string> {
   const [code] = await createInviteCodes(
@@ -78,15 +127,7 @@ export function ownerColumn(table: string): string {
   return table === 'users' ? 'id' : 'user_id';
 }
 
-/** `METHOD /path` for every route the app serves, from Fastify's route tree. */
+/** `METHOD /path` for every route the app serves. */
 export function listRoutes(app: FastifyInstance): string[] {
-  const out = new Set<string>();
-  for (const line of app.printRoutes({ commonPrefix: false }).split('\n')) {
-    const m = line.match(/(\/\S*) \(([^)]+)\)/);
-    if (!m?.[1] || !m[2]) continue;
-    for (const method of m[2].split(',').map((s) => s.trim())) {
-      if (method !== 'HEAD') out.add(`${method} ${m[1]}`);
-    }
-  }
-  return [...out].sort();
+  return routesOf(app);
 }

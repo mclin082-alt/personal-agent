@@ -4,6 +4,7 @@
   --muted: #6b7280;
   --card: #f3f4f6;
   --accent: #2563eb;
+  --accent-soft: #dbeafe;
   --error: #b91c1c;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -15,6 +16,7 @@
     --muted: #9ca3af;
     --card: #161b26;
     --accent: #3b82f6;
+    --accent-soft: #1e3a5f;
     --error: #f87171;
   }
 }
@@ -51,7 +53,9 @@ dd {
 .small {
   font-size: 0.875rem;
 }
-input {
+input,
+textarea,
+select {
   font: inherit;
   font-size: 16px;
   padding: 10px 12px;
@@ -67,6 +71,16 @@ button {
   border: none;
   background: var(--accent);
   color: #fff;
+}
+button.secondary {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--muted);
+}
+button.link {
+  background: none;
+  color: var(--accent);
+  padding: 4px 0;
 }
 button:disabled {
   opacity: 0.6;
@@ -98,4 +112,72 @@ button:disabled {
 .error {
   color: var(--error);
   margin: 0;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.conversation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.bubble {
+  max-width: 88%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.bubble.in {
+  align-self: flex-end;
+  background: var(--accent-soft);
+}
+.bubble.out {
+  align-self: flex-start;
+}
+.bubble p {
+  margin: 0;
+}
+.pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.proposal {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--muted);
+}
+.proposal dl {
+  margin-bottom: 8px;
+}
+.low {
+  color: var(--error);
+}
+.composer {
+  display: grid;
+  gap: 8px;
+}
+.tasks {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 8px;
+}
+.tasks p {
+  margin: 0 0 6px;
+}
+.tag {
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--accent-soft);
 }

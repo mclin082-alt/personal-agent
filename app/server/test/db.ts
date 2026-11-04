@@ -3,6 +3,7 @@ import type { AppDeps } from '../src/app.ts';
 import { type AppDb, createAppDatabase, createDatabase, type Database, type Db } from '../src/platform/db.ts';
 import { createSystemDatabase, type SystemDb } from '../src/platform/db-system.ts';
 import { loginsFromEnv, runMigrations } from '../src/scripts/migrate.ts';
+import type { ServiceConfig } from '../src/services.ts';
 
 /** Database URLs used by integration tests. CI and local runs both provide them; if missing, tests fail rather than skip. */
 export interface TestUrls {
@@ -32,12 +33,23 @@ export async function migrateOnce(): Promise<TestUrls> {
   return urls;
 }
 
-export const testConfig: AppDeps['config'] = {
+export type TestConfig = AppDeps['config'] & ServiceConfig;
+
+export const testConfig: TestConfig = {
   LOG_LEVEL: 'silent',
   WORKER_STALE_AFTER_SECONDS: 180,
   REGISTRATION_MODE: 'invite',
   COOKIE_SECURE: true,
   SESSION_TTL_DAYS: 30,
+  MODEL_BASE_URL: 'http://model.invalid/v1',
+  MODEL_NAME: 'test-model',
+  MODEL_TIMEOUT_MS: 1_000,
+  MODEL_MAX_OUTPUT_TOKENS: 800,
+  MODEL_PRICE_INPUT_FEN_PER_MTOK: 600,
+  MODEL_PRICE_OUTPUT_FEN_PER_MTOK: 2000,
+  LLM_DAILY_LIMIT: 15,
+  LLM_WEEKLY_LIMIT: 50,
+  LLM_MONTHLY_BUDGET_FEN: 300_000,
 };
 
 /** One pool per role: owner (fixtures and cleanup only), pa_app and pa_system. */
@@ -67,5 +79,7 @@ export async function openTestDatabases(): Promise<TestDatabases> {
 
 /** Removes all user data and invites (as owner). */
 export async function resetUserData(owner: Database<Db>): Promise<void> {
-  await owner.db.execute(sql`truncate users, sessions, password_resets, invites cascade`);
+  await owner.db.execute(
+    sql`truncate users, sessions, password_resets, invites, messages, tasks, task_proposals, task_events, llm_usage cascade`,
+  );
 }

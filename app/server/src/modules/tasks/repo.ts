@@ -1,0 +1,202 @@
+import type { TaskFields } from '@pa/domain';
+import { and, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
+import { taskEvents, taskProposals, tasks } from '../../db/schema.ts';
+import type { Tx } from '../../platform/db.ts';
+import type { UserScope } from '../../platform/scope.ts';
+
+// Data access for tasks, proposals and task events. Every function takes UserScope first and a
+// transaction opened by withUserScope; the user_id filters duplicate what RLS enforces.
+
+export type TaskRow = typeof tasks.$inferSelect;
+export type ProposalRow = typeof taskProposals.$inferSelect;
+
+export function fieldsOf(t: TaskRow): TaskFields {
+  return {
+    type: t.type,
+    title: t.title,
+    dueAt: t.dueAt ? t.dueAt.toISOString() : null,
+    location: t.location,
+    requirements: t.requirements,
+  };
+}
+
+export function fieldColumns(f: TaskFields) {
+  return {
+    type: f.type,
+    title: f.title,
+    dueAt: f.dueAt ? new Date(f.dueAt) : null,
+    location: f.location || null,
+    requirements: f.requirements || null,
+  };
+}
+
+export async function findOpenTaskByKey(scope: UserScope, tx: Tx, key: string): Promise<TaskRow | null> {
+  const rows = await tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.userId, scope.userId), eq(tasks.dedupeKey, key), isNotNull(tasks.open)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getTask(scope: UserScope, tx: Tx, id: string, lock = false): Promise<TaskRow | null> {
+  const q = tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.userId, scope.userId), eq(tasks.id, id)))
+    .limit(1);
+  const rows = lock ? await q.for('update') : await q;
+  return rows[0] ?? null;
+}
+
+export async function listTasks(scope: UserScope, tx: Tx, openOnly: boolean): Promise<TaskRow[]> {
+  const where = openOnly
+    ? and(eq(tasks.userId, scope.userId), isNotNull(tasks.open))
+    : eq(tasks.userId, scope.userId);
+  return tx.select().from(tasks).where(where).orderBy(tasks.dueAt, tasks.createdAt).limit(500);
+}
+
+export async function insertTask(
+  scope: UserScope,
+  tx: Tx,
+  v: {
+    fields: TaskFields;
+    state: TaskRow['state'];
+    dedupeKey: string;
+    sourceMessageId: string | null;
+    now: Date;
+  },
+): Promise<TaskRow> {
+  const rows = await tx
+    .insert(tasks)
+    .values({
+      userId: scope.userId,
+      ...fieldColumns(v.fields),
+      state: v.state,
+      dedupeKey: v.dedupeKey,
+      sourceMessageId: v.sourceMessageId,
+      createdAt: v.now,
+      updatedAt: v.now,
+    })
+    .returning();
+  const row = rows[0];
+  if (!row) throw new Error('task insert returned no row');
+  return row;
+}
+
+export async function updateTask(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+  set: Partial<ReturnType<typeof fieldColumns>> & {
+    state?: TaskRow['state'];
+    evidenceLevel?: TaskRow['evidenceLevel'];
+    dedupeKey?: string;
+    updatedAt: Date;
+  },
+): Promise<TaskRow> {
+  const rows = await tx
+    .update(tasks)
+    .set(set)
+    .where(and(eq(tasks.userId, scope.userId), eq(tasks.id, id)))
+    .returning();
+  const row = rows[0];
+  if (!row) throw new Error('task update matched no row');
+  return row;
+}
+
+export async function insertTaskEvent(
+  scope: UserScope,
+  tx: Tx,
+  v: { taskId: string; actor: 'user' | 'system'; event: string; from: string | null; to: string; at: Date },
+): Promise<void> {
+  await tx.insert(taskEvents).values({
+    userId: scope.userId,
+    taskId: v.taskId,
+    actor: v.actor,
+    event: v.event,
+    fromState: v.from,
+    toState: v.to,
+    at: v.at,
+  });
+}
+
+export async function getProposal(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+  lock = false,
+): Promise<ProposalRow | null> {
+  const q = tx
+    .select()
+    .from(taskProposals)
+    .where(and(eq(taskProposals.userId, scope.userId), eq(taskProposals.id, id)))
+    .limit(1);
+  const rows = lock ? await q.for('update') : await q;
+  return rows[0] ?? null;
+}
+
+export async function getProposalByMessage(
+  scope: UserScope,
+  tx: Tx,
+  messageId: string,
+): Promise<ProposalRow | null> {
+  const rows = await tx
+    .select()
+    .from(taskProposals)
+    .where(and(eq(taskProposals.userId, scope.userId), eq(taskProposals.messageId, messageId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getProposals(scope: UserScope, tx: Tx, ids: readonly string[]): Promise<ProposalRow[]> {
+  if (ids.length === 0) return [];
+  return tx
+    .select()
+    .from(taskProposals)
+    .where(and(eq(taskProposals.userId, scope.userId), inArray(taskProposals.id, [...ids])));
+}
+
+export async function insertProposal(
+  scope: UserScope,
+  tx: Tx,
+  v: Omit<typeof taskProposals.$inferInsert, 'id' | 'userId'>,
+): Promise<ProposalRow> {
+  const rows = await tx
+    .insert(taskProposals)
+    .values({ ...v, userId: scope.userId })
+    .returning();
+  const row = rows[0];
+  if (!row) throw new Error('proposal insert returned no row');
+  return row;
+}
+
+export async function setProposalStatus(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+  set: { status: ProposalRow['status']; decidedAt?: Date; taskId?: string | null },
+): Promise<void> {
+  await tx
+    .update(taskProposals)
+    .set(set)
+    .where(and(eq(taskProposals.userId, scope.userId), eq(taskProposals.id, id)));
+}
+
+/** The newest proposal that is still waiting on an answer to its question. */
+export async function latestOpenQuestion(scope: UserScope, tx: Tx, since: Date): Promise<ProposalRow | null> {
+  const rows = await tx
+    .select()
+    .from(taskProposals)
+    .where(
+      and(
+        eq(taskProposals.userId, scope.userId),
+        eq(taskProposals.status, 'pending'),
+        eq(taskProposals.needsInfo, 'yes'),
+        gte(taskProposals.createdAt, since),
+      ),
+    )
+    .orderBy(desc(taskProposals.createdAt))
+    .limit(1);
+  return rows[0] ?? null;
+}

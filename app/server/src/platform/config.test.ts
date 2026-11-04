@@ -47,4 +47,10 @@ describe('loadConfig', () => {
       expect(msg).not.toContain('secret-host');
     }
   });
+
+  it('treats an empty MODEL_API_KEY as not set (Compose passes empty strings)', () => {
+    expect(loadConfig({ ...urls, MODEL_API_KEY: '' }).MODEL_API_KEY).toBeUndefined();
+    expect(loadConfig({ ...urls, MODEL_API_KEY: 'k' }).MODEL_API_KEY).toBe('k');
+    expect(loadConfig(urls).LLM_DAILY_LIMIT).toBe(15);
+  });
 });

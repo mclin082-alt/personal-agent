@@ -4,6 +4,18 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · S2 notice to task, with usage limits
+**Done:** Built N04 · S2 and N08 ([record](stage1-s2.md)): text messages saved and understood in the worker via the job queue (ids only in payloads); OpenAI-compatible model client (DashScope default) with JSON output, zod validation and one retry; proposals with per-field confidence and a follow-up question; confirm / edit / reject; task list with manual add, edit, done, cancel through the state machine; message- and task-level dedup; per-call metering in `llm_usage`, 15 / day and 50 / week caps, ¥3,000 monthly breaker, `/api/usage` and `pnpm admin usage`; web chat and task pages. Five new user tables, all under RLS.
+**Evidence:** `pnpm check` passes (107 tests: domain 38, server 69); live run with api + worker + a local mock model server on an iPhone 13 viewport; logs held no notice text; RLS mutation check on `tasks`. Four bugs found and fixed (text normalization, Chinese whitespace dedup, update title merge, a React effect crash in new Chromium).
+**Not done / blocked:** No real Qwen call: DashScope is blocked from this container (proxy 403) and no key was given. First CI run and container run unverified.
+**Tomorrow:**
+1. ▶ Owner: run one real notice with a Qwen key in `.env`
+2. N04 · S3: write the S3 acceptance criteria record, then build it
+3. Check the first GitHub Actions run
+4. N02 · RM01: list devices for parts A–D with success and stop conditions
+5. Check the running Alibaba Cloud instances and their cost (read-only)
+6. Rotate the credentials that may be exposed on a Lark page (owner does this)
+
 ## 2026-11-04 · S1 identity and database-level isolation built
 **Done:** Built N04 · S1 ([record](stage1-s1.md)): invite-only registration, phone or email + password login (argon2id), server-side sessions with HttpOnly / Secure / SameSite=Lax cookies, rate limiting, admin CLI for invite codes and single-use reset links, `REGISTRATION_MODE` config, and minimal web pages. Implemented ADR 0015: `pa_app` / `pa_system` roles, RLS enabled and forced on `users`, `sessions`, `password_resets`, `withUserScope` with `SET LOCAL`, a startup check that refuses an app URL able to bypass RLS, and a boundary rule that only allowlisted files may import the `pa_system` handle. Added the two-user isolation harness (`app/server/test/isolation/`), which discovers user tables and authenticated routes automatically.
 **Evidence:** `pnpm check` passes (72 tests: domain 23, server 49) against local PostgreSQL 16; migrations run twice; web build ok; mutation checks show the RLS and boundary tests fail when protection is removed; Playwright run on an iPhone 13 viewport covered register, logout, wrong password, reset link and reuse; the api log held no password, login name, token or invite code. The browser run found and fixed one bug (reset link in an already-open tab).

@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { createOpenAiCompatibleClient, estimateCostFen, LlmError } from './llm.ts';
+
+function recorder(response: () => Response | Promise<Response>) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetchFn = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return response();
+  }) as unknown as typeof fetch;
+  return { calls, fetchFn };
+}
+
+const ok = (body: object) => new Response(JSON.stringify(body), { status: 200 });
+
+describe('OpenAI-compatible client', () => {
+  it('sends a JSON-mode chat completion with the key in the header and reads usage', async () => {
+    const r = recorder(() =>
+      ok({
+        choices: [{ message: { content: '{"is_task":false}' } }],
+        usage: { prompt_tokens: 12, completion_tokens: 5 },
+      }),
+    );
+    const client = createOpenAiCompatibleClient({
+      baseUrl: 'https://example.test/v1/',
+      apiKey: 'sk-test',
+      model: 'qwen-test',
+      timeoutMs: 1_000,
+      fetch: r.fetchFn,
+    });
+    const res = await client.complete({ system: 'sys', user: 'notice', maxOutputTokens: 800 });
+    expect(res).toEqual({ text: '{"is_task":false}', inputTokens: 12, outputTokens: 5 });
+    expect(r.calls[0]?.url).toBe('https://example.test/v1/chat/completions');
+    expect((r.calls[0]?.init.headers as Record<string, string> | undefined)?.authorization).toBe(
+      'Bearer sk-test',
+    );
+    expect(JSON.parse(String(r.calls[0]?.init.body))).toEqual({
+      model: 'qwen-test',
+      messages: [
+        { role: 'system', content: 'sys' },
+        { role: 'user', content: 'notice' },
+      ],
+      max_tokens: 800,
+      temperature: 0,
+      response_format: { type: 'json_object' },
+    });
+  });
+
+  it('maps HTTP errors, malformed bodies and network failures to LlmError without the key', async () => {
+    const cases: [() => Response, string][] = [
+      [() => new Response('quota', { status: 429 }), 'http'],
+      [() => ok({ nothing: true }), 'bad_response'],
+      [
+        () => {
+          throw new TypeError('fetch failed');
+        },
+        'network',
+      ],
+    ];
+    for (const [response, kind] of cases) {
+      const r = recorder(response);
+      const client = createOpenAiCompatibleClient({
+        baseUrl: 'https://example.test/v1',
+        apiKey: 'sk-secret',
+        model: 'm',
+        timeoutMs: 1_000,
+        fetch: r.fetchFn,
+      });
+      const err = await client.complete({ system: 's', user: 'u', maxOutputTokens: 10 }).catch((e) => e);
+      expect(err).toBeInstanceOf(LlmError);
+      expect(err.kind).toBe(kind);
+      expect(err.message).not.toContain('sk-secret');
+    }
+  });
+
+  it('estimates cost in fen', () => {
+    expect(estimateCostFen({ inputFenPerMTok: 600, outputFenPerMTok: 2000 }, 3000, 400)).toBeCloseTo(2.6);
+  });
+});

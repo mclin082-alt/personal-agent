@@ -1,0 +1,81 @@
+import {
+  confirmProposalRequestSchema,
+  createTaskRequestSchema,
+  editTaskRequestSchema,
+  type TaskErrorCode,
+} from '@pa/domain';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import { z } from 'zod';
+import { type Identity, requireUser, scopeOf } from '../identity/index.ts';
+import type { TaskResult, Tasks } from './service.ts';
+
+const STATUS: Record<TaskErrorCode, number> = {
+  invalid_request: 400,
+  not_found: 404,
+  invalid_transition: 409,
+  already_decided: 409,
+  duplicate_task: 409,
+  not_reprocessable: 409,
+  unauthenticated: 401,
+};
+
+const idParams = z.object({ id: z.uuid() });
+
+export interface TaskRouteDeps {
+  readonly tasks: Tasks;
+  readonly identity: Identity;
+}
+
+export function sendTaskResult<T>(reply: FastifyReply, r: TaskResult<T>, okStatus = 200) {
+  if (!r.ok) return reply.code(STATUS[r.error]).send({ error: r.error });
+  return r.value === null ? reply.code(204).send() : reply.code(okStatus).send(r.value);
+}
+
+export function registerTaskRoutes(app: FastifyInstance, deps: TaskRouteDeps): void {
+  const { tasks } = deps;
+  const auth = { preHandler: requireUser(deps.identity) };
+  const bad = (reply: FastifyReply) => reply.code(400).send({ error: 'invalid_request' });
+
+  app.post('/proposals/:id/confirm', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    const body = confirmProposalRequestSchema.safeParse(req.body ?? {});
+    if (!params.success || !body.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.confirm(scopeOf(req), params.data.id, body.data.fields));
+  });
+
+  app.post('/proposals/:id/reject', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    if (!params.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.reject(scopeOf(req), params.data.id));
+  });
+
+  app.get('/tasks', auth, async (req, reply) => {
+    const all = (req.query as { all?: string } | undefined)?.all === '1';
+    return reply.send({ tasks: await tasks.list(scopeOf(req), !all) });
+  });
+
+  app.post('/tasks', auth, async (req, reply) => {
+    const body = createTaskRequestSchema.safeParse(req.body);
+    if (!body.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.createManual(scopeOf(req), body.data.fields), 201);
+  });
+
+  app.patch('/tasks/:id', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    const body = editTaskRequestSchema.safeParse(req.body);
+    if (!params.success || !body.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.edit(scopeOf(req), params.data.id, body.data.fields));
+  });
+
+  app.post('/tasks/:id/cancel', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    if (!params.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.apply(scopeOf(req), params.data.id, 'cancel'));
+  });
+
+  app.post('/tasks/:id/done', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    if (!params.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.apply(scopeOf(req), params.data.id, 'mark_done'));
+  });
+}

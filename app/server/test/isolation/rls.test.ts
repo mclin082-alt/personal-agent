@@ -32,17 +32,48 @@ describe('PostgreSQL row-level security', () => {
     b = await registerUser(app, dbs, 'bob');
     await app.close();
     // Give every user table rows for both users where S1 does not already create them.
-    await dbs.owner.db.execute(sql`
-      insert into password_resets (user_id, token_hash, expires_at)
-      values (${a.id}, 'rls-test-a', now() + interval '1 hour'), (${b.id}, 'rls-test-b', now() + interval '1 hour')`);
+    for (const [u, tag] of [
+      [a.id, 'a'],
+      [b.id, 'b'],
+    ] as const) {
+      await dbs.owner.db.execute(sql`
+        insert into password_resets (user_id, token_hash, expires_at)
+        values (${u}, ${`rls-test-${tag}`}, now() + interval '1 hour')`);
+      const m = await dbs.owner.db.execute<{ id: string }>(sql`
+        insert into messages (user_id, direction, channel, content_hash, text, status)
+        values (${u}, 'in', 'webapp', ${`hash-${tag}`}, 'fixture', 'processed') returning id`);
+      const messageId = m.rows[0]?.id;
+      const t = await dbs.owner.db.execute<{ id: string }>(sql`
+        insert into tasks (user_id, type, title, state, dedupe_key, source_message_id)
+        values (${u}, 'submit', 'fixture', 'planned', ${`k-${tag}`}, ${messageId}) returning id`);
+      const taskId = t.rows[0]?.id;
+      await dbs.owner.db.execute(sql`
+        insert into task_proposals (user_id, message_id, extracted, field_confidence, needs_info, status, task_id)
+        values (${u}, ${messageId}, '{}', '{}', 'no', 'accepted', ${taskId})`);
+      await dbs.owner.db.execute(sql`
+        insert into task_events (user_id, task_id, actor, event, to_state) values (${u}, ${taskId}, 'user', 'confirm', 'planned')`);
+      await dbs.owner.db.execute(sql`
+        insert into llm_usage (user_id, message_id, model, status) values (${u}, ${messageId}, 'fixture', 'ok')`);
+    }
     tables = await userTables(dbs.owner.db);
   });
   afterAll(async () => {
     await dbs.close();
   });
 
-  it('finds the S1 user tables', () => {
-    expect(tables).toEqual(expect.arrayContaining(['password_resets', 'sessions', 'users']));
+  it('finds the S1 and S2 user tables', () => {
+    expect(tables).toEqual(
+      expect.arrayContaining([
+        'llm_usage',
+        'messages',
+        'password_resets',
+        'sessions',
+        'task_events',
+        'task_proposals',
+        'tasks',
+        'users',
+      ]),
+    );
   });
 
   it('every user table has RLS enabled and forced, with a policy for pa_app', async () => {

@@ -26,6 +26,26 @@ const configSchema = z.object({
   SESSION_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
   /** Used by the admin CLI to print password-reset links. */
   PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
+
+  // Model (architecture §7). OpenAI-compatible endpoint; DashScope (Qwen) by default.
+  // Without MODEL_API_KEY messages are still saved, but understanding replies "unavailable".
+  MODEL_BASE_URL: z.url().default('https://dashscope.aliyuncs.com/compatible-mode/v1'),
+  MODEL_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  MODEL_NAME: z.string().min(1).default('qwen3.8-flash'),
+  MODEL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  MODEL_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4000).default(800),
+  /** Price in fen per million tokens, for the cost estimate; defaults are the high end of §15.2. */
+  MODEL_PRICE_INPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(600),
+  MODEL_PRICE_OUTPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(2000),
+
+  // Usage limits (ADR 0014, F13). Model-processed messages per student.
+  LLM_DAILY_LIMIT: z.coerce.number().int().positive().default(15),
+  LLM_WEEKLY_LIMIT: z.coerce.number().int().positive().default(50),
+  /** Global monthly breaker in fen (¥3,000 for the pilot). */
+  LLM_MONTHLY_BUDGET_FEN: z.coerce.number().int().positive().default(300_000),
 });
 
 export type Config = z.infer<typeof configSchema>;

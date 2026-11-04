@@ -1,0 +1,116 @@
+import { type LimitWindows, shanghaiWindows } from '@pa/domain';
+import { and, countDistinct, eq, gte, isNotNull, sql } from 'drizzle-orm';
+import { llmUsage } from '../db/schema.ts';
+import { type AppDb, type Tx, withUserScope } from './db.ts';
+import type { UserScope } from './scope.ts';
+
+/**
+ * Per-student usage metering and caps (ADR 0014, F13), under RLS.
+ * A message counts once, when its first model call is reserved; retries and later calls
+ * for the same message do not count again.
+ */
+export interface UsageLimits {
+  readonly daily: number;
+  readonly weekly: number;
+}
+
+export type Reservation =
+  | { readonly ok: true; readonly usageId: string }
+  | { readonly ok: false; readonly limit: 'daily' | 'weekly'; readonly resetsAt: Date };
+
+async function countSince(tx: Tx, scope: UserScope, since: Date): Promise<number> {
+  const rows = await tx
+    .select({ n: countDistinct(llmUsage.messageId) })
+    .from(llmUsage)
+    .where(and(eq(llmUsage.userId, scope.userId), gte(llmUsage.at, since), isNotNull(llmUsage.messageId)));
+  return rows[0]?.n ?? 0;
+}
+
+export interface ReserveInput {
+  readonly messageId: string;
+  readonly model: string;
+  readonly limits: UsageLimits;
+  readonly now: Date;
+}
+
+export async function reserveModelCall(
+  scope: UserScope,
+  db: AppDb,
+  input: ReserveInput,
+): Promise<Reservation> {
+  return withUserScope(db, scope, async (tx) => {
+    // Serialize reservations per student so two parallel messages cannot both take the last slot.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${scope.userId}, 0))`);
+    const already = await tx
+      .select({ id: llmUsage.id })
+      .from(llmUsage)
+      .where(and(eq(llmUsage.userId, scope.userId), eq(llmUsage.messageId, input.messageId)))
+      .limit(1);
+    if (already.length === 0) {
+      const w = shanghaiWindows(input.now);
+      if ((await countSince(tx, scope, w.weekStart)) >= input.limits.weekly) {
+        return { ok: false, limit: 'weekly', resetsAt: w.nextWeek };
+      }
+      if ((await countSince(tx, scope, w.dayStart)) >= input.limits.daily) {
+        return { ok: false, limit: 'daily', resetsAt: w.nextDay };
+      }
+    }
+    const inserted = await tx
+      .insert(llmUsage)
+      .values({
+        userId: scope.userId,
+        messageId: input.messageId,
+        model: input.model,
+        status: 'started',
+        at: input.now,
+      })
+      .returning({ id: llmUsage.id });
+    const usageId = inserted[0]?.id;
+    if (!usageId) throw new Error('usage insert returned no id');
+    return { ok: true, usageId };
+  });
+}
+
+export interface CallOutcome {
+  readonly status: 'ok' | 'error';
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly costFen: number;
+}
+
+export async function finishModelCall(
+  scope: UserScope,
+  db: AppDb,
+  usageId: string,
+  o: CallOutcome,
+): Promise<void> {
+  await withUserScope(db, scope, async (tx) => {
+    await tx
+      .update(llmUsage)
+      .set({
+        status: o.status,
+        inputTokens: o.inputTokens,
+        outputTokens: o.outputTokens,
+        estimatedCostFen: o.costFen.toFixed(4),
+      })
+      .where(and(eq(llmUsage.id, usageId), eq(llmUsage.userId, scope.userId)));
+  });
+}
+
+export interface UsageSummary {
+  readonly day: { readonly used: number; readonly limit: number; readonly resetsAt: Date };
+  readonly week: { readonly used: number; readonly limit: number; readonly resetsAt: Date };
+}
+
+export async function usageSummary(
+  scope: UserScope,
+  db: AppDb,
+  limits: UsageLimits,
+  now: Date,
+): Promise<UsageSummary> {
+  const w: LimitWindows = shanghaiWindows(now);
+  return withUserScope(db, scope, async (tx) => ({
+    day: { used: await countSince(tx, scope, w.dayStart), limit: limits.daily, resetsAt: w.nextDay },
+    week: { used: await countSince(tx, scope, w.weekStart), limit: limits.weekly, resetsAt: w.nextWeek },
+  }));
+}

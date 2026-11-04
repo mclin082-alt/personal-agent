@@ -1,24 +1,33 @@
 import { registerSystemJobs } from './modules/system/index.ts';
+import { registerUnderstandingJobs } from './modules/understanding/index.ts';
 import { loadConfig } from './platform/config.ts';
-import { createAppDatabase } from './platform/db.ts';
+import { assertRlsEnforced, createAppDatabase } from './platform/db.ts';
+import { createSystemDatabase } from './platform/db-system.ts';
 import { startJobs } from './platform/jobs.ts';
 import { createLogger } from './platform/logger.ts';
+import { createServices } from './services.ts';
 
 const config = loadConfig();
 const log = createLogger(config.LOG_LEVEL);
-// System tables are reached through pa_app. The job queue manages its own schema (DDL per queue),
-// so it still connects as the table owner; revisit before S7 deployment.
+// User data and system tables go through pa_app. The job queue manages its own schema (DDL per
+// queue), so it still connects as the table owner; revisit before S7 deployment.
 const database = createAppDatabase(config.APP_DATABASE_URL);
+await assertRlsEnforced(database.db);
+// pa_system only for the global budget breaker (ADR 0014).
+const systemDatabase = createSystemDatabase(config.SYSTEM_DATABASE_URL, { max: 2 });
 const jobs = await startJobs(config.DATABASE_URL);
 jobs.on('error', (err) => log.error({ err: { message: err.message } }, 'job queue error'));
 
+const services = createServices({ config, appDb: database.db, systemDb: systemDatabase.db, jobs, log });
+if (!config.MODEL_API_KEY) log.warn('MODEL_API_KEY not set: messages will be saved but not understood');
 await registerSystemJobs(jobs, database.db);
+await registerUnderstandingJobs(jobs, services.understanding);
 log.info('worker started');
 
 const shutdown = async (signal: string) => {
   log.info({ signal }, 'worker shutting down');
   await jobs.stop({ graceful: true, timeout: 10_000 });
-  await database.close();
+  await Promise.all([database.close(), systemDatabase.close()]);
   process.exit(0);
 };
 process.once('SIGTERM', () => void shutdown('SIGTERM'));

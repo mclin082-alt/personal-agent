@@ -29,11 +29,14 @@ const SYSTEM_DB_MODULE = `${SERVER_SRC}/platform/db-system`;
 
 /** Files allowed to import the pa_system handle, each with its reason. */
 export const SYSTEM_DB_ALLOWLIST: Readonly<Record<string, string>> = {
-  [`${SERVER_SRC}/app.ts`]: 'wiring: hands the handle to the identity system repo only',
   [`${SERVER_SRC}/main-api.ts`]: 'wiring: creates the pa_system pool',
   [`${SERVER_SRC}/modules/identity/system-repo.ts`]:
     'pre-session paths: login lookup, invite registration, session lookup, password reset; admin CLI',
-  [`${SERVER_SRC}/scripts/admin.ts`]: 'admin CLI: invite codes and reset links',
+  [`${SERVER_SRC}/scripts/admin.ts`]: 'admin CLI: invite codes, reset links, usage report',
+  [`${SERVER_SRC}/main-worker.ts`]: 'wiring: creates the pa_system pool for the budget breaker',
+  [`${SERVER_SRC}/services.ts`]: 'wiring: hands the handle to the identity repo and the budget breaker only',
+  [`${SERVER_SRC}/platform/llm-budget.ts`]:
+    'global monthly budget breaker: sums llm_usage across students (ADR 0014)',
 };
 
 function isSystemDb(resolved: string): boolean {

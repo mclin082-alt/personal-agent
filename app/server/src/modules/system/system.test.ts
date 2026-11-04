@@ -1,11 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import {
-  testConfig as config,
-  migrateOnce,
-  openTestDatabases,
-  type TestDatabases,
-} from '../../../test/db.ts';
-import { buildApp } from '../../app.ts';
+import { migrateOnce, openTestDatabases, type TestDatabases } from '../../../test/db.ts';
+import { buildTestApp } from '../../../test/isolation/harness.ts';
 import { systemHeartbeats } from '../../db/schema.ts';
 import { createAppDatabase, createDatabase } from '../../platform/db.ts';
 import { startJobs } from '../../platform/jobs.ts';
@@ -34,7 +29,7 @@ describe('GET /api/healthz', () => {
   });
 
   it('returns 200 with db ok and worker missing before any heartbeat', async () => {
-    const app = await buildApp({ config, db: dbs.app.db, systemDb: dbs.system.db });
+    const app = await buildTestApp(dbs);
     const res = await app.inject({ method: 'GET', url: '/api/healthz' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
@@ -48,12 +43,7 @@ describe('GET /api/healthz', () => {
   it('reports worker ok after a heartbeat', async () => {
     const beat = new Date('2026-11-03T12:00:00.000Z');
     await handleHeartbeat(dbs.app.db, beat);
-    const app = await buildApp({
-      config,
-      db: dbs.app.db,
-      systemDb: dbs.system.db,
-      now: () => new Date('2026-11-03T12:01:00Z'),
-    });
+    const app = await buildTestApp(dbs, { now: () => new Date('2026-11-03T12:01:00Z') });
     const res = await app.inject({ method: 'GET', url: '/api/healthz' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
@@ -66,7 +56,7 @@ describe('GET /api/healthz', () => {
 
   it('returns 503 when the database is unreachable', async () => {
     const broken = createAppDatabase('postgres://nobody:nothing@127.0.0.1:1/none');
-    const app = await buildApp({ config, db: broken.db, systemDb: dbs.system.db });
+    const app = await buildTestApp(dbs, { db: broken.db });
     const res = await app.inject({ method: 'GET', url: '/api/healthz' });
     expect(res.statusCode).toBe(503);
     expect(res.json()).toMatchObject({ status: 'degraded', db: 'down' });

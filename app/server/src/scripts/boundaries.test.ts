@@ -72,14 +72,14 @@ describe('findViolations', () => {
         content: `import { x } from '../../platform/db-system';`,
       },
       {
-        path: 'app/server/src/main-worker.ts',
+        path: 'app/server/src/main-cli.ts',
         content: `import { createSystemDatabase } from './platform/db-system.ts';`,
       },
     ]);
     expect(v.map((x) => [x.file, x.rule])).toEqual([
       ['app/server/src/modules/tasks/repo.ts', 'system-db'],
       ['app/server/src/modules/identity/repo.ts', 'system-db'],
-      ['app/server/src/main-worker.ts', 'system-db'],
+      ['app/server/src/main-cli.ts', 'system-db'],
     ]);
   });
 
@@ -92,7 +92,10 @@ describe('findViolations', () => {
         path: 'app/server/src/modules/identity/system-repo.ts',
         content: `import type { SystemDb } from '../../platform/db-system.ts';`,
       },
-      { path: 'app/server/src/app.ts', content: `import type { SystemDb } from './platform/db-system.ts';` },
+      {
+        path: 'app/server/src/services.ts',
+        content: `import type { SystemDb } from './platform/db-system.ts';`,
+      },
     ]);
     expect(v).toEqual([]);
   });

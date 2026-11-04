@@ -36,7 +36,8 @@ describe('HTTP two-user isolation', () => {
     );
     for (const route of routes) {
       if (PUBLIC_ROUTES.has(route)) continue;
-      const [method, url] = route.split(' ') as ['GET' | 'POST', string];
+      const [method, path] = route.split(' ') as ['GET' | 'POST' | 'PATCH', string];
+      const url = path.replace(/:\w+/g, '00000000-0000-4000-8000-000000000000');
       const res = await app.inject({ method, url });
       expect(res.statusCode, route).toBe(401);
       const forged = await app.inject({ method, url, headers: { cookie: 'pa_session=forged-token' } });

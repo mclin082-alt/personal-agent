@@ -1,42 +1,40 @@
 import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
-import {
-  createIdentity,
-  createIdentitySystemRepo,
-  type IdentityRateLimits,
-  registerIdentityRoutes,
-} from './modules/identity/index.ts';
+import { registerIdentityRoutes } from './modules/identity/index.ts';
+import { registerInboxRoutes } from './modules/inbox/index.ts';
 import { registerSystemRoutes } from './modules/system/index.ts';
+import { registerTaskRoutes } from './modules/tasks/index.ts';
+import { registerUsageRoutes } from './modules/understanding/index.ts';
 import type { Config } from './platform/config.ts';
 import type { AppDb } from './platform/db.ts';
-import type { SystemDb } from './platform/db-system.ts';
 import { loggerOptions } from './platform/logger.ts';
+import type { Services } from './services.ts';
 
 export interface AppDeps {
-  readonly config: Pick<
-    Config,
-    'LOG_LEVEL' | 'WORKER_STALE_AFTER_SECONDS' | 'REGISTRATION_MODE' | 'COOKIE_SECURE' | 'SESSION_TTL_DAYS'
-  >;
-  /** pa_app handle (RLS enforced). */
+  readonly config: Pick<Config, 'LOG_LEVEL' | 'WORKER_STALE_AFTER_SECONDS' | 'COOKIE_SECURE'>;
+  /** pa_app handle (RLS enforced), for the health check. */
   readonly db: AppDb;
-  /** pa_system handle; passed only into the identity system repo (ADR 0015 allowlist). */
-  readonly systemDb: SystemDb;
+  readonly services: Services;
   readonly now?: () => Date;
-  readonly rateLimits?: IdentityRateLimits;
+}
+
+const registeredRoutes = new WeakMap<FastifyInstance, string[]>();
+
+/** `METHOD /path` of every route (HEAD excluded), for the isolation tests. */
+export function routesOf(app: FastifyInstance): string[] {
+  return [...(registeredRoutes.get(app) ?? [])].sort();
 }
 
 /** Builds the api app; all HTTP routes live under /api. Tests use app.inject() directly. */
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: loggerOptions(deps.config.LOG_LEVEL) });
-  await app.register(cookie);
-  const identity = createIdentity({
-    appDb: deps.db,
-    systemRepo: createIdentitySystemRepo(deps.systemDb),
-    registrationMode: deps.config.REGISTRATION_MODE,
-    sessionTtlDays: deps.config.SESSION_TTL_DAYS,
-    ...(deps.now ? { now: deps.now } : {}),
-    ...(deps.rateLimits ? { rateLimits: deps.rateLimits } : {}),
+  const app = Fastify({ logger: loggerOptions(deps.config.LOG_LEVEL), bodyLimit: 64 * 1024 });
+  const routes: string[] = [];
+  registeredRoutes.set(app, routes);
+  app.addHook('onRoute', (r) => {
+    for (const m of [r.method].flat()) if (m !== 'HEAD') routes.push(`${m} ${r.url}`);
   });
+  await app.register(cookie);
+  const { identity, inbox, tasks, limits, now } = deps.services;
   await app.register(
     async (api) => {
       registerSystemRoutes(api, {
@@ -45,6 +43,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         ...(deps.now ? { now: deps.now } : {}),
       });
       registerIdentityRoutes(api, { identity, cookieSecure: deps.config.COOKIE_SECURE });
+      registerInboxRoutes(api, { inbox, identity });
+      registerTaskRoutes(api, { tasks, identity });
+      registerUsageRoutes(api, { identity, appDb: deps.services.appDb, limits, now });
     },
     { prefix: '/api' },
   );

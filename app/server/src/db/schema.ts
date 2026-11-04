@@ -1,5 +1,17 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  check,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 /**
  * System table (no user_id): records process heartbeats only and holds no user data.
@@ -73,3 +85,135 @@ export const invites = pgTable('invites', {
   usedBy: uuid('used_by').references(() => users.id, { onDelete: 'set null' }),
   usedAt: timestamp('used_at', { withTimezone: true }),
 });
+
+// ---------------------------------------------------------------------------
+// S2: conversation, proposals, tasks, usage. All user data, all under RLS.
+// ---------------------------------------------------------------------------
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Insertion order; createdAt can tie. */
+    seq: bigint('seq', { mode: 'number' }).generatedAlwaysAsIdentity(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    direction: text('direction', { enum: ['in', 'out'] }).notNull(),
+    channel: text('channel', { enum: ['webapp', 'wechat'] }).notNull(),
+    /** sha256 of the normalized text; inbound only (message-level dedup, F06). */
+    contentHash: text('content_hash'),
+    text: text('text').notNull(),
+    /** Inbound only: received → processing → processed | limited | failed. */
+    status: text('status', { enum: ['received', 'processing', 'processed', 'limited', 'failed'] }),
+    /** Inbound answer to a question: the earlier message it adds detail to. */
+    contextMessageId: uuid('context_message_id'),
+    /** Outbound only: the proposal this reply presents. */
+    proposalId: uuid('proposal_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('messages_user_created_idx').on(t.userId, t.createdAt),
+    index('messages_user_hash_idx').on(t.userId, t.contentHash),
+  ],
+);
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type', { enum: ['submit', 'attend', 'collect'] }).notNull(),
+    title: text('title').notNull(),
+    dueAt: timestamp('due_at', { withTimezone: true }),
+    location: text('location'),
+    requirements: text('requirements'),
+    state: text('state', {
+      enum: ['planned', 'in_progress', 'follow_up', 'completed', 'failed', 'archived', 'cancelled'],
+    }).notNull(),
+    evidenceLevel: text('evidence_level', { enum: ['verified', 'user_confirmed', 'unverified'] }),
+    sourceMessageId: uuid('source_message_id').references(() => messages.id, { onDelete: 'set null' }),
+    dedupeKey: text('dedupe_key').notNull(),
+    open: text('open').generatedAlwaysAs(
+      sql`case when state in ('planned', 'in_progress', 'follow_up') then 'open' else null end`,
+    ),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('tasks_user_due_idx').on(t.userId, t.dueAt),
+    // One open task per dedup key per student (F06); closed tasks do not block a new one.
+    uniqueIndex('tasks_user_open_dedupe_idx').on(t.userId, t.dedupeKey, t.open),
+  ],
+);
+
+export const taskProposals = pgTable(
+  'task_proposals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    /** Validated TaskFields as proposed (model output after domain rules). */
+    extracted: jsonb('extracted').notNull(),
+    fieldConfidence: jsonb('field_confidence').notNull(),
+    needsInfo: text('needs_info', { enum: ['yes', 'no'] }).notNull(),
+    question: text('question'),
+    status: text('status', {
+      enum: ['pending', 'accepted', 'edited', 'rejected', 'duplicate', 'superseded'],
+    }).notNull(),
+    targetTaskId: uuid('target_task_id').references(() => tasks.id, { onDelete: 'set null' }),
+    /** The task created or updated on confirmation. */
+    taskId: uuid('task_id').references(() => tasks.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('task_proposals_user_idx').on(t.userId, t.createdAt),
+    uniqueIndex('task_proposals_message_idx').on(t.messageId),
+  ],
+);
+
+export const taskEvents = pgTable(
+  'task_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    taskId: uuid('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    actor: text('actor', { enum: ['user', 'system'] }).notNull(),
+    event: text('event').notNull(),
+    fromState: text('from_state'),
+    toState: text('to_state').notNull(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('task_events_task_idx').on(t.taskId, t.at)],
+);
+
+/** One row per model call (ADR 0014). No message text, ever. */
+export const llmUsage = pgTable(
+  'llm_usage',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
+    model: text('model').notNull(),
+    status: text('status', { enum: ['started', 'ok', 'error'] }).notNull(),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    images: integer('images').notNull().default(0),
+    estimatedCostFen: numeric('estimated_cost_fen', { precision: 12, scale: 4 }).notNull().default('0'),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('llm_usage_user_at_idx').on(t.userId, t.at), index('llm_usage_at_idx').on(t.at)],
+);

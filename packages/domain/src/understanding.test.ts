@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildProposalDraft,
+  dedupeKey,
+  type Extraction,
+  extractionSchema,
+  normalizeMessageText,
+  sameTaskFields,
+} from './understanding.ts';
+
+const received = new Date('2026-11-04T02:00:00Z');
+const good: Extraction = extractionSchema.parse({
+  is_task: true,
+  type: 'submit',
+  title: '高数作业',
+  due_at: '2026-11-06T23:59:00+08:00',
+  location: null,
+  requirements: '第三章习题',
+  confidence: { type: 0.9, title: 0.9, due_at: 0.95, location: 0 },
+  question: null,
+});
+
+describe('extractionSchema', () => {
+  it('rejects unknown task types and out-of-range confidence', () => {
+    expect(extractionSchema.safeParse({ ...good, type: 'pay' }).success).toBe(false);
+    expect(
+      extractionSchema.safeParse({ ...good, confidence: { ...good.confidence, title: 2 } }).success,
+    ).toBe(false);
+  });
+
+  it('trims text and turns blanks into null', () => {
+    const x = extractionSchema.parse({ ...good, title: '  ', location: ' 教学楼 A101 ' });
+    expect(x.title).toBeNull();
+    expect(x.location).toBe('教学楼 A101');
+  });
+});
+
+describe('buildProposalDraft', () => {
+  it('builds a confident proposal', () => {
+    const d = buildProposalDraft(good, received);
+    expect(d).toMatchObject({
+      kind: 'proposal',
+      needsInfo: false,
+      question: null,
+      fields: { type: 'submit', title: '高数作业', dueAt: '2026-11-06T15:59:00.000Z', location: null },
+    });
+  });
+
+  it('not a task', () => {
+    expect(buildProposalDraft({ ...good, is_task: false }, received)).toEqual({ kind: 'not_task' });
+  });
+
+  it('asks when the deadline is missing, and never invents one', () => {
+    const d = buildProposalDraft(
+      { ...good, due_at: null, confidence: { ...good.confidence, due_at: 0.9 } },
+      received,
+    );
+    expect(d).toMatchObject({ kind: 'proposal', needsInfo: true, question: '截止时间是什么时候？' });
+    if (d.kind === 'proposal') {
+      expect(d.fields.dueAt).toBeNull();
+      expect(d.confidence.due_at).toBe(0);
+    }
+  });
+
+  it('drops deadlines without an offset, malformed ones, and ones far in the past', () => {
+    for (const due_at of ['2026-11-06T23:59:00', 'next friday', '2025-11-06T23:59:00+08:00']) {
+      const d = buildProposalDraft({ ...good, due_at }, received);
+      expect(d.kind === 'proposal' && d.fields.dueAt, due_at).toBeNull();
+      expect(d.kind === 'proposal' && d.needsInfo, due_at).toBe(true);
+    }
+  });
+
+  it('asks on low confidence and keeps the model question', () => {
+    const d = buildProposalDraft(
+      { ...good, confidence: { ...good.confidence, type: 0.4 }, question: '是要提交作业吗？' },
+      received,
+    );
+    expect(d).toMatchObject({ needsInfo: true, question: '是要提交作业吗？' });
+  });
+
+  it('drops the question when nothing is missing', () => {
+    expect(buildProposalDraft({ ...good, question: '还有别的吗？' }, received)).toMatchObject({
+      question: null,
+    });
+  });
+});
+
+describe('dedup helpers', () => {
+  it('dedupeKey ignores case, spaces and punctuation, and uses the Shanghai date', () => {
+    const a = dedupeKey({ type: 'submit', title: '高数 作业！', dueAt: '2026-11-06T15:59:00.000Z' });
+    const b = dedupeKey({ type: 'submit', title: '高数作业', dueAt: '2026-11-06T10:00:00.000Z' });
+    expect(a).toBe(b);
+    expect(a).toBe('submit|高数作业|2026-11-06');
+    expect(dedupeKey({ type: 'attend', title: '高数作业', dueAt: null })).toBe('attend|高数作业|none');
+  });
+
+  it('normalizeMessageText drops whitespace and folds full-width forms', () => {
+    expect(normalizeMessageText('  高数作业\n\n周五　２３:５９ 交 ')).toBe('高数作业周五23:59交');
+    expect(normalizeMessageText('高数作业，\n周五交')).toBe(normalizeMessageText('高数作业，周五交'));
+  });
+
+  it('sameTaskFields compares instants, not strings', () => {
+    const f = {
+      type: 'submit',
+      title: 'x',
+      dueAt: '2026-11-06T23:59:00+08:00',
+      location: null,
+      requirements: null,
+    } as const;
+    expect(sameTaskFields(f, { ...f, dueAt: '2026-11-06T15:59:00.000Z' })).toBe(true);
+    expect(sameTaskFields(f, { ...f, location: 'A101' })).toBe(false);
+  });
+});

@@ -26,6 +26,8 @@ services:
       APP_DATABASE_URL: postgres://pa_app:${PA_APP_PASSWORD:?set PA_APP_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
       SYSTEM_DATABASE_URL: postgres://pa_system:${PA_SYSTEM_PASSWORD:?set PA_SYSTEM_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      MODEL_NAME: ${MODEL_NAME:-qwen3.8-flash}
     depends_on:
       postgres: { condition: service_healthy }
 

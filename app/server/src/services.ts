@@ -1,0 +1,100 @@
+import type { Logger } from 'pino';
+import {
+  createIdentity,
+  createIdentitySystemRepo,
+  type Identity,
+  type IdentityRateLimits,
+} from './modules/identity/index.ts';
+import { createInbox, type Inbox } from './modules/inbox/index.ts';
+import { createTasks, type Tasks } from './modules/tasks/index.ts';
+import { createUnderstanding, type Understanding } from './modules/understanding/index.ts';
+import type { Config } from './platform/config.ts';
+import type { AppDb } from './platform/db.ts';
+import type { SystemDb } from './platform/db-system.ts';
+import type { JobSender } from './platform/jobs.ts';
+import { createOpenAiCompatibleClient, type LlmClient } from './platform/llm.ts';
+import { type BudgetGuard, createBudgetGuard } from './platform/llm-budget.ts';
+import type { UsageLimits } from './platform/usage.ts';
+
+/** Composition root shared by the api and worker processes (and tests). */
+export type ServiceConfig = Pick<
+  Config,
+  | 'REGISTRATION_MODE'
+  | 'SESSION_TTL_DAYS'
+  | 'MODEL_BASE_URL'
+  | 'MODEL_NAME'
+  | 'MODEL_TIMEOUT_MS'
+  | 'MODEL_MAX_OUTPUT_TOKENS'
+  | 'MODEL_PRICE_INPUT_FEN_PER_MTOK'
+  | 'MODEL_PRICE_OUTPUT_FEN_PER_MTOK'
+  | 'LLM_DAILY_LIMIT'
+  | 'LLM_WEEKLY_LIMIT'
+  | 'LLM_MONTHLY_BUDGET_FEN'
+> & { readonly MODEL_API_KEY?: string | undefined };
+
+export interface ServiceDeps {
+  readonly config: ServiceConfig;
+  readonly appDb: AppDb;
+  readonly systemDb: SystemDb;
+  readonly jobs: JobSender;
+  readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
+  /** Tests pass a scripted client; otherwise built from MODEL_* config (null without a key). */
+  readonly llm?: LlmClient | null;
+  readonly budget?: BudgetGuard;
+  readonly now?: () => Date;
+  readonly rateLimits?: IdentityRateLimits;
+}
+
+export interface Services {
+  readonly identity: Identity;
+  readonly inbox: Inbox;
+  readonly tasks: Tasks;
+  readonly understanding: Understanding;
+  readonly limits: UsageLimits;
+  readonly appDb: AppDb;
+  readonly now: () => Date;
+}
+
+export function createServices(deps: ServiceDeps): Services {
+  const { config } = deps;
+  const now = deps.now ?? (() => new Date());
+  const timeOpt = deps.now ? { now: deps.now } : {};
+  const llm =
+    deps.llm !== undefined
+      ? deps.llm
+      : config.MODEL_API_KEY
+        ? createOpenAiCompatibleClient({
+            baseUrl: config.MODEL_BASE_URL,
+            apiKey: config.MODEL_API_KEY,
+            model: config.MODEL_NAME,
+            timeoutMs: config.MODEL_TIMEOUT_MS,
+          })
+        : null;
+  const limits = { daily: config.LLM_DAILY_LIMIT, weekly: config.LLM_WEEKLY_LIMIT };
+  const identity = createIdentity({
+    appDb: deps.appDb,
+    systemRepo: createIdentitySystemRepo(deps.systemDb),
+    registrationMode: config.REGISTRATION_MODE,
+    sessionTtlDays: config.SESSION_TTL_DAYS,
+    ...timeOpt,
+    ...(deps.rateLimits ? { rateLimits: deps.rateLimits } : {}),
+  });
+  const tasks = createTasks({ appDb: deps.appDb, ...timeOpt });
+  const inbox = createInbox({ appDb: deps.appDb, tasks, jobs: deps.jobs, ...timeOpt });
+  const understanding = createUnderstanding({
+    appDb: deps.appDb,
+    inbox,
+    tasks,
+    llm,
+    budget: deps.budget ?? createBudgetGuard(deps.systemDb, config.LLM_MONTHLY_BUDGET_FEN, deps.log),
+    limits,
+    pricing: {
+      inputFenPerMTok: config.MODEL_PRICE_INPUT_FEN_PER_MTOK,
+      outputFenPerMTok: config.MODEL_PRICE_OUTPUT_FEN_PER_MTOK,
+    },
+    maxOutputTokens: config.MODEL_MAX_OUTPUT_TOKENS,
+    log: deps.log,
+    ...timeOpt,
+  });
+  return { identity, inbox, tasks, understanding, limits, appDb: deps.appDb, now };
+}

@@ -1,0 +1,28 @@
+import { formatShanghai, type ProposalView, type TaskType } from '@pa/domain';
+
+/** Student-facing reply texts (product text, Chinese). */
+const TYPE_LABEL: Record<TaskType, string> = { submit: '提交', attend: '参加', collect: '领取' };
+
+export function proposalReply(p: ProposalView): string {
+  const f = p.fields;
+  const parts = [`${TYPE_LABEL[f.type]}「${f.title}」`];
+  parts.push(f.dueAt ? `截止 ${formatShanghai(new Date(f.dueAt))}` : '截止时间未知');
+  if (f.location) parts.push(`地点 ${f.location}`);
+  if (f.requirements) parts.push(`要求：${f.requirements}`);
+  const summary = parts.join('，');
+  if (p.status === 'duplicate') return `这个任务已经在列表里了：${summary}。`;
+  const lead = p.targetTaskId ? '这看起来是对已有任务的更新：' : '我理解为：';
+  const ask =
+    p.needsInfo && p.question ? `${p.question}（可以直接回复，或修改后确认）` : '确认后加入任务列表。';
+  return `${lead}${summary}。${ask}`;
+}
+
+export const NOT_TASK_REPLY = '这条消息里没有找到需要处理的事务。如有需要，可以手动添加任务。';
+export const FAILED_REPLY = '我没能理解这条消息。请补充细节再发一次，或手动添加任务。';
+export const UNAVAILABLE_REPLY = '自动识别暂时不可用。消息已保存，你可以手动添加任务，稍后再重新识别。';
+export const BUDGET_REPLY = '自动识别本月额度已满，暂停使用。消息已保存，你可以手动添加任务。';
+
+export function limitReply(limit: 'daily' | 'weekly', max: number, resetsAt: Date): string {
+  const what = limit === 'daily' ? `今天的自动识别次数（${max} 条）` : `本周的自动识别次数（${max} 条）`;
+  return `${what}已用完，${formatShanghai(resetsAt)} 恢复。消息已保存，你可以手动添加任务，或恢复后重新识别。`;
+}

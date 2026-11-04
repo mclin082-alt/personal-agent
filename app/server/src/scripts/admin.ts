@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { createIdentitySystemRepo, createInviteCodes, createResetToken } from '../modules/identity/index.ts';
 import { loadConfig } from '../platform/config.ts';
 import { createSystemDatabase } from '../platform/db-system.ts';
+import { monthlySpendFen, monthlyUsageReport } from '../platform/llm-budget.ts';
 
 /**
  * Admin CLI (ADR 0013 §4, ADR 0015 allowlist). Prints invite codes and reset links to this
@@ -9,6 +10,7 @@ import { createSystemDatabase } from '../platform/db-system.ts';
  *
  *   pnpm admin invite [--count 1] [--days 14] [--by <label>]
  *   pnpm admin reset <phone-or-email> [--minutes 60]
+ *   pnpm admin usage              (this month's model usage per student, ADR 0014)
  */
 const USAGE =
   'usage: pnpm admin invite [--count N] [--days N] [--by LABEL] | pnpm admin reset <login> [--minutes N]';
@@ -53,6 +55,17 @@ try {
       // Fragment, not query: the token is not sent to the server in Referer or access logs.
       console.log(`single-use reset link, expires ${expiresAt.toISOString()}:`);
       console.log(`${config.PUBLIC_BASE_URL.replace(/\/$/, '')}/#reset=${token}`);
+    }
+  } else if (command === 'usage') {
+    const now = new Date();
+    const spent = await monthlySpendFen(database.db, now);
+    const yuan = (fen: number) => `¥${(fen / 100).toFixed(2)}`;
+    console.log(`this month: ${yuan(spent)} of ${yuan(config.LLM_MONTHLY_BUDGET_FEN)} budget`);
+    console.log('login\tmessages\tcalls\tinput_tokens\toutput_tokens\tcost');
+    for (const r of await monthlyUsageReport(database.db, now)) {
+      console.log(
+        [r.loginIdentifier, r.messages, r.calls, r.inputTokens, r.outputTokens, yuan(r.costFen)].join('\t'),
+      );
     }
   } else {
     console.error(USAGE);

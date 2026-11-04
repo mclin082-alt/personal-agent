@@ -8,3 +8,8 @@ export async function startJobs(connectionString: string): Promise<Jobs> {
   await boss.start();
   return boss;
 }
+
+/** The part of the queue that request handlers need; tests pass a recorder. */
+export interface JobSender {
+  send(name: string, data: object): Promise<string | null>;
+}
