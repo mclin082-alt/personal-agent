@@ -21,7 +21,7 @@ How to read it:
 | N01 | Record the direction decisions | PRD v0.2, ADR 0009–0011, research and the RM01 plan committed; old plans marked with their status | **Done** (2026-11-03, docs only) |
 | N02 | RM01 reminders and channels experiment | Device-level results for parts A–D, including failures and insufficient evidence; ADR 0011 details updated | Not started. A, C, D are needed before S4; B is answered during S6 |
 | N03 | Stage 1 system design | Modules, data model, hosting of multiple WeChat connections, how L01 rules are reused, deployment location; written to design, with ADRs as needed | **Done** (2026-11-03): [Stage 1 architecture](../design/stage1-architecture.md) with 5 diagrams; [ADR 0012](../decisions/0012-stage1-code-architecture.md), [0013](../decisions/0013-pilot-invite-and-login.md), [0014](../decisions/0014-model-usage-limits.md), [0015](../decisions/0015-database-row-level-security.md) Accepted. Deployment region still open (decide before S7) |
-| N04 | Web App MVP | PRD F01–F13 acceptance criteria pass; isolation and dedup checks have evidence | **In progress**: S0, S1, S2 done locally; S3 next. See the S table below |
+| N04 | Web App MVP | PRD F01–F13 acceptance criteria pass; isolation and dedup checks have evidence | **In progress**: S0–S3 done locally; S4 next. See the S table below |
 | N05 | Pilot preparation | Recruit 10–30 students; consent form and data notice; compliance advice (generative-AI registration, whether a company entity is needed) | Not started; can run in parallel |
 | N06 | Pilot run and report | 2–4 weeks; report on PRD metrics; decide whether to continue and the next stage's scope | Not started; depends on N04, N05 |
 | N07 | iPhone native App | App filing (备案, about one month, start early); writing to the system calendar / reminders; share menu | After the pilot; Android decided from N02 results |
@@ -36,8 +36,8 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 | S0 | Scaffold: workspace, TypeScript, lint, tests, compose, migration, CI checks | — | **Done** locally (2026-11-03). Container run and first CI run unverified | [stage1-s0.md](stage1-s0.md) |
 | S1 | Invite registration; login with phone or email + password; sessions; `UserScope`; PostgreSQL RLS with `pa_app` / `pa_system` roles; two-user isolation test framework | F01, F12 (invite) | **Done** locally (2026-11-04): S1-1 to S1-14 pass. First CI run with the new DB roles and container run unverified | [stage1-s1.md](stage1-s1.md) |
 | S2 | App sends text → model extraction → proposal → confirm → task list; usage metering and limits (N08) | F02, F04, F05, F06, F13 | **Done** locally (2026-11-04) with a scripted / mock model: S2-1 to S2-15 pass. Real Qwen call unverified (DashScope blocked from the dev container, no key) | [stage1-s2.md](stage1-s2.md) |
-| S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 | **Next** | — |
-| S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 | Not started; needs RM01 A, C, D (N02) | — |
+| S3 | Image and PDF upload (max 5 pages; other types rejected with a clear message, [ADR 0016](../decisions/0016-s3-upload-file-types.md)); vision extraction; extraction evaluation script | F02, F04, F11 | **Done** locally (2026-11-04) with a scripted / mock model: S3-1 to S3-12 pass except S3-10 (accuracy needs a real-model run). Real model call unverified | [stage1-s3.md](stage1-s3.md) |
+| S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 | **Next**; needs RM01 A, C, D (N02) | — |
 | S5 | Follow-up question, answer handling, auto-archive | F09 | Not started | — |
 | S6 | WeChat adapter: QR connect, inbound, reply, disconnect, tested with real accounts | F03, F10 | Not started; answers RM01 B. Decide before S6: can a WeChat reply complete confirmation (PRD open question 1) | — |
 | S7 | Deletion, privacy notice, pilot metrics; cloud deployment | F10, F11, F12 | Not started; decide the deployment region before S7 | — |
@@ -48,14 +48,13 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 
 **Now (next working day, 2–4 items; ▶ marks the first)**
 
-1. ▶ Owner: run one real notice with a Qwen key in `.env` (S2 real-model check, see stage1-s2.md "Not verified")
-2. N04 · S3: write the S3 acceptance criteria record (images / files, vision extraction, evaluation set), then build it
+1. ▶ Owner: put a Qwen key in `.env`, send one real notice, then run `pnpm eval` (S2 / S3 real-model checks and first accuracy numbers)
+2. N02 · RM01 parts A, C, D (needed before S4), then N04 · S4: write its acceptance criteria record and build it
 3. Check the first GitHub Actions run (now with the S1 database roles)
-4. N02 · RM01: list devices for parts A–D with success and stop conditions
-5. Check the running Alibaba Cloud instances and their cost (read-only)
-6. Rotate the credentials that may be exposed on a Lark page (owner does this)
+4. Check the running Alibaba Cloud instances and their cost (read-only)
+5. Rotate the credentials that may be exposed on a Lark page (owner does this)
 
-**Next (about 1–2 weeks):** N04 · S4 (needs RM01 A, C, D); run the N02 device experiments; start N05 recruiting and compliance advice; confirm ADR 0008.
+**Next (about 1–2 weeks):** N04 · S5; run the N02 device experiments; start N05 recruiting and compliance advice; confirm ADR 0008.
 
 **Later:** N04 · S3–S7; N06 pilot run and report; N07 iPhone native App (start the filing early, see N07).
 

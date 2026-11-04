@@ -7,6 +7,8 @@ import {
   type TaskView,
   taskListResponseSchema,
   taskViewSchema,
+  UPLOAD_ERROR_TEXT,
+  type UploadErrorCode,
   type UsageResponse,
   usageResponseSchema,
 } from '@pa/domain';
@@ -40,6 +42,32 @@ export async function fetchConversation(): Promise<MessageView[]> {
 
 export async function sendMessage(text: string) {
   return sendMessageResponseSchema.parse(await call('POST', '/api/messages', { text }));
+}
+
+/** Text and/or files (ADR 0016). Upload errors come back with their own codes. */
+export async function uploadMessage(text: string, files: readonly File[]) {
+  const form = new FormData();
+  if (text) form.append('text', text);
+  for (const f of files) form.append('files', f, f.name);
+  let res: Response;
+  try {
+    res = await fetch('/api/messages/upload', { method: 'POST', body: form, credentials: 'same-origin' });
+  } catch {
+    throw new TaskApiError('network');
+  }
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    const code = (json as { error?: string } | null)?.error;
+    if (code && code in UPLOAD_ERROR_TEXT) throw new UploadError(code as UploadErrorCode);
+    throw new TaskApiError((code as TaskErrorCode | undefined) ?? 'network');
+  }
+  return sendMessageResponseSchema.parse(json);
+}
+
+export class UploadError extends Error {
+  constructor(readonly code: UploadErrorCode) {
+    super(code);
+  }
 }
 
 export const reprocessMessage = (id: string) => call('POST', `/api/messages/${id}/reprocess`);
@@ -76,5 +104,6 @@ export const TASK_ERROR_TEXT: Record<TaskErrorCode | 'network', string> = {
 };
 
 export function taskErrorText(err: unknown): string {
+  if (err instanceof UploadError) return UPLOAD_ERROR_TEXT[err.code];
   return err instanceof TaskApiError ? TASK_ERROR_TEXT[err.code] : TASK_ERROR_TEXT.network;
 }

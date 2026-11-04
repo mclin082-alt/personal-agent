@@ -1,4 +1,6 @@
 // Public entry point of the understanding module (F04, F13): notice → proposal, metered and capped.
+
+export { buildModelInput, type InputAttachment, type InputKind, type ModelInput } from './input.ts';
 export { handleUnderstandingJob, registerUnderstandingJobs } from './jobs.ts';
 export { EXTRACTION_SYSTEM_PROMPT, extractionUserPrompt, parseJsonReply } from './prompt.ts';
 export { registerUsageRoutes } from './routes.ts';

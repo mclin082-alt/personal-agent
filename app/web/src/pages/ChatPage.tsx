@@ -1,4 +1,11 @@
-import type { MessageView, ProposalView } from '@pa/domain';
+import {
+  ACCEPT_ATTRIBUTE,
+  type AttachmentView,
+  type MessageView,
+  type ProposalView,
+  precheckFiles,
+  UPLOAD_ERROR_TEXT,
+} from '@pa/domain';
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import {
   confirmProposal,
@@ -7,6 +14,7 @@ import {
   reprocessMessage,
   sendMessage,
   taskErrorText,
+  uploadMessage,
 } from '../api/tasks.ts';
 import { formatDue, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
 
@@ -17,6 +25,8 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
@@ -57,12 +67,18 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
     e.preventDefault();
     const form = e.currentTarget;
     const text = String(new FormData(form).get('text') ?? '').trim();
-    if (!text) return;
+    if (!text && files.length === 0) return;
+    const problem = precheckFiles(files);
+    if (problem) {
+      setError(UPLOAD_ERROR_TEXT[problem]);
+      return;
+    }
     setBusy(true);
     setNotice(null);
     await act(async () => {
-      const r = await sendMessage(text);
+      const r = files.length > 0 ? await uploadMessage(text, files) : await sendMessage(text);
       form.reset();
+      setFiles([]);
       if (r.duplicate) setNotice('这条通知之前已经收到过，没有重复添加。');
     });
     setBusy(false);
@@ -87,10 +103,48 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
         </p>
       )}
       <form className="composer" onSubmit={submit}>
-        <textarea name="text" rows={3} maxLength={4000} placeholder="粘贴通知内容" required />
-        <button type="submit" disabled={busy}>
-          发送
-        </button>
+        <textarea name="text" rows={3} maxLength={4000} placeholder="粘贴通知内容，或添加截图 / PDF" />
+        {files.length > 0 && (
+          <ul className="chosen">
+            {files.map((f, i) => (
+              <li key={`${f.name}-${f.size}-${f.lastModified}`}>
+                <span>{f.name}</span>
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))}
+                  aria-label={`移除 ${f.name}`}
+                >
+                  移除
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          name="files"
+          accept={ACCEPT_ATTRIBUTE}
+          multiple
+          hidden
+          onChange={(e) => {
+            const picked = [...files, ...Array.from(e.currentTarget.files ?? [])];
+            e.currentTarget.value = '';
+            setError(null);
+            const problem = precheckFiles(picked);
+            if (problem) setError(UPLOAD_ERROR_TEXT[problem]);
+            else setFiles(picked);
+          }}
+        />
+        <div className="row">
+          <button type="button" className="secondary" onClick={() => fileRef.current?.click()}>
+            添加图片 / PDF
+          </button>
+          <button type="submit" disabled={busy}>
+            {busy ? '发送中…' : '发送'}
+          </button>
+        </div>
       </form>
     </section>
   );
@@ -99,13 +153,33 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
 function Bubble({ m, act }: { m: MessageView; act: (fn: () => Promise<unknown>) => Promise<void> }) {
   return (
     <div className={`bubble ${m.direction}`}>
-      <p className="pre">{m.text}</p>
+      {m.attachments.length > 0 && <Attachments items={m.attachments} />}
+      {m.text && <p className="pre">{m.text}</p>}
       {m.direction === 'in' && (m.status === 'limited' || m.status === 'failed') && (
         <button type="button" className="link" onClick={() => act(() => reprocessMessage(m.id))}>
           重新识别
         </button>
       )}
       {m.proposal && <ProposalCard p={m.proposal} act={act} />}
+    </div>
+  );
+}
+
+function Attachments({ items }: { items: AttachmentView[] }) {
+  return (
+    <div className="attachments">
+      {items.map((a) =>
+        a.kind === 'image' ? (
+          <a key={a.id} href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer">
+            <img src={`/api/attachments/${a.id}`} alt={a.name} loading="lazy" />
+          </a>
+        ) : (
+          <a key={a.id} className="file" href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer">
+            PDF · {a.name}
+            {a.pages ? ` · ${a.pages} 页` : ''}
+          </a>
+        ),
+      )}
     </div>
   );
 }

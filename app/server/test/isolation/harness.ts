@@ -27,6 +27,7 @@ export interface TestStackOptions {
   readonly config?: TestConfig;
   readonly now?: () => Date;
   readonly llm?: LlmClient | null;
+  readonly visionLlm?: LlmClient | null;
   readonly budget?: BudgetGuard;
   readonly db?: AppDb;
 }
@@ -53,6 +54,7 @@ export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {
     jobs,
     log: silentLog,
     llm: o.llm === undefined ? null : o.llm,
+    ...(o.visionLlm !== undefined ? { visionLlm: o.visionLlm } : {}),
     ...(o.budget ? { budget: o.budget } : {}),
     ...(o.now ? { now: o.now } : {}),
   });

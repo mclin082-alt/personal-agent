@@ -14,6 +14,7 @@ import type { SystemDb } from './platform/db-system.ts';
 import type { JobSender } from './platform/jobs.ts';
 import { createOpenAiCompatibleClient, type LlmClient } from './platform/llm.ts';
 import { type BudgetGuard, createBudgetGuard } from './platform/llm-budget.ts';
+import { createLocalStorage, type Storage } from './platform/storage.ts';
 import type { UsageLimits } from './platform/usage.ts';
 
 /** Composition root shared by the api and worker processes (and tests). */
@@ -23,6 +24,8 @@ export type ServiceConfig = Pick<
   | 'SESSION_TTL_DAYS'
   | 'MODEL_BASE_URL'
   | 'MODEL_NAME'
+  | 'MODEL_VISION_NAME'
+  | 'STORAGE_DIR'
   | 'MODEL_TIMEOUT_MS'
   | 'MODEL_MAX_OUTPUT_TOKENS'
   | 'MODEL_PRICE_INPUT_FEN_PER_MTOK'
@@ -40,6 +43,9 @@ export interface ServiceDeps {
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
   /** Tests pass a scripted client; otherwise built from MODEL_* config (null without a key). */
   readonly llm?: LlmClient | null;
+  /** Vision model; defaults to `llm` in tests when only one is given. */
+  readonly visionLlm?: LlmClient | null;
+  readonly storage?: Storage;
   readonly budget?: BudgetGuard;
   readonly now?: () => Date;
   readonly rateLimits?: IdentityRateLimits;
@@ -59,17 +65,23 @@ export function createServices(deps: ServiceDeps): Services {
   const { config } = deps;
   const now = deps.now ?? (() => new Date());
   const timeOpt = deps.now ? { now: deps.now } : {};
-  const llm =
-    deps.llm !== undefined
-      ? deps.llm
-      : config.MODEL_API_KEY
-        ? createOpenAiCompatibleClient({
-            baseUrl: config.MODEL_BASE_URL,
-            apiKey: config.MODEL_API_KEY,
-            model: config.MODEL_NAME,
-            timeoutMs: config.MODEL_TIMEOUT_MS,
-          })
-        : null;
+  const client = (model: string) =>
+    config.MODEL_API_KEY
+      ? createOpenAiCompatibleClient({
+          baseUrl: config.MODEL_BASE_URL,
+          apiKey: config.MODEL_API_KEY,
+          model,
+          timeoutMs: config.MODEL_TIMEOUT_MS,
+        })
+      : null;
+  const llm = deps.llm !== undefined ? deps.llm : client(config.MODEL_NAME);
+  const visionLlm =
+    deps.visionLlm !== undefined
+      ? deps.visionLlm
+      : deps.llm !== undefined
+        ? deps.llm
+        : client(config.MODEL_VISION_NAME);
+  const storage = deps.storage ?? createLocalStorage(config.STORAGE_DIR);
   const limits = { daily: config.LLM_DAILY_LIMIT, weekly: config.LLM_WEEKLY_LIMIT };
   const identity = createIdentity({
     appDb: deps.appDb,
@@ -80,12 +92,13 @@ export function createServices(deps: ServiceDeps): Services {
     ...(deps.rateLimits ? { rateLimits: deps.rateLimits } : {}),
   });
   const tasks = createTasks({ appDb: deps.appDb, ...timeOpt });
-  const inbox = createInbox({ appDb: deps.appDb, tasks, jobs: deps.jobs, ...timeOpt });
+  const inbox = createInbox({ appDb: deps.appDb, tasks, jobs: deps.jobs, storage, ...timeOpt });
   const understanding = createUnderstanding({
     appDb: deps.appDb,
     inbox,
     tasks,
     llm,
+    visionLlm,
     budget: deps.budget ?? createBudgetGuard(deps.systemDb, config.LLM_MONTHLY_BUDGET_FEN, deps.log),
     limits,
     pricing: {

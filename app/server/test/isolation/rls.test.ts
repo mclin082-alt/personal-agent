@@ -53,6 +53,9 @@ describe('PostgreSQL row-level security', () => {
       await dbs.owner.db.execute(sql`
         insert into task_events (user_id, task_id, actor, event, to_state) values (${u}, ${taskId}, 'user', 'confirm', 'planned')`);
       await dbs.owner.db.execute(sql`
+        insert into attachments (user_id, message_id, kind, mime, size, name, storage_key, sha256, position)
+        values (${u}, ${messageId}, 'image', 'image/jpeg', 1, 'x', ${`key-${tag}`}, 'h', 0)`);
+      await dbs.owner.db.execute(sql`
         insert into llm_usage (user_id, message_id, model, status) values (${u}, ${messageId}, 'fixture', 'ok')`);
     }
     tables = await userTables(dbs.owner.db);
@@ -64,6 +67,7 @@ describe('PostgreSQL row-level security', () => {
   it('finds the S1 and S2 user tables', () => {
     expect(tables).toEqual(
       expect.arrayContaining([
+        'attachments',
         'llm_usage',
         'messages',
         'password_resets',

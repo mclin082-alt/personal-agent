@@ -1,0 +1,128 @@
+{
+  "note": "Synthetic notices only (no real student data). Message time for every sample: 2026-11-04T10:00:00+08:00 (Wednesday). Expected values are what a careful reader would extract; null means the notice does not say it.",
+  "receivedAt": "2026-11-04T02:00:00Z",
+  "samples": [
+    {
+      "id": "t01",
+      "input": "text",
+      "text": "各位同学：高数第三章作业本周五 23:59 前交，纸质版交到讲台。",
+      "expected": {
+        "is_task": true,
+        "type": "submit",
+        "due_at": "2026-11-06T23:59:00+08:00",
+        "location": null
+      }
+    },
+    {
+      "id": "t02",
+      "input": "text",
+      "text": "明天下午两点在教学楼A201进行英语听力考试，请带好学生证和2B铅笔。",
+      "expected": {
+        "is_task": true,
+        "type": "attend",
+        "due_at": "2026-11-05T14:00:00+08:00",
+        "location": "A201"
+      }
+    },
+    {
+      "id": "t03",
+      "input": "text",
+      "text": "【菜鸟驿站】您的快递已到东门驿站，请凭取件码 3-2-1056 于11月6日18:00前领取。",
+      "expected": {
+        "is_task": true,
+        "type": "collect",
+        "due_at": "2026-11-06T18:00:00+08:00",
+        "location": "东门"
+      }
+    },
+    {
+      "id": "t04",
+      "input": "text",
+      "text": "谢谢老师，收到！",
+      "expected": { "is_task": false, "type": null, "due_at": null, "location": null }
+    },
+    {
+      "id": "i01",
+      "input": "image",
+      "text": "【班级群】辅导员：下周一（11月9日）上午9点在图书馆报告厅召开年级大会，请全体同学准时参加，不得请假。",
+      "expected": {
+        "is_task": true,
+        "type": "attend",
+        "due_at": "2026-11-09T09:00:00+08:00",
+        "location": "图书馆报告厅"
+      }
+    },
+    {
+      "id": "i02",
+      "input": "image",
+      "text": "数据结构实验三：链表实现。提交截止：11月8日 22:00。提交方式：学习通上传源代码压缩包。",
+      "expected": {
+        "is_task": true,
+        "type": "submit",
+        "due_at": "2026-11-08T22:00:00+08:00",
+        "location": null
+      }
+    },
+    {
+      "id": "i03",
+      "input": "image",
+      "text": "校医院通知：体检报告已出，请于本周四 8:30-11:30 到校医院二楼领取。",
+      "expected": {
+        "is_task": true,
+        "type": "collect",
+        "due_at": "2026-11-05T11:30:00+08:00",
+        "location": "校医院"
+      }
+    },
+    {
+      "id": "i04",
+      "input": "image",
+      "text": "周末一起去爬山吗？",
+      "expected": { "is_task": false, "type": null, "due_at": null, "location": null }
+    },
+    {
+      "id": "p01",
+      "input": "pdf-text",
+      "text": "关于提交期中论文的通知\n请各位同学于11月10日（周一）17:00前将期中论文电子版发送至课程邮箱，文件名格式：学号-姓名。",
+      "expected": {
+        "is_task": true,
+        "type": "submit",
+        "due_at": "2026-11-10T17:00:00+08:00",
+        "location": null
+      }
+    },
+    {
+      "id": "p02",
+      "input": "pdf-text",
+      "text": "学院奖学金答辩安排\n答辩时间：11月12日 14:00\n答辩地点：行政楼 305 会议室\n请参加答辩的同学提前十分钟到场。",
+      "expected": {
+        "is_task": true,
+        "type": "attend",
+        "due_at": "2026-11-12T14:00:00+08:00",
+        "location": "305"
+      }
+    },
+    {
+      "id": "s01",
+      "input": "pdf-scan",
+      "text": "教务处通知：2026-2027学年第一学期选课确认将于11月7日 12:00 截止，请登录教务系统确认选课结果。",
+      "expected": {
+        "is_task": true,
+        "type": "submit",
+        "due_at": "2026-11-07T12:00:00+08:00",
+        "location": null
+      }
+    },
+    {
+      "id": "s02",
+      "input": "pdf-scan",
+      "text": "宿舍安全检查：11月6日晚 20:00 进行宿舍安全检查，请同学们在宿舍等候。",
+      "expected": {
+        "is_task": true,
+        "type": "attend",
+        "due_at": "2026-11-06T20:00:00+08:00",
+        "location": "宿舍"
+      }
+    }
+  ]
+}

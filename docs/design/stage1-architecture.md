@@ -265,7 +265,7 @@ interface ChannelAdapter {
 
 ## 7. Understanding
 
-- Input: message text, images (passed to the model via signed URL or base64), message arrival time, user time zone (default Asia/Shanghai).
+- Input: message text, images (passed to the model as base64 after downscaling), PDF text (text layer) or, for scanned PDFs, up to 4 page images, message arrival time, user time zone (default Asia/Shanghai). Supported uploads: JPEG / PNG / WebP and PDF up to 5 pages; everything else is rejected at upload ([ADR 0016](../decisions/0016-s3-upload-file-types.md)).
 - Call: `platform/llm` wraps Qwen (including vision) with JSON output; the output is validated with zod, retried once on failure, and if it still fails the reply is "I couldn't understand this, please add detail".
 - Limits: before each call `platform/llm` checks the student's daily / weekly cap and the global monthly budget, and records usage after it (F13, §15).
 - Rules: relative times ("next Friday") are resolved against the message arrival time; missing fields stay empty, never invented; if any key field's confidence is below the threshold, generate a follow-up question instead of guessing.
@@ -343,7 +343,7 @@ This table defines order and content only. The status of each step is tracked in
 | S0 | Scaffold: workspace, TypeScript, lint, tests, compose, migration, CI checks | — |
 | S1 | Invite registration, login, sessions, `UserScope`; PostgreSQL RLS and database roles; isolation test framework | F01, F12 (invite) |
 | S2 | App sends text → model extraction → proposal → confirm → task list; usage metering and limits | F02, F04, F05, F06, F13 |
-| S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 |
+| S3 | Image and PDF upload (max 5 pages; other types rejected, ADR 0016); vision extraction; extraction evaluation script | F02, F04, F11 |
 | S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 |
 | S5 | Follow-up question, answer handling, auto-archive | F09 |
 | S6 | WeChat adapter: QR connect, inbound, reply, disconnect (tested with real accounts, results written to RM01 B) | F03, F10 |

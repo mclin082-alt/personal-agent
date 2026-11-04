@@ -28,6 +28,9 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
       MODEL_NAME: ${MODEL_NAME:-qwen3.8-flash}
+      MODEL_VISION_NAME: ${MODEL_VISION_NAME:-qwen3-vl-plus}
+      # Uploaded files (ADR 0016): the api writes, the worker reads, so both mount the same volume.
+      STORAGE_DIR: /data/uploads
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -37,6 +40,8 @@ services:
     environment:
       <<: *app-env
       PORT: "3000"
+    volumes:
+      - uploads:/data/uploads
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -47,9 +52,12 @@ services:
     build: { context: .., dockerfile: deploy/Dockerfile }
     command: ["pnpm", "start:worker"]
     environment: *app-env
+    volumes:
+      - uploads:/data/uploads
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
 volumes:
   pgdata:
+  uploads:

@@ -217,3 +217,32 @@ export const llmUsage = pgTable(
   },
   (t) => [index('llm_usage_user_at_idx').on(t.userId, t.at), index('llm_usage_at_idx').on(t.at)],
 );
+
+/** S3: files attached to an inbound message (ADR 0016). Bytes live in platform/storage. */
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['image', 'pdf'] }).notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    /** Display name only (sanitized); never used as a path. */
+    name: text('name').notNull(),
+    pages: integer('pages'),
+    storageKey: text('storage_key').notNull().unique(),
+    /** sha256 of the stored bytes, for message-level dedup. */
+    sha256: text('sha256').notNull(),
+    position: integer('position').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('attachments_message_idx').on(t.messageId, t.position),
+    index('attachments_user_idx').on(t.userId),
+  ],
+);

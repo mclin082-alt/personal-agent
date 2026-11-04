@@ -73,6 +73,7 @@ export async function reserveModelCall(
 
 export interface CallOutcome {
   readonly status: 'ok' | 'error';
+  readonly images: number;
   readonly inputTokens: number;
   readonly outputTokens: number;
   readonly costFen: number;
@@ -89,6 +90,7 @@ export async function finishModelCall(
       .update(llmUsage)
       .set({
         status: o.status,
+        images: o.images,
         inputTokens: o.inputTokens,
         outputTokens: o.outputTokens,
         estimatedCostFen: o.costFen.toFixed(4),

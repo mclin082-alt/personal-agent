@@ -8,6 +8,8 @@ import { z } from 'zod';
 export interface LlmRequest {
   readonly system: string;
   readonly user: string;
+  /** JPEG images (already downscaled), sent as data URLs after the text. */
+  readonly images?: readonly Buffer[];
   readonly maxOutputTokens: number;
 }
 
@@ -66,7 +68,18 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions): Llm
             model: opts.model,
             messages: [
               { role: 'system', content: req.system },
-              { role: 'user', content: req.user },
+              {
+                role: 'user',
+                content: req.images?.length
+                  ? [
+                      { type: 'text', text: req.user },
+                      ...req.images.map((img) => ({
+                        type: 'image_url',
+                        image_url: { url: `data:image/jpeg;base64,${img.toString('base64')}` },
+                      })),
+                    ]
+                  : req.user,
+              },
             ],
             max_tokens: req.maxOutputTokens,
             temperature: 0,

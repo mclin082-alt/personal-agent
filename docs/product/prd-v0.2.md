@@ -67,7 +67,7 @@ Hard constraints: creating a reminder ≠ completion; a class ending ≠ attende
 | ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
 | F01 | Identity and data isolation | A trusted session maps to a stable `user_id`; every read or write of messages, tasks, reminders and connections checks ownership; another account cannot read them |
-| F02 | In-App input | Mobile Web can send text, images and files; conversation and tasks persist after refresh or re-login |
+| F02 | In-App input | Mobile Web can send text, images (JPEG / PNG / WebP) and PDF (max 5 pages); other file types are rejected with a clear message (updated 2026-11-04, [ADR 0016](../decisions/0016-s3-upload-file-types.md)); conversation and tasks persist after refresh or re-login |
 | F03 | WeChat input | The student connects by scanning a QR code themselves; forwarded text / images enter the **same** conversation and task flow; connection credentials never enter the model, logs or documents; can be disconnected |
 | F04 | Automatic understanding | Extract task type, deadline, place, requirements and confidence from text and screenshots; do not invent missing information; ask when confidence is low |
 | F05 | Student confirmation | A new task or change takes effect only after the student confirms; confirm / edit via WeChat reply or in the App |

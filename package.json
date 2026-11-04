@@ -18,7 +18,8 @@
     "admin": "pnpm --filter @pa/server admin",
     "dev:api": "pnpm --filter @pa/server dev:api",
     "dev:worker": "pnpm --filter @pa/server dev:worker",
-    "dev:web": "pnpm --filter @pa/web dev"
+    "dev:web": "pnpm --filter @pa/web dev",
+    "eval": "pnpm --filter @pa/server eval"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

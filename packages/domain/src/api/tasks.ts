@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { attachmentViewSchema } from '../attachments.ts';
 import { EVIDENCE_LEVELS, TASK_STATES } from '../task-state.ts';
 import { TASK_TYPES, taskFieldsSchema } from '../understanding.ts';
 
@@ -50,6 +51,7 @@ export const messageViewSchema = z.object({
   text: z.string(),
   status: z.enum(MESSAGE_STATUSES).nullable(),
   createdAt: z.iso.datetime(),
+  attachments: z.array(attachmentViewSchema),
   proposal: proposalViewSchema.nullable(),
 });
 export type MessageView = z.infer<typeof messageViewSchema>;

@@ -13,17 +13,22 @@
     "boundaries": "tsx src/scripts/check-boundaries.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "admin": "tsx --env-file-if-exists=../../.env src/scripts/admin.ts"
+    "admin": "tsx --env-file-if-exists=../../.env src/scripts/admin.ts",
+    "eval": "tsx --env-file-if-exists=../../.env eval/run-eval.ts"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.3",
+    "@fastify/multipart": "10.1.4",
+    "@napi-rs/canvas": "1.0.12",
     "@node-rs/argon2": "2.2.2",
     "@pa/domain": "workspace:*",
     "drizzle-orm": "0.45.4",
     "fastify": "5.12.7",
+    "pdfjs-dist": "6.4.299",
     "pg": "8.23.1",
     "pg-boss": "12.38.0",
     "pino": "10.4.0",
+    "sharp": "0.35.5",
     "tsx": "4.23.15",
     "zod": "4.6.7"
   },

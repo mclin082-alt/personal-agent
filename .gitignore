@@ -27,3 +27,7 @@ dist/
 dev-dist/
 coverage/
 *.tsbuildinfo
+
+# Uploaded files in local development (S3)
+app/server/data/
+app/server/eval/results/

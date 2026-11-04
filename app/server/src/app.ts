@@ -1,4 +1,6 @@
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
+import { MAX_ATTACHMENTS, MAX_FILE_BYTES } from '@pa/domain';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { registerIdentityRoutes } from './modules/identity/index.ts';
 import { registerInboxRoutes } from './modules/inbox/index.ts';
@@ -34,6 +36,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     for (const m of [r.method].flat()) if (m !== 'HEAD') routes.push(`${m} ${r.url}`);
   });
   await app.register(cookie);
+  // Upload limits (ADR 0016); the inbox repeats the content checks.
+  await app.register(multipart, {
+    limits: {
+      fileSize: MAX_FILE_BYTES,
+      files: MAX_ATTACHMENTS,
+      fields: 2,
+      fieldSize: 16 * 1024,
+      parts: MAX_ATTACHMENTS + 2,
+    },
+  });
   const { identity, inbox, tasks, limits, now } = deps.services;
   await app.register(
     async (api) => {

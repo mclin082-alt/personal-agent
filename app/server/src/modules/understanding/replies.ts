@@ -26,3 +26,7 @@ export function limitReply(limit: 'daily' | 'weekly', max: number, resetsAt: Dat
   const what = limit === 'daily' ? `今天的自动识别次数（${max} 条）` : `本周的自动识别次数（${max} 条）`;
   return `${what}已用完，${formatShanghai(resetsAt)} 恢复。消息已保存，你可以手动添加任务，或恢复后重新识别。`;
 }
+
+export function skippedPagesNote(skipped: number): string {
+  return `（扫描版 PDF 还有 ${skipped} 页没有读取：每条消息最多识别 4 张图片或扫描页。）`;
+}

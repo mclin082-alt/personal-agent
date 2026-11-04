@@ -4,6 +4,17 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · S3 image and PDF upload, evaluation set
+**Done:** Recorded the user's file-type decision as [ADR 0016](../decisions/0016-s3-upload-file-types.md) (images and PDF up to 5 pages; other types rejected with a clear message) and updated PRD F02, the S3 row and architecture §7. Built N04 · S3 ([record](stage1-s3.md)): multipart upload, type detection by content, images re-encoded without metadata, text PDFs read as text, scanned PDFs as page images, separate text and vision models, 4-image cap with a note for skipped pages, owner-only attachment download, dedup including file contents, web file picker and thumbnails; 12 synthetic samples with a generator and `pnpm eval`.
+**Evidence:** `pnpm check` passes (132 tests: domain 42, server 90); `pnpm eval --dry` built all 12 inputs; live run with api + worker + mock model on an iPhone 13 viewport (screenshot → vision model, PDF → text model, docx refused in browser and on the server); logs clean; RLS mutation check on `attachments`.
+**Not done / blocked:** No real model call, so no accuracy numbers (DashScope blocked from this container, no key). Native dependencies in the Docker image and the first CI run unverified.
+**Tomorrow:**
+1. ▶ Owner: put a Qwen key in `.env`, send one real notice, run `pnpm eval`
+2. N02 · RM01 parts A, C, D (needed before S4), then N04 · S4
+3. Check the first GitHub Actions run
+4. Check the running Alibaba Cloud instances and their cost (read-only)
+5. Rotate the credentials that may be exposed on a Lark page (owner does this)
+
 ## 2026-11-04 · S2 notice to task, with usage limits
 **Done:** Built N04 · S2 and N08 ([record](stage1-s2.md)): text messages saved and understood in the worker via the job queue (ids only in payloads); OpenAI-compatible model client (DashScope default) with JSON output, zod validation and one retry; proposals with per-field confidence and a follow-up question; confirm / edit / reject; task list with manual add, edit, done, cancel through the state machine; message- and task-level dedup; per-call metering in `llm_usage`, 15 / day and 50 / week caps, ¥3,000 monthly breaker, `/api/usage` and `pnpm admin usage`; web chat and task pages. Five new user tables, all under RLS.
 **Evidence:** `pnpm check` passes (107 tests: domain 38, server 69); live run with api + worker + a local mock model server on an iPhone 13 viewport; logs held no notice text; RLS mutation check on `tasks`. Four bugs found and fixed (text normalization, Chinese whitespace dedup, update title merge, a React effect crash in new Chromium).

@@ -3,17 +3,20 @@ import type { Logger } from 'pino';
 import type { AppDb } from '../../platform/db.ts';
 import { estimateCostFen, type LlmClient, LlmError, type ModelPricing } from '../../platform/llm.ts';
 import type { BudgetGuard } from '../../platform/llm-budget.ts';
+import { MediaError } from '../../platform/media.ts';
 import type { UserScope } from '../../platform/scope.ts';
 import { finishModelCall, reserveModelCall, type UsageLimits } from '../../platform/usage.ts';
 import type { Inbox } from '../inbox/index.ts';
 import type { Tasks } from '../tasks/index.ts';
-import { EXTRACTION_SYSTEM_PROMPT, extractionUserPrompt, parseJsonReply } from './prompt.ts';
+import { buildModelInput, type ModelInput } from './input.ts';
+import { EXTRACTION_SYSTEM_PROMPT, parseJsonReply } from './prompt.ts';
 import {
   BUDGET_REPLY,
   FAILED_REPLY,
   limitReply,
   NOT_TASK_REPLY,
   proposalReply,
+  skippedPagesNote,
   UNAVAILABLE_REPLY,
 } from './replies.ts';
 
@@ -23,6 +26,8 @@ export interface UnderstandingOptions {
   readonly tasks: Tasks;
   /** null when no model key is configured. */
   readonly llm: LlmClient | null;
+  /** Vision model for messages with images or scanned PDF pages. */
+  readonly visionLlm: LlmClient | null;
   readonly budget: BudgetGuard;
   readonly limits: UsageLimits;
   readonly pricing: ModelPricing;
@@ -58,7 +63,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     scope: UserScope,
     llm: LlmClient,
     messageId: string,
-    user: string,
+    input: ModelInput,
   ): Promise<Extraction | Limited | null> {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const r = await reserveModelCall(scope, opts.appDb, {
@@ -71,10 +76,12 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       try {
         const res = await llm.complete({
           system: EXTRACTION_SYSTEM_PROMPT,
-          user,
+          user: input.user,
+          images: input.images,
           maxOutputTokens: opts.maxOutputTokens,
         });
         await finishModelCall(scope, opts.appDb, r.usageId, {
+          images: input.images.length,
           status: 'ok',
           inputTokens: res.inputTokens,
           outputTokens: res.outputTokens,
@@ -85,6 +92,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         log.warn({ messageId, attempt }, 'model reply did not match the extraction schema');
       } catch (err) {
         await finishModelCall(scope, opts.appDb, r.usageId, {
+          images: input.images.length,
           status: 'error',
           inputTokens: 0,
           outputTokens: 0,
@@ -103,7 +111,38 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   async function processClaimed(scope: UserScope, messageId: string): Promise<ProcessOutcome> {
     const message = await inbox.get(scope, messageId);
     if (!message) return 'skipped';
-    const llm = opts.llm;
+    // An answer to an earlier question is understood together with that notice.
+    const question = message.contextMessageId
+      ? await opts.tasks
+          .openQuestion(scope, new Date(0))
+          .then((q) => (q?.messageId === message.contextMessageId ? q : null))
+      : null;
+    const earlierMessage = question ? await inbox.get(scope, question.messageId) : null;
+    const earlierProposal = question
+      ? (await opts.tasks.proposalViews(scope, [question.proposalId])).get(question.proposalId)
+      : null;
+
+    let input: ModelInput;
+    try {
+      const files = await inbox.messageAttachments(scope, messageId);
+      input = await buildModelInput({
+        text: message.text,
+        receivedAt: message.createdAt,
+        attachments: files.map((f) => ({ kind: f.row.kind, name: f.row.name, bytes: f.bytes })),
+        earlier: earlierMessage
+          ? { text: earlierMessage.text, question: earlierProposal?.question ?? null }
+          : null,
+      });
+    } catch (err) {
+      if (!(err instanceof MediaError)) throw err;
+      log.warn({ messageId, kind: err.kind }, 'attachment could not be read for the model');
+      await inbox.reply(scope, FAILED_REPLY, null);
+      await inbox.finish(scope, messageId, 'failed');
+      return 'failed';
+    }
+
+    // Images (and scanned PDF pages) go to the vision model; text alone to the text model.
+    const llm = input.images.length > 0 ? opts.visionLlm : opts.llm;
     if (!llm) {
       log.warn({ messageId }, 'no model configured; message saved unprocessed');
       await inbox.reply(scope, UNAVAILABLE_REPLY, null);
@@ -116,25 +155,8 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       return 'budget';
     }
 
-    // An answer to an earlier question is understood together with that notice.
-    const question = message.contextMessageId
-      ? await opts.tasks
-          .openQuestion(scope, new Date(0))
-          .then((q) => (q?.messageId === message.contextMessageId ? q : null))
-      : null;
-    const earlierMessage = question ? await inbox.get(scope, question.messageId) : null;
-    const earlierProposal = question
-      ? (await opts.tasks.proposalViews(scope, [question.proposalId])).get(question.proposalId)
-      : null;
-    const user = extractionUserPrompt({
-      text: message.text,
-      receivedAt: message.createdAt,
-      earlier: earlierMessage
-        ? { text: earlierMessage.text, question: earlierProposal?.question ?? null }
-        : null,
-    });
-
-    const extraction = await extract(scope, llm, messageId, user);
+    const extraction = await extract(scope, llm, messageId, input);
+    const note = input.skippedPages > 0 ? skippedPagesNote(input.skippedPages) : '';
     if (extraction && 'limited' in extraction) {
       const max = extraction.limited === 'daily' ? opts.limits.daily : opts.limits.weekly;
       await inbox.reply(scope, limitReply(extraction.limited, max, extraction.resetsAt), null);
@@ -148,7 +170,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     }
     const draft = buildProposalDraft(extraction, message.createdAt);
     if (draft.kind === 'not_task') {
-      await inbox.reply(scope, NOT_TASK_REPLY, null);
+      await inbox.reply(scope, NOT_TASK_REPLY + note, null);
       await inbox.finish(scope, messageId, 'processed');
       return 'not_task';
     }
@@ -157,7 +179,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       draft,
       supersedes: question && extraction.answers_previous ? question.proposalId : null,
     });
-    await inbox.reply(scope, proposalReply(proposal), proposal.id);
+    await inbox.reply(scope, proposalReply(proposal) + note, proposal.id);
     await inbox.finish(scope, messageId, 'processed');
     return 'proposal';
   }

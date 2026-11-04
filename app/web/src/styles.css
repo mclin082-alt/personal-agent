@@ -181,3 +181,41 @@ button:disabled {
   border-radius: 6px;
   background: var(--accent-soft);
 }
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.attachments img {
+  max-width: 160px;
+  max-height: 200px;
+  border-radius: 8px;
+  display: block;
+}
+.attachments .file {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  text-decoration: none;
+  border: 1px solid var(--muted);
+}
+.chosen {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.chosen li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+.chosen span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

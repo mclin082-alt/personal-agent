@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
 import type { AppDeps } from '../src/app.ts';
 import { type AppDb, createAppDatabase, createDatabase, type Database, type Db } from '../src/platform/db.ts';
@@ -43,6 +44,9 @@ export const testConfig: TestConfig = {
   SESSION_TTL_DAYS: 30,
   MODEL_BASE_URL: 'http://model.invalid/v1',
   MODEL_NAME: 'test-model',
+  MODEL_VISION_NAME: 'test-vision-model',
+  // Uploaded files in tests go to the git-ignored data directory.
+  STORAGE_DIR: fileURLToPath(new URL('../data/test-uploads', import.meta.url)),
   MODEL_TIMEOUT_MS: 1_000,
   MODEL_MAX_OUTPUT_TOKENS: 800,
   MODEL_PRICE_INPUT_FEN_PER_MTOK: 600,
@@ -80,6 +84,6 @@ export async function openTestDatabases(): Promise<TestDatabases> {
 /** Removes all user data and invites (as owner). */
 export async function resetUserData(owner: Database<Db>): Promise<void> {
   await owner.db.execute(
-    sql`truncate users, sessions, password_resets, invites, messages, tasks, task_proposals, task_events, llm_usage cascade`,
+    sql`truncate users, sessions, password_resets, invites, messages, attachments, tasks, task_proposals, task_events, llm_usage cascade`,
   );
 }

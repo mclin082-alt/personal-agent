@@ -4,11 +4,11 @@ import { LlmError } from '../src/platform/llm.ts';
 /** Scripted model: each call takes the next step; a string is the reply text, an Error is thrown. */
 export type Step = string | object | Error;
 
-export function fakeLlm(steps: Step[] = []) {
+export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
   const calls: LlmRequest[] = [];
   const queue = [...steps];
   const client: LlmClient = {
-    model: 'fake-model',
+    model,
     async complete(req): Promise<LlmResponse> {
       calls.push(req);
       const step = queue.shift();

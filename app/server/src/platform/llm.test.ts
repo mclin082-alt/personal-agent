@@ -72,6 +72,30 @@ describe('OpenAI-compatible client', () => {
     }
   });
 
+  it('sends images as data URLs after the text', async () => {
+    const r = recorder(() => ok({ choices: [{ message: { content: '{}' } }] }));
+    const client = createOpenAiCompatibleClient({
+      baseUrl: 'https://example.test/v1',
+      apiKey: 'k',
+      model: 'vl',
+      timeoutMs: 1_000,
+      fetch: r.fetchFn,
+    });
+    const res = await client.complete({
+      system: 's',
+      user: 'u',
+      images: [Buffer.from([1, 2, 3])],
+      maxOutputTokens: 5,
+    });
+    expect(res.inputTokens).toBe(0); // no usage in the reply
+    const body = JSON.parse(String(r.calls[0]?.init.body));
+    expect(body.model).toBe('vl');
+    expect(body.messages[1].content).toEqual([
+      { type: 'text', text: 'u' },
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,AQID' } },
+    ]);
+  });
+
   it('estimates cost in fen', () => {
     expect(estimateCostFen({ inputFenPerMTok: 600, outputFenPerMTok: 2000 }, 3000, 400)).toBeCloseTo(2.6);
   });

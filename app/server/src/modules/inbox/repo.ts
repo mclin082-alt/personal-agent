@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, inArray } from 'drizzle-orm';
-import { messages } from '../../db/schema.ts';
+import { attachments, messages } from '../../db/schema.ts';
 import type { Tx } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
 
@@ -77,4 +77,37 @@ export async function latestMessages(scope: UserScope, tx: Tx, limit: number): P
     .orderBy(desc(messages.seq))
     .limit(limit);
   return rows.reverse();
+}
+
+export type AttachmentRow = typeof attachments.$inferSelect;
+
+export async function insertAttachments(
+  scope: UserScope,
+  tx: Tx,
+  rows: readonly Omit<typeof attachments.$inferInsert, 'id' | 'userId'>[],
+): Promise<void> {
+  if (rows.length === 0) return;
+  await tx.insert(attachments).values(rows.map((r) => ({ ...r, userId: scope.userId })));
+}
+
+export async function attachmentsOf(
+  scope: UserScope,
+  tx: Tx,
+  messageIds: readonly string[],
+): Promise<AttachmentRow[]> {
+  if (messageIds.length === 0) return [];
+  return tx
+    .select()
+    .from(attachments)
+    .where(and(eq(attachments.userId, scope.userId), inArray(attachments.messageId, [...messageIds])))
+    .orderBy(attachments.messageId, attachments.position);
+}
+
+export async function getAttachment(scope: UserScope, tx: Tx, id: string): Promise<AttachmentRow | null> {
+  const rows = await tx
+    .select()
+    .from(attachments)
+    .where(and(eq(attachments.userId, scope.userId), eq(attachments.id, id)))
+    .limit(1);
+  return rows[0] ?? null;
 }

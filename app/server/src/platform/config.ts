@@ -35,11 +35,16 @@ const configSchema = z.object({
     .optional()
     .transform((v) => v || undefined),
   MODEL_NAME: z.string().min(1).default('qwen3.8-flash'),
+  /** Used when a message has images or scanned PDF pages (ADR 0016). */
+  MODEL_VISION_NAME: z.string().min(1).default('qwen3-vl-plus'),
   MODEL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   MODEL_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4000).default(800),
   /** Price in fen per million tokens, for the cost estimate; defaults are the high end of §15.2. */
   MODEL_PRICE_INPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(600),
   MODEL_PRICE_OUTPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(2000),
+
+  /** Local directory for uploaded files (S3). Deployment: an encrypted volume or private object storage (S7). */
+  STORAGE_DIR: z.string().min(1).default('./data/uploads'),
 
   // Usage limits (ADR 0014, F13). Model-processed messages per student.
   LLM_DAILY_LIMIT: z.coerce.number().int().positive().default(15),
