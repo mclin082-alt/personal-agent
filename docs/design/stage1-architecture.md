@@ -1,0 +1,371 @@
+# Stage 1 Code Architecture · University Student Errand Assistant v0.2
+
+> Language: English (translated 2026-11-03 from the Chinese original).
+
+Date: 2026-11-03. Status: **Target design (ADR 0012 Accepted)**; S0 scaffold implemented, product modules not yet. Task: [N03](../delivery/implementation-plan.md#当前计划--学生事务助理-v022026-11-03).
+Basis: [PRD v0.2](../product/prd-v0.2.md), [ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md); rationale for the tech stack and repo structure in [ADR 0012](../decisions/0012-stage1-code-architecture.md) (Accepted).
+
+Scope of this document: how the v0.2 system is meant to be built (modules, data, states, directories, build order). Everything here is a **proposal**; implementation and verification status live in delivery.
+
+## 1. Design principles
+
+1. **One shared system, one codebase, two processes.** A modular monolith: the `api` process serves requests; the `worker` process runs background work (understanding, reminders, follow-up, channel connections). Pilot scale (10–30 people) does not need microservices.
+2. **The model proposes; the state machine decides.** The model only produces a `TaskProposal` (data). Task creation and state changes go only through the state machine in `domain`, with the actor recorded (user / system). The model cannot write task state directly.
+3. **Students are not required to tap "done".** The state machine constrains the system, not the student. If the student does not respond, the task is auto-archived as Unverified by rule and reminders stop (see §4).
+4. **Every read and write carries a `UserScope`.** `user_id` comes only from the server session; the first parameter of every repository function is a `UserScope`; there is no query entry point without a scope (F01).
+5. **Channels are adapters.** WeChat and the App both convert messages into the same `InboundMessage`; everything after that is identical (ADR 0010). The WeChat connection mechanism is encapsulated in its adapter and does not affect other modules (§6).
+6. **Sensitive content stays out of logs.** Logs record only IDs, states and durations; message text, screenshots, pickup codes and channel credentials are never logged (F03, F11).
+7. **Easy for AI coding agents to change.** Full-stack TypeScript with shared types; domain rules live in one IO-free package with the densest tests; every module has a fixed file layout.
+
+## 2. Overall structure
+
+PNG versions of the diagrams are in [diagrams/](diagrams/); the Mermaid below is the source. Keep both in sync when editing.
+
+### 2.1 Runtime: what the system is made of
+
+```mermaid
+flowchart TB
+  subgraph STU["Student's phone"]
+    direction LR
+    WX["WeChat AI contact"]
+    PWA["Mobile Web App (PWA)"]
+    CAL["Phone built-in calendar"]
+  end
+  subgraph HOST["Cloud host (Docker Compose)"]
+    CADDY["Caddy (HTTPS)"]
+    subgraph API["api process"]
+      R["HTTP routes<br/>session → user_id"]
+    end
+    subgraph WORKER["worker process"]
+      GW["WeChat connection manager"]
+      J["Background jobs<br/>understand / remind / follow up"]
+    end
+    PG[("PostgreSQL<br/>business data + job queue")]
+    FS[("File storage<br/>screenshots / files")]
+  end
+  subgraph EXT["External services"]
+    direction LR
+    QWEN["Qwen-VL (Tongyi Qianwen)"]
+    APNS["Apple Push Service"]
+  end
+  PWA -->|HTTPS JSON| CADDY --> R
+  WX <-->|official AI channel| GW
+  PWA -.->|download ICS| CAL
+  R --> PG
+  R --> FS
+  GW --> PG
+  J --> PG
+  J -->|extract task| QWEN
+  J -->|Web Push| APNS
+```
+
+### 2.2 Code: how the repository is composed
+
+```mermaid
+flowchart LR
+  subgraph WEB["app/web (React PWA)"]
+    PAGES["pages<br/>login · chat · tasks · calendar · settings"]
+  end
+  subgraph SERVER["app/server (Node + Fastify)"]
+    ENTRY["entry points<br/>main-api.ts · main-worker.ts"]
+    subgraph IN["Entry modules"]
+      identity["identity<br/>invite · login · UserScope"]
+      channels["channels<br/>App / WeChat adapters"]
+    end
+    subgraph CORE["Core flow modules"]
+      inbox["inbox<br/>receive · dedup · conversation"]
+      understanding["understanding<br/>extract → proposal"]
+      tasks["tasks<br/>confirm · list · calendar"]
+      reminders["reminders<br/>schedule · ICS · Push"]
+      followup["followup<br/>did you finish · archive"]
+    end
+    subgraph SUP["Supporting modules"]
+      privacy["privacy<br/>deletion"]
+      pilot["pilot<br/>metrics"]
+    end
+    PLATFORM["platform/<br/>config · db · logger (redacting)<br/>auth · jobs · storage · llm"]
+  end
+  DOMAIN["packages/domain<br/>state machine · evidence levels · zod schemas<br/>(no IO)"]
+  PAGES -->|HTTP JSON| ENTRY
+  ENTRY --> identity
+  ENTRY --> channels
+  channels --> inbox --> understanding --> tasks --> reminders
+  followup --> tasks
+  followup --> channels
+  tasks --> DOMAIN
+  CORE --> PLATFORM
+  SUP --> PLATFORM
+  PAGES -.->|shared types| DOMAIN
+```
+
+Arrows mean "calls". Dependency rules: modules may use `platform` and `domain`; `domain` depends on nothing; modules call each other only through the other's `index.ts`; task state changes only via `tasks` → the `domain` state machine.
+
+### 2.3 How one notice becomes a task
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor S as Student
+  participant CH as channels (WeChat / App)
+  participant IN as inbox
+  participant UN as understanding
+  participant Q as Qwen-VL
+  participant TK as tasks + state machine
+  participant RM as reminders / followup
+  S->>CH: forwards "高数作业周五 23:59 交" (math homework due Fri 23:59)
+  CH->>IN: InboundMessage (user_id from session / connection)
+  IN->>IN: dedup → save (Captured)
+  IN-->>UN: job (carries message_id only)
+  UN->>Q: text / image
+  Q-->>UN: JSON
+  UN->>UN: validate → TaskProposal (Understood)
+  UN->>CH: reply "Math homework, due Fri 23:59. Correct?"
+  S->>CH: yes
+  CH->>TK: confirm (actor = user)
+  TK->>TK: state machine → Planned
+  TK->>RM: schedule reminders
+  RM-->>S: reminder before deadline (App / Push / phone calendar)
+  RM-->>S: after deadline, asks once "Did you finish?"
+  alt Student replies "done"
+    S->>TK: actor = user → Completed (User-Confirmed)
+  else No reply for 3 days
+    RM->>TK: actor = system → Archived (Unverified)
+  end
+```
+
+## 3. Modules
+
+| Module | Responsibility | Requirements |
+| --- | --- | --- |
+| `identity` | Invite, registration, login, sessions; creates `UserScope` | F01, F12 |
+| `inbox` | Receives messages from all channels, stores text and attachment references; dedups by content hash; records system replies to form one conversation | F02, F03, F06 |
+| `understanding` | Calls the model to extract task type, deadline, place, requirements and per-field confidence from text / images; generates follow-up questions on low confidence; outputs a `TaskProposal` | F04 |
+| `tasks` | Creates or updates tasks after a proposal is confirmed; list, calendar, edit, postpone, cancel; every change writes `task_events` | F05, F06 |
+| `reminders` | Computes and schedules reminder times; in-App reminders, Web Push; generates ICS calendar files (fixed UID per task) | F07, F08 |
+| `followup` | Asks "Did you finish?" once after the deadline; handles the answer; auto-archives on expiry | F09 |
+| `channels` | `ChannelAdapter` interface; `webapp` and `wechat` implementations; connect, disconnect, encrypted credential storage | F03, F10 |
+| `privacy` | Deletes messages, tasks, connections and account data | F10, F11 |
+| `pilot` | Records product events, computes pilot metrics | F12 |
+| `system` | Health check and worker heartbeat; touches only system tables with no `user_id` (implemented in S0) | — |
+
+**Module boundary rules:**
+
+- Modules call each other only through services exported from the other's `index.ts`, never by reading the other's tables directly.
+- Cross-module background work goes through the job queue; job payloads carry IDs only, never message text.
+- External content (messages, screenshot text, model output) is always treated as data: validated with a zod schema before it can enter business logic.
+
+## 4. Lifecycle and states
+
+**Why a state machine (2026-11-03 discussion):** the state machine constrains the system and the model, not the student. It is normal for a student to finish something and never tap "done". Without a state machine, the system might "conveniently" mark a task complete when the deadline passes or a reminder is sent, and the model might change state based on one vague sentence (LIA's G3 failure was exactly "claimed success, no actual record"). With a state machine:
+
+- State changes only as listed in the table below; any transition not listed is rejected;
+- Every change records the actor (user / system); the model is not a valid actor;
+- If the student does not respond, the task stays "unconfirmed" and is auto-archived as Unverified on expiry: it never pretends to be complete, and it stops nagging.
+
+The PRD lifecycle spans three entities, not just the `tasks` table:
+
+| Stage | Entity | Notes |
+| --- | --- | --- |
+| Captured | `messages` | The message is durably saved |
+| Understood | `task_proposals` | Model extraction awaiting student confirmation; can be edited or rejected |
+| Planned → … | `tasks` | Created only after the student confirms (PRD F05) |
+
+**Task state machine** (`packages/domain`, pure functions):
+
+| Current state | Event | Actor | Next state | Evidence level |
+| --- | --- | --- | --- | --- |
+| (none) | confirm proposal | user | Planned | — |
+| Planned | edit / postpone | user | Planned (reminders recomputed) | — |
+| Planned | student says "started" (optional) | user | In Progress | — |
+| Planned / In Progress | deadline reached | system | Follow-up (one question sent) | — |
+| Planned / In Progress / Follow-up | student says "done" | user | Completed | User-Confirmed |
+| Follow-up | student says "didn't make it" | user | Failed | — |
+| Follow-up | no response N days after asking (default 3, configurable) | system | Archived | Unverified |
+| Any non-terminal state | cancel | user | Cancelled | — |
+
+```mermaid
+stateDiagram-v2
+  [*] --> Planned: student confirms proposal
+  Planned --> Planned: edit / postpone
+  Planned --> InProgress: student says started (optional)
+  Planned --> FollowUp: deadline reached (system)
+  InProgress --> FollowUp: deadline reached (system)
+  Planned --> Completed: student says done
+  InProgress --> Completed: student says done
+  FollowUp --> Completed: student says done
+  FollowUp --> Failed: student says didn't make it
+  FollowUp --> Archived: N days no response (system)
+  Planned --> Cancelled: student cancels
+  InProgress --> Cancelled: student cancels
+  FollowUp --> Cancelled: student cancels
+  Completed --> [*]
+  Failed --> [*]
+  Archived --> [*]
+  Cancelled --> [*]
+```
+
+- Verified Success requires verifiable external evidence (for example a successful-submission screenshot); the first release only reserves the field and does not judge automatically.
+- `Archived` is an addition to the Task Catalog lifecycle meaning "expired, unconfirmed"; it is not completion (see PRD F09).
+- Terminal states (Completed / Failed / Cancelled / Archived) produce no more reminders; entering a terminal state cancels all pending reminders.
+- The state machine rejects unlisted transitions; the model is not a valid actor.
+
+## 5. Data model (main tables)
+
+Every business table has a `user_id`, indexed.
+
+| Table | Key fields |
+| --- | --- |
+| `users` | id, display_name, login_identifier (unique after normalization), identifier_kind (phone / email), identifier_verified_at (empty in the first release), password_hash (argon2id), created_at, deleted_at |
+| `password_resets` | user_id, token_hash, expires_at, used_at (admin-generated, single-use) |
+| `invites` | code_hash, created_by, used_by, expires_at |
+| `sessions` | id_hash, user_id, expires_at |
+| `channel_connections` | user_id, channel (`wechat`), status, credential_ciphertext, external_account_ref, connected_at, disconnected_at |
+| `messages` | user_id, direction (in / out), channel, external_message_id, content_hash, text, received_at |
+| `attachments` | user_id, message_id, storage_key, mime, size |
+| `task_proposals` | user_id, message_id, extracted (JSON), field_confidence (JSON), status (pending / accepted / edited / rejected), target_task_id (when updating an existing task) |
+| `tasks` | user_id, type (submit / attend / collect), title, due_at, location, requirements, state, evidence_level, source_message_id, dedupe_key |
+| `task_events` | user_id, task_id, actor (user / system), event, from_state, to_state, at |
+| `reminders` | user_id, task_id, fire_at, kind (app / push), status (scheduled / sent / cancelled) |
+| `push_subscriptions` | user_id, endpoint, keys |
+| `pilot_events` | user_id, event, at (no message text) |
+
+**Dedup (F06):**
+
+- Message level: when the same user sends the same `content_hash` again within a time window, reuse the existing message and proposal instead of creating new ones.
+- Task level: when an extraction matches the `dedupe_key` (type + normalized title + due date) of one of that user's open tasks, the proposal is marked "update existing task" rather than "create new".
+
+**Isolation (F01):** guaranteed at the application layer by `UserScope`; PostgreSQL Row-Level Security is a second line of defense, whether to enable it in the first release is decided in S1.
+
+## 6. Channel adapters and WeChat
+
+```ts
+interface ChannelAdapter {
+  channel: 'webapp' | 'wechat';
+  startConnect(scope: UserScope): Promise<ConnectChallenge>; // e.g. a QR code
+  disconnect(scope: UserScope, connectionId: string): Promise<void>;
+  reply(target: ReplyTarget, text: string): Promise<ReplyResult>;
+}
+// Inbound: the adapter converts its own format to InboundMessage and hands it to inbox.receive()
+```
+
+- `webapp` adapter: direct sending inside the App; `api` calls `inbox.receive()`.
+- `wechat` adapter: WeChat's official personal AI channel. The connection mechanism is not yet validated in this project (ADR 0010). Two possibilities both fit this interface:
+  - **One connection per student (like a login session):** run a connection manager in `worker` that keeps a receive loop for each `channel_connections` row, reconnects on drop, and marks the connection as needing a new QR scan when it expires.
+  - **One bot identity, messages carry the sender:** expose a webhook route in `api`.
+- Either way, the other modules only see `InboundMessage` and are unaffected.
+- Real WeChat behavior is tested with real accounts during the MVP build (S6), with results recorded in [RM01](../experiments/RM01-reminders-and-channels.md) part B; no separate prototype outside the system.
+- Credentials are stored only as ciphertext in `channel_connections`; decryption happens only inside the adapter; they never enter the model, logs or job payloads.
+- WeChat is used only for receiving and immediate replies; reminders do not depend on WeChat push (ADR 0010, 0011).
+
+## 7. Understanding
+
+- Input: message text, images (passed to the model via signed URL or base64), message arrival time, user time zone (default Asia/Shanghai).
+- Call: `platform/llm` wraps Qwen (including vision) with JSON output; the output is validated with zod, retried once on failure, and if it still fails the reply is "I couldn't understand this, please add detail".
+- Rules: relative times ("next Friday") are resolved against the message arrival time; missing fields stay empty, never invented; if any key field's confidence is below the threshold, generate a follow-up question instead of guessing.
+- Evaluation: `app/server/eval/` holds synthetic notice samples (assignments, schedule changes, parcels; text and screenshots), and a script measures extraction accuracy for deadline / place as the baseline for the pilot's "extraction error rate". Samples are synthetic only.
+
+## 8. Reminders and follow-up
+
+- Scheduling: a durable PostgreSQL-backed job queue; the `reminders` table is the source of truth and the queue only wakes up at the due time; nothing is lost or double-sent across restarts (status is checked before sending).
+- In-App reminders: shown in the task list and conversation.
+- Web Push: iPhone home-screen Web App as the second channel (validated by RM01 C).
+- ICS: one calendar file per task with `UID` fixed to the task ID and a VALARM; after a deadline change the student is prompted to add it again (RM01 A validates whether the same UID updates or duplicates).
+- Follow-up: after the deadline, ask "Did you finish?" once through the most recently used channel. WeChat cannot send proactively, so on WeChat the question is attached the next time the student messages; in the App it appears in the task and the conversation.
+
+## 9. Directory structure
+
+```text
+package.json                 # pnpm workspace root
+pnpm-workspace.yaml          # app/web, app/server, packages/* (excludes app/chat)
+tsconfig.base.json
+app/
+  chat/                      # C01 historical asset, untouched, not in the workspace
+  web/                       # React + Vite PWA
+    src/pages/               # login, chat, task list, calendar, task detail, settings
+    src/api/                 # type-safe client for the server
+  server/
+    src/
+      main-api.ts            # api process entry
+      main-worker.ts         # worker process entry
+      platform/              # config, db, logger (redacting), auth, jobs, storage, llm, errors
+      modules/
+        identity/ inbox/ understanding/ tasks/ reminders/
+        followup/ channels/ privacy/ pilot/ system/
+          index.ts           # public service (the only entry point)
+          routes.ts          # HTTP routes (if any)
+          jobs.ts            # background jobs (if any)
+          repo.ts            # data access; first parameter is UserScope
+          *.test.ts
+    db/migrations/
+    eval/                    # extraction quality evaluation (synthetic samples)
+    test/isolation/          # two-user isolation tests
+packages/
+  domain/                    # state machine, evidence levels, task types, proposal / API schemas (zod); no IO
+deploy/
+  compose.yaml               # postgres, migrate, api, worker (Caddy added in S7)
+  Dockerfile
+```
+
+## 10. Tests and checks
+
+| Layer | Content |
+| --- | --- |
+| `domain` unit tests | All legal / illegal state transitions; terminal states stop reminders; the model cannot be an actor |
+| Isolation tests | Two users; every HTTP route and service is checked to prevent reading or writing the other's messages, tasks, reminders and connections (F01) |
+| Dedup tests | The same notice arriving repeatedly produces one task (F06) |
+| Reminder tests | After a worker restart nothing is lost or re-sent; nothing is sent after completion / cancellation (F07) |
+| Extraction evaluation | `eval/` script that records accuracy; a quality baseline, not a CI gate |
+| End-to-end | Playwright: login → send notice → confirm → task appears → download ICS |
+| Log check | Tests scan log output to confirm no message text, credentials or pickup-code-like text |
+
+## 11. Deployment
+
+- One cloud host, Docker Compose: PostgreSQL, `api`, `worker`, Caddy (HTTPS).
+- File storage: `platform/storage` abstraction; local disk in development, private object storage or an encrypted volume in deployment.
+- The model key lives only in `server` environment variables and never reaches the frontend.
+- **Region to be decided:** a mainland-China host needs ICP filing for the domain, which affects pilot timing; a Hong Kong host needs no filing but access quality from mainland China must be measured. Decide before S7 deployment (PRD open question 3).
+
+## 12. Build order (walking skeleton)
+
+Each step is runnable, testable and demoable; get the thinnest complete path working first, then fill in item by item.
+
+| Step | Content | Requirements |
+| --- | --- | --- |
+| S0 | Scaffold: workspace, TypeScript, lint, tests, compose, migration, CI checks | — |
+| S1 | Invite registration, login, sessions, `UserScope`; isolation test framework | F01, F12 (invite) |
+| S2 | App sends text → model extraction → proposal → confirm → task list | F02, F04, F05, F06 |
+| S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 |
+| S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 |
+| S5 | Follow-up question, answer handling, auto-archive | F09 |
+| S6 | WeChat adapter: QR connect, inbound, reply, disconnect (tested with real accounts, results written to RM01 B) | F03, F10 |
+| S7 | Deletion, privacy notice, pilot metrics; cloud deployment | F10, F11, F12 |
+
+## 13. Open items
+
+1. ~~Login method~~: decided, see [ADR 0013](../decisions/0013-pilot-invite-and-login.md) (invite-only; phone or email + password; no verification codes).
+2. Whether a WeChat reply can directly complete confirmation (PRD open question 1): the architecture supports both (confirmation is a user event that can come from any channel); decide before S6.
+3. Deployment region and compliance entity: decide before S7.
+4. Whether to enable PostgreSQL RLS in the first release: decide in S1.
+
+## 14. Evolution toward a Muse-style personal agent
+
+This architecture leaves extension points for later stages; what follows is a direction, not an accepted plan.
+
+```mermaid
+flowchart LR
+  S1["Stage 1 (now)<br/>notice → task → remind → follow up<br/>Web + WeChat"]
+  S2["Stage 2<br/>+ memory module: long-term preferences, timetable, usual places<br/>+ iPhone native App (same API)"]
+  S3["Stage 3<br/>+ agent module: model calls tools<br/>handle Book / Pay etc. (confirmation + action grant)"]
+  S4["Stage 4 (Tier 2 / 3)<br/>+ per-user isolated execution environment<br/>separate runtime service, scheduled by worker"]
+  S1 --> S2 --> S3 --> S4
+```
+
+| Future capability | Where it fits | Preconditions to keep |
+| --- | --- | --- |
+| Long-term memory | New `memory` module; same PostgreSQL (pgvector possible) | All memory reads and writes also carry `UserScope` and are deletable |
+| Native App (iPhone / Android) | Just a new frontend calling the same HTTP JSON API | `api` stays a pure JSON API with no server-side rendering; schemas come from `domain` |
+| New task types (Pay, Book, Travel …) | `domain` adds types and state rules; `understanding` adds extraction schemas | The state machine remains the only way to write state |
+| Acting on external systems | New `agent` module: tool registry, model loop | Reuse L01 rules: persist the grant before acting, require user confirmation, never auto-replay unknown outcomes |
+| Per-user isolated execution environment | Separate runtime service (see M0/M1, VM01, Hermes), scheduled by `worker` via jobs | The execution zone holds no model key or other users' data (approach verified in M0/M1) |
+| More channels | New `ChannelAdapter` implementations | Channel content is always treated as data |
+| Larger scale | Split `worker` or the WeChat gateway into separate services; scale `api` horizontally | Modules interact only via services / jobs |

@@ -2,7 +2,7 @@
 
 本文件面向当前及以后参与开发的 coding agent，作为项目接手和协作说明。具体需求、设计与进度以对应文档为准。
 
-主要使用中文，自然保留 English technical terms 与 product names。清晰、简洁、直接。
+**Language (updated 2026-11-03):** The project owner reads English faster than Chinese. Write all new communication, documents, code comments, commit messages, and identifiers in English. Keep Chinese only where it is the actual data or product text (for example sample student notices, UI strings, and Chinese terms such as 备案, with a short English gloss when first used). Existing Chinese documents are historical; translate a document to English when it is next substantively edited, and add a one-line language note at the top. Be clear, concise, and direct.
 
 ## 项目目标
 
@@ -34,4 +34,10 @@
 - `design/`：当前目标实现与安全设计，区分建议、已实现和已验证。
 - `delivery/`：任务状态、执行记录、验收 / 回归结果与脱敏证据。
 
-详细边界见各目录的 `README.md`。代码导入方式确定后再建立 `app/`。
+详细边界见各目录的 `README.md`。
+
+## 代码
+
+- 结构与规则见 docs/design/stage1-architecture.md（§3 模块、§9 目录）与 ADR 0012；`app/chat/` 为 C01 历史资产，不在 workspace 内。
+- 本地运行见 docs/delivery/stage1-s0.md「本地运行」。提交前运行 `pnpm check`（lint、类型检查、模块边界、测试）。
+- 用户数据的 repo 函数第一个参数是 `UserScope`；任务状态只能经 `packages/domain` 状态机改变。

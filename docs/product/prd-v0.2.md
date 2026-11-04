@@ -1,100 +1,104 @@
-# PRD · v0.2 大学生事务助理
+# PRD · v0.2 University Student Errand Assistant
 
-状态：**需求基线（Accepted 方向，细节草案）**。日期：2026-11-03。
-替代：[PRD v0.1 瑞幸点单](prd-v0.1.md) 作为当前正式验收基线；v0.1 保留为历史。
-依据：用户 2026-11-03 讨论确认（Q1–Q4，见 [项目地图](../project-map.md#4-方向决定2026-11-03)）；候选任务来源 [Task Catalog V0.2](discovery/task-catalog-v0.2.md)。
-关联：[ADR 0009 架构与底座](../decisions/0009-shared-system-first.md) · [ADR 0010 微信渠道](../decisions/0010-wechat-as-one-channel.md) · [ADR 0011 平台与提醒](../decisions/0011-web-first-and-phone-native-reminders.md) · [RM01 实验](../experiments/RM01-reminders-and-channels.md)。
+> Language: English (translated 2026-11-03 from the Chinese original; content unchanged except where noted). See the language rule in [AGENTS.md](../../AGENTS.md).
 
-文档职责：定义 v0.2 的产品范围、需求与验收；不规定系统架构细节（待后续 design），不记录实验过程。
+Status: **Requirements baseline (direction accepted, details in draft)**. Date: 2026-11-03.
+Replaces: [PRD v0.1 Luckin ordering](prd-v0.1.md) as the current formal acceptance baseline; v0.1 is kept as history.
+Basis: user discussion confirmed on 2026-11-03 (Q1–Q4, see [project map](../project-map.md#4-方向决定2026-11-03)); candidate tasks from [Task Catalog V0.2](discovery/task-catalog-v0.2.md).
+Related: [ADR 0009 architecture and foundation](../decisions/0009-shared-system-first.md) · [ADR 0010 WeChat channel](../decisions/0010-wechat-as-one-channel.md) · [ADR 0011 platform and reminders](../decisions/0011-web-first-and-phone-native-reminders.md) · [RM01 experiment](../experiments/RM01-reminders-and-channels.md).
 
-## 产品一句话
+Scope of this document: product scope, requirements and acceptance for v0.2. It does not specify system architecture (see design) or record experiments.
 
-一个 Muse 式的 Personal Agent：学生把通知（文字、截图、文件）交给它，它自动理解成任务，提醒、跟进，并按证据记录是否完成。**我们的 App 是主场**；微信是其中一个输入渠道。
+## One-line product
 
-## 用户
+A Muse-style Personal Agent: a student hands it notices (text, screenshots, files); it understands them as tasks, reminds, follows up, and records whether each was completed, based on evidence. **Our App is the home base**; WeChat is one input channel.
 
-中国大学生，先从高事务密度学生切入（班委、社团负责人、多项目并行、实习 / 申请并行）。用户需求仍是假设，由 pilot 验证。
+## Users
 
-## 首版任务类型
+Chinese university students, starting with students who have a high errand load (class officers, club leaders, people running several projects, people juggling internships and applications). User needs are still hypotheses to be validated by the pilot.
 
-| ID | 类型 | 重点实例 | 完成判定（来自 Task Catalog） |
+## First-release task types
+
+| ID | Type | Focus example | Completion criterion (from Task Catalog) |
 | --- | --- | --- | --- |
-| T01 | Submit | 日常课程作业提交 | 正确、完整的内容在要求时间前成功提交 |
-| T02 | Attend | 日常上课（课表、教室、临时调课） | 在正确时间地点做好准备并实际参加 |
-| T03 | Collect | 快递取件 | 在需要的时间内领取正确物品 |
+| T01 | Submit | Routine course assignment submission | Correct, complete content submitted successfully before the required time |
+| T02 | Attend | Routine classes (timetable, room, ad hoc changes) | Prepared and actually present at the correct time and place |
+| T03 | Collect | Parcel pickup | The correct item collected within the needed time |
 
-Pay、Book、Coordinate、Resolve、Travel、Purchase 不在首版。
+Pay, Book, Coordinate, Resolve, Travel and Purchase are out of scope for the first release.
 
-## 产品形态
+## Product shape
 
 ```text
-输入渠道                                  我们的 App（主场）
-微信 AI 联系人  ──┐                       • 统一对话
-App 内直接发送  ──┼──▶ 同一个收件箱 ──▶   • 任务列表与状态
-系统分享菜单*   ──┘   (同一条消息、        • 日历
-                       同一个任务)        • 提醒
-                                          • 「完成了吗」核对与证据
-* 原生 App 阶段提供
+Input channels                            Our App (home base)
+WeChat AI contact  ──┐                    • Unified conversation
+Send inside App    ──┼──▶ One inbox ──▶   • Task list and status
+System share menu* ──┘   (same message,   • Calendar
+                          same task)      • Reminders
+                                          • "Did you finish?" check and evidence
+* Available in the native App phase
 ```
 
-- 从微信转发的内容，在 App 中的呈现与在 App 内直接发送**完全一致**：同一会话、同一任务、同一状态。
-- 系统自动处理文字与图片，不依赖人工审核（不做 concierge pilot）。
-- 平台顺序：**手机 Web 必做** → pilot 后 **iPhone 原生 App** → Android 原生 App 视 RM01 结果再定。见 [ADR 0011](../decisions/0011-web-first-and-phone-native-reminders.md)。
+- Content forwarded from WeChat appears in the App **exactly the same** as content sent inside the App: same conversation, same task, same status.
+- The system handles text and images automatically, with no human review (no concierge pilot).
+- Platform order: **mobile Web is required** → **iPhone native App** after the pilot → Android native App decided based on RM01 results. See [ADR 0011](../decisions/0011-web-first-and-phone-native-reminders.md).
 
-## 核心流程
+## Core flow
 
-1. 受邀学生登录 Web App（登录方式待定）；服务器可信会话确定唯一内部 `user_id`。
-2. 学生可扫码连接自己的微信 AI 联系人（可选）。
-3. 学生在微信或 App 中发送通知：文字、截图或文件。
-4. 系统识别（含图片）：要做什么、截止时间、地点、要求，以及置信度。
-5. 系统回复确认：「我识别到：高数作业，周五 23:59 截止。对吗？」学生确认或修改；置信度不足时追问，不猜测。
-6. 任务进入 App 的任务列表与日历；学生可一键把提醒加入手机自带日历（见 F08）。
-7. 截止前提醒；截止后询问「完成了吗」，按证据记录状态。
-8. 学生可随时在 App 中查看、修改、延期、取消任务，控制提醒频率。
+1. An invited student registers with an invite code and signs in to the Web App with a phone number or email plus password ([ADR 0013](../decisions/0013-pilot-invite-and-login.md)); the trusted server session determines a single internal `user_id`.
+2. The student can optionally scan a QR code to connect their own WeChat AI contact.
+3. The student sends a notice in WeChat or the App: text, screenshot or file.
+4. The system recognizes (including from images): what to do, deadline, place, requirements, and a confidence level.
+5. The system replies for confirmation: "I recognized: Advanced Math homework, due Friday 23:59. Correct?" The student confirms or edits; if confidence is insufficient it asks a follow-up question instead of guessing.
+6. The task enters the App's task list and calendar; the student can add a reminder to the phone's built-in calendar with one tap (see F08).
+7. The system reminds before the deadline; after the deadline it asks "Did you finish?" and records the status based on evidence.
+8. The student can view, edit, postpone or cancel tasks in the App at any time, and control reminder frequency.
 
-## 任务状态
+## Task states
 
-沿用 Task Catalog 生命周期：Captured → Understood → Planned → In Progress → Follow-up → Completed / Cancelled / Failed。完成证据分为 **Verified Success**、**User-Confirmed Success**、**Unverified**。
+Follows the Task Catalog lifecycle: Captured → Understood → Planned → In Progress → Follow-up → Completed / Cancelled / Failed. Completion evidence is one of **Verified Success**, **User-Confirmed Success**, **Unverified**.
 
-强约束：创建提醒 ≠ 完成；课程结束 ≠ 已出席；文件准备好 ≠ 已提交；短信收到 ≠ 已取件。
+If the student does not respond, the task is automatically moved to "Archived (Unverified)" after follow-up. This is not completion; it only means reminders stop (see F09; state machine in [Stage 1 architecture](../design/stage1-architecture.md#4-lifecycle-and-states)).
 
-## 功能需求与验收
+Hard constraints: creating a reminder ≠ completion; a class ending ≠ attended; a file being ready ≠ submitted; an SMS arriving ≠ picked up.
 
-| ID | 需求 | 验收条件 |
+## Functional requirements and acceptance
+
+| ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
-| F01 | 身份与数据隔离 | 可信会话关联稳定 `user_id`；任何消息、任务、提醒、连接的读写都校验归属；另一账号无法读取 |
-| F02 | App 内输入 | 手机 Web 可发送文字、图片、文件；刷新 / 重新登录后会话与任务仍在 |
-| F03 | 微信输入 | 学生自行扫码连接；转发的文字 / 图片进入**同一**会话与任务流；连接凭证不进入模型、日志或文档；可断开 |
-| F04 | 自动理解 | 从文字与截图提取任务类型、截止时间、地点、要求与置信度；不编造缺失信息；低置信度追问 |
-| F05 | 学生确认 | 新任务或变更经学生确认后生效；可在微信回复或 App 中确认 / 修改 |
-| F06 | 任务与日历 | App 中有任务列表与日历视图；支持修改、延期、取消；去重：同一通知重复转发不产生重复任务 |
-| F07 | 提醒（App 内） | 截止前按设定提醒；任务完成 / 取消后不再提醒 |
-| F08 | 提醒（手机自带） | 每个任务可一键加入手机自带日历并带提醒；我们的系统保存真实任务，手机里只是提醒副本 |
-| F09 | 完成核对 | 截止后跟进；状态区分 Verified / User-Confirmed / Unverified；不因提醒已发而宣称完成 |
-| F10 | 用户控制与删除 | 可删除消息、任务、连接与账号数据；断开微信后停止该渠道收发 |
-| F11 | 隐私 | 截图中第三方信息、取件码等敏感内容按最小化处理，不写入日志；明确告知数据用途 |
-| F12 | 邀请 pilot | 仅受邀学生可注册；可统计 pilot 指标（见下） |
+| F01 | Identity and data isolation | A trusted session maps to a stable `user_id`; every read or write of messages, tasks, reminders and connections checks ownership; another account cannot read them |
+| F02 | In-App input | Mobile Web can send text, images and files; conversation and tasks persist after refresh or re-login |
+| F03 | WeChat input | The student connects by scanning a QR code themselves; forwarded text / images enter the **same** conversation and task flow; connection credentials never enter the model, logs or documents; can be disconnected |
+| F04 | Automatic understanding | Extract task type, deadline, place, requirements and confidence from text and screenshots; do not invent missing information; ask when confidence is low |
+| F05 | Student confirmation | A new task or change takes effect only after the student confirms; confirm / edit via WeChat reply or in the App |
+| F06 | Tasks and calendar | The App has a task list and calendar view; supports edit, postpone, cancel; dedup: forwarding the same notice repeatedly does not create duplicate tasks |
+| F07 | Reminders (in App) | Remind before the deadline per settings; no more reminders after a task is completed / cancelled |
+| F08 | Reminders (phone built-in) | Each task can be added to the phone's built-in calendar with a reminder in one tap; our system stores the real task, the phone only holds a reminder copy |
+| F09 | Completion check | Follow up after the deadline; status distinguishes Verified / User-Confirmed / Unverified; never claim completion just because a reminder was sent. The student is not required to tap "done": after the deadline the system asks "Did you finish?" only once; a reply like "done" is recorded as User-Confirmed; with no response, the task is auto-archived as Unverified after a few days (default 3), with no further reminders and no longer shown in to-dos (added 2026-11-03) |
+| F10 | User control and deletion | Can delete messages, tasks, connections and account data; after disconnecting WeChat, send / receive on that channel stops |
+| F11 | Privacy | Third-party information in screenshots, pickup codes and other sensitive content are minimized and not written to logs; data use is clearly disclosed |
+| F12 | Invite-only pilot | Only invited students can register; pilot metrics can be computed (see below) |
 
-## Pilot 与成功指标
+## Pilot and success metrics
 
-10–30 名受邀学生使用自动化版本 2–4 周。建议指标（pilot 前与团队校准）：
+10–30 invited students use the automated version for 2–4 weeks. Suggested metrics (to be calibrated with the team before the pilot):
 
-- 第 2 周仍在转发通知的学生比例。
-- 提取错误率（学生修改或否认的比例）。
-- 有记录的「帮学生赶上截止」次数。
-- 被认为打扰的提醒比例。
-- 「如果关掉你会不会想念它」。
+- Share of students still forwarding notices in week 2.
+- Extraction error rate (share of results the student edits or rejects).
+- Number of recorded cases of "helped the student meet a deadline".
+- Share of reminders considered annoying.
+- "Would you miss it if we turned it off?"
 
-## 不做（首版）
+## Out of scope (first release)
 
-- 代替学生提交作业、签到、取件或付款。
-- 自动读取微信群、短信、教务系统（只处理学生主动发送的内容）。
-- Android 原生 App、应用商店上架（pilot 后视结果决定）。
-- 1,000 注册 / 20 并发容量目标与每用户独立云电脑（见 ADR 0009）。
+- Submitting homework, signing in, picking up parcels or paying on the student's behalf.
+- Automatically reading WeChat groups, SMS or academic-affairs systems (only content the student actively sends is processed).
+- Android native App and app-store listing (decided after the pilot based on results).
+- The 1,000-registrations / 20-concurrency capacity target and a per-user cloud computer (see ADR 0009).
 
-## 待定问题
+## Open questions
 
-1. 微信回复是否直接完成确认，还是只回「已收到」、在 App 中确认？
-2. 登录方式：手机号验证码、邀请码或其他。
-3. 对外开放前的合规：生成式 AI 应用登记、App 备案、是否需要公司主体（见 [research](../research/china-app-filing-and-notifications.md)）。
-4. 系统架构与多微信连接的承载方式（后续 design）。
+1. Should a WeChat reply complete the confirmation directly, or only reply "received" and confirm in the App?
+2. ~~Login method~~: decided (2026-11-03): invite-only registration for the pilot, phone number or email + password, no verification codes in the first release; see [ADR 0013](../decisions/0013-pilot-invite-and-login.md).
+3. Compliance before public launch: generative-AI app registration, App filing (备案), whether a company entity is needed (see [research](../research/china-app-filing-and-notifications.md)).
+4. System architecture and how multiple WeChat connections are hosted: draft code architecture in [Stage 1 architecture](../design/stage1-architecture.md) and [ADR 0012](../decisions/0012-stage1-code-architecture.md) (Accepted); the WeChat connection mechanism will be validated with real accounts during the MVP.
