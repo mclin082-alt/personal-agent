@@ -3,6 +3,8 @@
   --fg: #111827;
   --muted: #6b7280;
   --card: #f3f4f6;
+  --accent: #2563eb;
+  --error: #b91c1c;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -12,6 +14,8 @@
     --fg: #e5e7eb;
     --muted: #9ca3af;
     --card: #161b26;
+    --accent: #3b82f6;
+    --error: #f87171;
   }
 }
 body {
@@ -39,5 +43,59 @@ dl {
   margin: 0;
 }
 dd {
+  margin: 0;
+}
+.card + .card {
+  margin-top: 16px;
+}
+.small {
+  font-size: 0.875rem;
+}
+input {
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--muted);
+  background: var(--bg);
+  color: var(--fg);
+}
+button {
+  font: inherit;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+}
+button:disabled {
+  opacity: 0.6;
+}
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.tabs button {
+  flex: 1;
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--muted);
+}
+.tabs button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.form {
+  display: grid;
+  gap: 12px;
+}
+.form label {
+  display: grid;
+  gap: 4px;
+}
+.error {
+  color: var(--error);
   margin: 0;
 }

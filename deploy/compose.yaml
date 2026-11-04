@@ -21,7 +21,10 @@ services:
     build: { context: .., dockerfile: deploy/Dockerfile }
     command: ["pnpm", "db:migrate"]
     environment: &app-env
+      # Table owner: migrations and the job queue only. pa_app / pa_system: runtime roles (ADR 0015).
       DATABASE_URL: postgres://${POSTGRES_USER:-pa}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-pa}
+      APP_DATABASE_URL: postgres://pa_app:${PA_APP_PASSWORD:?set PA_APP_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
+      SYSTEM_DATABASE_URL: postgres://pa_system:${PA_SYSTEM_PASSWORD:?set PA_SYSTEM_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
       postgres: { condition: service_healthy }

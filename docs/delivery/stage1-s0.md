@@ -48,6 +48,8 @@ pnpm install --frozen-lockfile
 pnpm db:migrate
 ```
 
+From S1 on, `.env` also needs `APP_DATABASE_URL` and `SYSTEM_DATABASE_URL` (see `.env.example`); the owner role in `DATABASE_URL` must be a superuser the first time, because the migration creates the BYPASSRLS role `pa_system`. Create the first invite code with `pnpm admin invite` ([S1 record](stage1-s1.md)).
+
 ```bash
 pnpm check
 ```

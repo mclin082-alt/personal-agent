@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findViolations, importSpecifiers } from './boundaries.ts';
+import { findViolations, importSpecifiers, SYSTEM_DB_ALLOWLIST } from './boundaries.ts';
 
 describe('importSpecifiers', () => {
   it('finds static, type, re-export, side-effect and dynamic imports', () => {
@@ -59,5 +59,41 @@ describe('findViolations', () => {
       },
     ]);
     expect(v.map((x) => x.specifier)).toEqual(['node:fs', 'pg']);
+  });
+
+  it('rejects importing the pa_system handle outside the allowlist', () => {
+    const v = findViolations([
+      {
+        path: 'app/server/src/modules/tasks/repo.ts',
+        content: `import type { SystemDb } from '../../platform/db-system.ts';`,
+      },
+      {
+        path: 'app/server/src/modules/identity/repo.ts',
+        content: `import { x } from '../../platform/db-system';`,
+      },
+      {
+        path: 'app/server/src/main-worker.ts',
+        content: `import { createSystemDatabase } from './platform/db-system.ts';`,
+      },
+    ]);
+    expect(v.map((x) => [x.file, x.rule])).toEqual([
+      ['app/server/src/modules/tasks/repo.ts', 'system-db'],
+      ['app/server/src/modules/identity/repo.ts', 'system-db'],
+      ['app/server/src/main-worker.ts', 'system-db'],
+    ]);
+  });
+
+  it('allows the pa_system handle in allowlisted files, each with a reason', () => {
+    const files = Object.keys(SYSTEM_DB_ALLOWLIST);
+    expect(files.length).toBeGreaterThan(0);
+    for (const reason of Object.values(SYSTEM_DB_ALLOWLIST)) expect(reason.length).toBeGreaterThan(10);
+    const v = findViolations([
+      {
+        path: 'app/server/src/modules/identity/system-repo.ts',
+        content: `import type { SystemDb } from '../../platform/db-system.ts';`,
+      },
+      { path: 'app/server/src/app.ts', content: `import type { SystemDb } from './platform/db-system.ts';` },
+    ]);
+    expect(v).toEqual([]);
   });
 });

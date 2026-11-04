@@ -1,20 +1,71 @@
-import { runMigrations } from '../src/scripts/migrate.ts';
+import { sql } from 'drizzle-orm';
+import type { AppDeps } from '../src/app.ts';
+import { type AppDb, createAppDatabase, createDatabase, type Database, type Db } from '../src/platform/db.ts';
+import { createSystemDatabase, type SystemDb } from '../src/platform/db-system.ts';
+import { loginsFromEnv, runMigrations } from '../src/scripts/migrate.ts';
 
-/** Database used by integration tests. CI and local runs both provide it via DATABASE_URL; if missing, tests fail rather than skip. */
-export function testDatabaseUrl(): string {
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    throw new Error('DATABASE_URL is required for integration tests (see .env.example)');
+/** Database URLs used by integration tests. CI and local runs both provide them; if missing, tests fail rather than skip. */
+export interface TestUrls {
+  readonly owner: string;
+  readonly app: string;
+  readonly system: string;
+}
+
+export function testDatabaseUrls(): TestUrls {
+  const { DATABASE_URL: owner, APP_DATABASE_URL: app, SYSTEM_DATABASE_URL: system } = process.env;
+  if (!owner || !app || !system) {
+    throw new Error(
+      'DATABASE_URL, APP_DATABASE_URL and SYSTEM_DATABASE_URL are required for integration tests (see .env.example)',
+    );
   }
-  return url;
+  return { owner, app, system };
 }
 
 let migrated = false;
-export async function migrateOnce(): Promise<string> {
-  const url = testDatabaseUrl();
+export async function migrateOnce(): Promise<TestUrls> {
+  const urls = testDatabaseUrls();
   if (!migrated) {
-    await runMigrations(url);
+    const { ownerUrl, logins } = loginsFromEnv(process.env);
+    await runMigrations(ownerUrl, logins);
     migrated = true;
   }
-  return url;
+  return urls;
+}
+
+export const testConfig: AppDeps['config'] = {
+  LOG_LEVEL: 'silent',
+  WORKER_STALE_AFTER_SECONDS: 180,
+  REGISTRATION_MODE: 'invite',
+  COOKIE_SECURE: true,
+  SESSION_TTL_DAYS: 30,
+};
+
+/** One pool per role: owner (fixtures and cleanup only), pa_app and pa_system. */
+export interface TestDatabases {
+  readonly urls: TestUrls;
+  readonly owner: Database<Db>;
+  readonly app: Database<AppDb>;
+  readonly system: Database<SystemDb>;
+  close(): Promise<void>;
+}
+
+export async function openTestDatabases(): Promise<TestDatabases> {
+  const urls = await migrateOnce();
+  const owner = createDatabase(urls.owner, { max: 2 });
+  const app = createAppDatabase(urls.app, { max: 4 });
+  const system = createSystemDatabase(urls.system, { max: 2 });
+  return {
+    urls,
+    owner,
+    app,
+    system,
+    close: async () => {
+      await Promise.all([owner.close(), app.close(), system.close()]);
+    },
+  };
+}
+
+/** Removes all user data and invites (as owner). */
+export async function resetUserData(owner: Database<Db>): Promise<void> {
+  await owner.db.execute(sql`truncate users, sessions, password_resets, invites cascade`);
 }

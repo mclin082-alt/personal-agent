@@ -5,6 +5,8 @@ import path from 'node:path';
  * 1. Code outside a module may import only that module's index.ts, never its internal files.
  * 2. platform/ and db/ may not import any module.
  * 3. packages/domain does no IO: only relative imports and zod are allowed.
+ * 4. Only files on SYSTEM_DB_ALLOWLIST may import platform/db-system (the pa_system handle,
+ *    which bypasses RLS; ADR 0015). Adding a file needs a reason here and in code review.
  * Paths are always posix-style and relative to the repository root.
  */
 
@@ -16,13 +18,27 @@ export interface SourceFile {
 export interface Violation {
   readonly file: string;
   readonly specifier: string;
-  readonly rule: 'module-internal' | 'platform-imports-module' | 'domain-io';
+  readonly rule: 'module-internal' | 'platform-imports-module' | 'domain-io' | 'system-db';
 }
 
 const SERVER_SRC = 'app/server/src';
 const MODULES_DIR = `${SERVER_SRC}/modules`;
 const DOMAIN_SRC = 'packages/domain/src';
 const DOMAIN_ALLOWED_PACKAGES = new Set(['zod']);
+const SYSTEM_DB_MODULE = `${SERVER_SRC}/platform/db-system`;
+
+/** Files allowed to import the pa_system handle, each with its reason. */
+export const SYSTEM_DB_ALLOWLIST: Readonly<Record<string, string>> = {
+  [`${SERVER_SRC}/app.ts`]: 'wiring: hands the handle to the identity system repo only',
+  [`${SERVER_SRC}/main-api.ts`]: 'wiring: creates the pa_system pool',
+  [`${SERVER_SRC}/modules/identity/system-repo.ts`]:
+    'pre-session paths: login lookup, invite registration, session lookup, password reset; admin CLI',
+  [`${SERVER_SRC}/scripts/admin.ts`]: 'admin CLI: invite codes and reset links',
+};
+
+function isSystemDb(resolved: string): boolean {
+  return [SYSTEM_DB_MODULE, `${SYSTEM_DB_MODULE}.ts`, `${SYSTEM_DB_MODULE}.js`].includes(resolved);
+}
 
 const IMPORT_RE =
   /(?:^|[\s;])(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
@@ -66,6 +82,10 @@ export function findViolations(files: readonly SourceFile[]): Violation[] {
       if (!relative) continue;
 
       const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file.path), specifier));
+      if (isSystemDb(resolved) && !(file.path in SYSTEM_DB_ALLOWLIST)) {
+        violations.push({ file: file.path, specifier, rule: 'system-db' });
+        continue;
+      }
       const targetModule = moduleOf(resolved);
       if (!targetModule) continue;
 

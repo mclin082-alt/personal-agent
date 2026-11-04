@@ -1,0 +1,183 @@
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { sessions, users } from '../../src/db/schema.ts';
+import { type AppDb, assertRlsEnforced, createAppDatabase, withUserScope } from '../../src/platform/db.ts';
+import { unsafeCreateUserScope } from '../../src/platform/scope.ts';
+import { openTestDatabases, resetUserData, type TestDatabases } from '../db.ts';
+import { buildTestApp, ownerColumn, registerUser, type TestUser, userTables } from './harness.ts';
+
+/** drizzle wraps driver errors; return the PostgreSQL message. */
+async function pgError(p: Promise<unknown>): Promise<string> {
+  try {
+    await p;
+  } catch (err) {
+    const cause = (err as { cause?: { message?: string } }).cause;
+    return cause?.message ?? (err as Error).message;
+  }
+  throw new Error('expected the query to fail');
+}
+
+/** ADR 0015 validation, against a real PostgreSQL. */
+describe('PostgreSQL row-level security', () => {
+  let dbs: TestDatabases;
+  let a: TestUser;
+  let b: TestUser;
+  let tables: string[];
+
+  beforeAll(async () => {
+    dbs = await openTestDatabases();
+    await resetUserData(dbs.owner);
+    const app = await buildTestApp(dbs);
+    a = await registerUser(app, dbs, 'alice');
+    b = await registerUser(app, dbs, 'bob');
+    await app.close();
+    // Give every user table rows for both users where S1 does not already create them.
+    await dbs.owner.db.execute(sql`
+      insert into password_resets (user_id, token_hash, expires_at)
+      values (${a.id}, 'rls-test-a', now() + interval '1 hour'), (${b.id}, 'rls-test-b', now() + interval '1 hour')`);
+    tables = await userTables(dbs.owner.db);
+  });
+  afterAll(async () => {
+    await dbs.close();
+  });
+
+  it('finds the S1 user tables', () => {
+    expect(tables).toEqual(expect.arrayContaining(['password_resets', 'sessions', 'users']));
+  });
+
+  it('every user table has RLS enabled and forced, with a policy for pa_app', async () => {
+    const result = await dbs.owner.db.execute<{
+      relname: string;
+      rls: boolean;
+      forced: boolean;
+      policies: number;
+    }>(sql`
+      select c.relname, c.relrowsecurity as rls, c.relforcerowsecurity as forced,
+        (select count(*)::int from pg_policies p
+          where p.schemaname = 'public' and p.tablename = c.relname and 'pa_app' = any(p.roles)) as policies
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r'`);
+    const byName = new Map(result.rows.map((r) => [r.relname, r]));
+    for (const table of tables) {
+      expect(byName.get(table), table).toMatchObject({ rls: true, forced: true });
+      expect(byName.get(table)?.policies, table).toBeGreaterThan(0);
+    }
+  });
+
+  it('pa_app is not superuser, has no BYPASSRLS and owns no table', async () => {
+    const roles = await dbs.owner.db.execute<{ rolname: string; rolsuper: boolean; rolbypassrls: boolean }>(
+      sql`select rolname, rolsuper, rolbypassrls from pg_roles where rolname in ('pa_app', 'pa_system') order by rolname`,
+    );
+    expect(roles.rows).toEqual([
+      { rolname: 'pa_app', rolsuper: false, rolbypassrls: false },
+      { rolname: 'pa_system', rolsuper: false, rolbypassrls: true },
+    ]);
+    const owned = await dbs.owner.db.execute(
+      sql`select tablename from pg_tables where tableowner in ('pa_app', 'pa_system')`,
+    );
+    expect(owned.rows).toEqual([]);
+    await expect(assertRlsEnforced(dbs.app.db)).resolves.toBeUndefined();
+  });
+
+  it('assertRlsEnforced refuses the owner and pa_system connections', async () => {
+    await expect(assertRlsEnforced(dbs.owner.db as AppDb)).rejects.toThrow(/pa_app/);
+    await expect(assertRlsEnforced(dbs.system.db as unknown as AppDb)).rejects.toThrow(/pa_app/);
+  });
+
+  it('pa_app with no app.user_id set reads zero rows from every user table', async () => {
+    for (const table of tables) {
+      const all = await dbs.owner.db.execute(sql`select 1 from ${sql.identifier(table)}`);
+      expect(all.rows.length, `${table} has fixture rows`).toBeGreaterThan(0);
+      const seen = await dbs.app.db.execute(sql`select * from ${sql.identifier(table)}`);
+      expect(seen.rows, table).toEqual([]);
+    }
+  });
+
+  it("with A's scope, select * without where returns only A's rows", async () => {
+    for (const table of tables) {
+      const col = ownerColumn(table);
+      const owners = await withUserScope(dbs.app.db, unsafeCreateUserScope(a.id), async (tx) => {
+        const r = await tx.execute<{ owner: string }>(
+          sql`select ${sql.identifier(col)}::text as owner from ${sql.identifier(table)}`,
+        );
+        return r.rows.map((x) => x.owner);
+      });
+      expect(owners.length, table).toBeGreaterThan(0);
+      expect(new Set(owners), table).toEqual(new Set([a.id]));
+    }
+  });
+
+  it("with A's scope, inserting B's rows is rejected and B's rows cannot be updated or deleted", async () => {
+    const scopeA = unsafeCreateUserScope(a.id);
+    expect(
+      await pgError(
+        withUserScope(dbs.app.db, scopeA, (tx) =>
+          tx
+            .insert(sessions)
+            .values({ idHash: 'forged', userId: b.id, expiresAt: new Date(Date.now() + 60_000) }),
+        ),
+      ),
+    ).toMatch(/row-level security/);
+    const changed = await withUserScope(dbs.app.db, scopeA, async (tx) => {
+      const u = await tx
+        .update(users)
+        .set({ displayName: 'hacked' })
+        .where(sql`${users.id} = ${b.id}`)
+        .returning({ id: users.id });
+      const d = await tx
+        .delete(sessions)
+        .where(sql`${sessions.userId} = ${b.id}`)
+        .returning({ id: sessions.idHash });
+      return u.length + d.length;
+    });
+    expect(changed).toBe(0);
+    // Moving A's own row to B is also rejected (WITH CHECK).
+    expect(
+      await pgError(
+        withUserScope(dbs.app.db, scopeA, (tx) =>
+          tx.execute(sql`update password_resets set user_id = ${b.id} where user_id = ${a.id}`),
+        ),
+      ),
+    ).toMatch(/row-level security/);
+    const bName = await dbs.owner.db.execute<{ display_name: string }>(
+      sql`select display_name from users where id = ${b.id}`,
+    );
+    expect(bName.rows[0]?.display_name).toBe('bob');
+  });
+
+  it("a pooled connection reused after A's transaction does not carry A's identity", async () => {
+    const single = createAppDatabase(dbs.urls.app, { max: 1 });
+    try {
+      const inA = await withUserScope(single.db, unsafeCreateUserScope(a.id), async (tx) => {
+        const r = await tx.execute<{ id: string }>(sql`select id::text from users`);
+        return r.rows.map((x) => x.id);
+      });
+      expect(inA).toEqual([a.id]);
+      // Same physical connection, no scope: nothing.
+      const after = await single.db.execute(
+        sql`select current_setting('app.user_id', true) as v, count(*)::int as n from users`,
+      );
+      expect(after.rows[0]).toMatchObject({ n: 0 });
+      // Same connection, B's scope: only B.
+      const inB = await withUserScope(single.db, unsafeCreateUserScope(b.id), async (tx) => {
+        const r = await tx.execute<{ id: string }>(sql`select id::text from users`);
+        return r.rows.map((x) => x.id);
+      });
+      expect(inB).toEqual([b.id]);
+      // A transaction that fails also leaves no identity behind.
+      await expect(
+        withUserScope(single.db, unsafeCreateUserScope(a.id), async (tx) => {
+          await tx.execute(sql`select 1/0`);
+        }),
+      ).rejects.toThrow();
+      const afterError = await single.db.execute<{ n: number }>(sql`select count(*)::int as n from users`);
+      expect(afterError.rows[0]?.n).toBe(0);
+    } finally {
+      await single.close();
+    }
+  });
+
+  it('pa_app cannot read invites at all', async () => {
+    expect(await pgError(dbs.app.db.execute(sql`select * from invites`))).toMatch(/permission denied/);
+  });
+});

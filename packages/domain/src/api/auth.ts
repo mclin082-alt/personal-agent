@@ -1,0 +1,77 @@
+import { z } from 'zod';
+
+/**
+ * Login identifier (ADR 0013): a mainland phone number or an email, unverified in the first release.
+ * Normalization is shared by the server and the web app so both agree on what is "the same" login name.
+ */
+export interface LoginIdentifier {
+  readonly kind: 'phone' | 'email';
+  readonly value: string;
+}
+
+const PHONE_RE = /^1[3-9]\d{9}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Phone: strip spaces, dashes, brackets and a +86 / 0086 prefix. Email: trim and lowercase. */
+export function normalizeLoginIdentifier(raw: string): LoginIdentifier | null {
+  const trimmed = raw.trim();
+  if (trimmed.includes('@')) {
+    const value = trimmed.toLowerCase();
+    return value.length <= 254 && EMAIL_RE.test(value) ? { kind: 'email', value } : null;
+  }
+  let digits = trimmed.replace(/[\s\-()]/g, '');
+  if (digits.startsWith('+86')) digits = digits.slice(3);
+  else if (digits.startsWith('0086')) digits = digits.slice(4);
+  return PHONE_RE.test(digits) ? { kind: 'phone', value: digits } : null;
+}
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+const password = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
+const loginIdentifier = z.string().min(1).max(254);
+
+export const registerRequestSchema = z.object({
+  /** Required when registration mode is `invite`; ignored when `open`. */
+  inviteCode: z.string().max(64).optional(),
+  loginIdentifier,
+  password,
+  displayName: z.string().trim().min(1).max(40).optional(),
+});
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+
+export const loginRequestSchema = z.object({
+  loginIdentifier,
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+export const resetPasswordRequestSchema = z.object({
+  token: z.string().min(1).max(128),
+  newPassword: password,
+});
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+
+export const meResponseSchema = z.object({
+  id: z.uuid(),
+  displayName: z.string().nullable(),
+  loginIdentifier: z.string(),
+  identifierKind: z.enum(['phone', 'email']),
+  identifierVerified: z.boolean(),
+});
+export type MeResponse = z.infer<typeof meResponseSchema>;
+
+export const authErrorCodes = [
+  'invalid_request',
+  'identifier_invalid',
+  'invite_invalid',
+  'identifier_taken',
+  'invalid_credentials',
+  'reset_invalid',
+  'rate_limited',
+  'unauthenticated',
+] as const;
+export type AuthErrorCode = (typeof authErrorCodes)[number];
+
+export const errorResponseSchema = z.object({ error: z.enum(authErrorCodes) });
+export type ErrorResponse = z.infer<typeof errorResponseSchema>;

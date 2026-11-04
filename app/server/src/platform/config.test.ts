@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { ConfigError, loadConfig } from './config.ts';
 
+const urls = {
+  DATABASE_URL: 'postgres://u:p@localhost:5432/db',
+  APP_DATABASE_URL: 'postgres://pa_app:p@localhost:5432/db',
+  SYSTEM_DATABASE_URL: 'postgres://pa_system:p@localhost:5432/db',
+};
+
 describe('loadConfig', () => {
-  it('applies defaults when only DATABASE_URL is set', () => {
-    const c = loadConfig({ DATABASE_URL: 'postgres://u:p@localhost:5432/db' });
+  it('applies defaults when only the database URLs are set', () => {
+    const c = loadConfig(urls);
     expect(c.PORT).toBe(3000);
     expect(c.LOG_LEVEL).toBe('info');
     expect(c.WORKER_STALE_AFTER_SECONDS).toBe(180);
+    expect(c.REGISTRATION_MODE).toBe('invite');
+    expect(c.COOKIE_SECURE).toBe(true);
+    expect(c.SESSION_TTL_DAYS).toBe(30);
   });
 
   it('refuses to start without DATABASE_URL', () => {
@@ -14,9 +23,21 @@ describe('loadConfig', () => {
     expect(() => loadConfig({})).toThrow(/DATABASE_URL/);
   });
 
+  it('refuses to start without the pa_app and pa_system URLs', () => {
+    expect(() => loadConfig({ DATABASE_URL: urls.DATABASE_URL })).toThrow(/APP_DATABASE_URL/);
+    expect(() => loadConfig({ DATABASE_URL: urls.DATABASE_URL })).toThrow(/SYSTEM_DATABASE_URL/);
+  });
+
+  it('parses COOKIE_SECURE and REGISTRATION_MODE', () => {
+    const c = loadConfig({ ...urls, COOKIE_SECURE: 'false', REGISTRATION_MODE: 'open' });
+    expect(c.COOKIE_SECURE).toBe(false);
+    expect(c.REGISTRATION_MODE).toBe('open');
+    expect(() => loadConfig({ ...urls, REGISTRATION_MODE: 'public' })).toThrow(/REGISTRATION_MODE/);
+  });
+
   it('rejects invalid values without echoing them', () => {
     try {
-      loadConfig({ DATABASE_URL: 'mysql://secret-host/db', PORT: '99999' });
+      loadConfig({ ...urls, DATABASE_URL: 'mysql://secret-host/db', PORT: '99999' });
       expect.unreachable();
     } catch (err) {
       expect(err).toBeInstanceOf(ConfigError);

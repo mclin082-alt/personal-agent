@@ -21,6 +21,9 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://pa:pa@localhost:5432/pa
+      # CI-only throwaway passwords; `pnpm db:migrate` enables LOGIN for these roles (ADR 0015).
+      APP_DATABASE_URL: postgres://pa_app:pa_app_ci@localhost:5432/pa
+      SYSTEM_DATABASE_URL: postgres://pa_system:pa_system_ci@localhost:5432/pa
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

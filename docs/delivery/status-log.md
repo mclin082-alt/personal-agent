@@ -4,6 +4,17 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · S1 identity and database-level isolation built
+**Done:** Built N04 · S1 ([record](stage1-s1.md)): invite-only registration, phone or email + password login (argon2id), server-side sessions with HttpOnly / Secure / SameSite=Lax cookies, rate limiting, admin CLI for invite codes and single-use reset links, `REGISTRATION_MODE` config, and minimal web pages. Implemented ADR 0015: `pa_app` / `pa_system` roles, RLS enabled and forced on `users`, `sessions`, `password_resets`, `withUserScope` with `SET LOCAL`, a startup check that refuses an app URL able to bypass RLS, and a boundary rule that only allowlisted files may import the `pa_system` handle. Added the two-user isolation harness (`app/server/test/isolation/`), which discovers user tables and authenticated routes automatically.
+**Evidence:** `pnpm check` passes (72 tests: domain 23, server 49) against local PostgreSQL 16; migrations run twice; web build ok; mutation checks show the RLS and boundary tests fail when protection is removed; Playwright run on an iPhone 13 viewport covered register, logout, wrong password, reset link and reuse; the api log held no password, login name, token or invite code. The browser run found and fixed one bug (reset link in an already-open tab).
+**Not done / blocked:** First GitHub Actions run (now needs the new `APP_DATABASE_URL` / `SYSTEM_DATABASE_URL`, added to the workflow) and container run unverified. Job queue still connects as the owner role; `trustProxy` for real client IPs is left to S7.
+**Tomorrow:**
+1. ▶ N04 · S2: write the S2 acceptance criteria record, then build text → extraction → proposal → confirm → task list with N08 usage limits
+2. Check the first GitHub Actions run
+3. N02 · RM01: list devices for parts A–D with success and stop conditions
+4. Check the running Alibaba Cloud instances and their cost (read-only)
+5. Rotate the credentials that may be exposed on a Lark page (owner does this)
+
 ## 2026-11-04 · One plan view and database-level isolation decided
 **Done:** Made the plan structure explicit: one current plan (v0.2); N01–N08 are project tasks; S0–S7 are N04's build steps. Added an S0–S7 status table to the [implementation plan](implementation-plan.md#n04-build-steps-s) and translated its current-plan section to English; architecture §12 now defines order only and points there for status. Corrected the Now list (N03 was still listed first though done). User approved PostgreSQL Row-Level Security: recorded as [ADR 0015](../decisions/0015-database-row-level-security.md) and synced to architecture §5 / §12 / §13, the S0 record, the project map and AGENTS.md.
 **Evidence:** Docs only, per the user's instruction; no code changed and no checks run.
