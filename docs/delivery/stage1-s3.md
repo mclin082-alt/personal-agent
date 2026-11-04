@@ -3,7 +3,7 @@
 > Language: English.
 
 Task: fourth step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)). Requirements: PRD F02, F04, F11. Decisions: [ADR 0017](../decisions/0017-s3-upload-file-types.md) (file types, recorded at the start of S3), [ADR 0014](../decisions/0014-model-usage-limits.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
-Status: **Local acceptance passed with a scripted model and a local mock model server** (2026-11-04). **A real model call and real accuracy numbers are still unverified**: DashScope is blocked from this container (proxy 403) and no key was given. First CI run and container run also unverified.
+Status: **Local acceptance passed with a scripted model and a local mock model server** (2026-11-04). **Update (N09, 2026-11-04):** `pnpm eval` ran against real models from the owner's Codespace: screenshots 4/4, scanned PDFs 2/2, text PDFs 2/2 with `qwen3.8-omni-flash`, on invented clean samples ([N09](stage1-n09.md)). Accuracy on real screenshots and real PDFs is still unknown. First CI run and container run also unverified.
 
 ## Goal
 
@@ -55,7 +55,7 @@ Environment: cloud dev container, Node 22.23.4, PostgreSQL 16. New dependencies,
 | S3-7 | Pass | Renamed same screenshot → `duplicate: true`, same message id |
 | S3-8 | Pass | 404 / 400 / 401 as listed; dropping the `attachments` RLS policy → 2 RLS tests fail, pass again after restoring |
 | S3-9 | Pass | Rules in `understanding/prompt.ts`; file names in the prompt are stripped of quotes and angle brackets |
-| S3-10 | Partial | Scorer: 4 unit tests; `pnpm eval --dry` built all 12 inputs (text 0 images, screenshots 1, text PDFs 0, scans 1). **No real-model run**, so no accuracy numbers yet |
+| S3-10 | Pass (invented samples only) | Scorer: 4 unit tests; `pnpm eval --dry` built all inputs. Real-model runs in N09 (owner's Codespace): screenshots 4/4, text PDFs 2/2, scanned PDFs 2/2 with `qwen3.8-omni-flash`. Not representative of real screenshots |
 | S3-11 | Pass | iPhone 13 viewport: docx refused with "暂不支持这种文件…"; screenshot → vision model → confirmed; `期中论文通知.pdf` → text model → proposal; same screenshot again → "之前已经收到过"; bypassed browser check → server `400 unsupported_file_type`. [Screenshot](s3-web-chat.png) |
 | S3-12 | Pass | `grep -ciE "数据结构|期中论文|s3@example|这个实验"` on both logs: 0; no warn / error lines |
 
@@ -68,7 +68,7 @@ Notes from the run:
 
 Not verified:
 
-- **Real model behaviour and accuracy.** With a key in the untracked `.env`, run `pnpm eval` (12 calls, per-kind table, results in `app/server/eval/results/`, git-ignored). The vision model name defaults to `qwen3-vl-plus` and is unverified.
+- **Real-world accuracy.** The eval now has 21 invented samples (12 original plus 9 WeChat-shaped text samples) and passes 21/21; real student screenshots and PDFs are untested and belong to the before-pilot check in the plan. The vision model default (`qwen3-vl-plus`) is not what N09 used (`qwen3.8-omni-flash`).
 - Native dependencies (`sharp`, `@napi-rs/canvas`) inside the Docker image: check in S7 with the image build.
 - First GitHub Actions run.
 

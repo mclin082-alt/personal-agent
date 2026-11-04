@@ -3,7 +3,7 @@
 > Language: English.
 
 Task: third step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)), including N08. Requirements: PRD F02 (text part), F04, F05, F06, F13. Decisions: [ADR 0014](../decisions/0014-model-usage-limits.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
-Status: **Local acceptance passed with a scripted model and a local mock model server** (2026-11-04). **A real Qwen call is unverified**: this container's network proxy blocks DashScope (HTTP 403), and no model key was provided. First CI run and container run also unverified.
+Status: **Local acceptance passed with a scripted model and a local mock model server** (2026-11-04). **Update (N09, 2026-11-04):** the real model client was run with a real key from the owner's Codespace through `pnpm eval`: text extraction 21/21 on invented samples ([N09](stage1-n09.md)). The full app flow (api, worker, database, real model) has **not** been run; S2-13 used the mock server. This container still cannot reach DashScope. First CI run and container run also unverified.
 
 ## Goal
 
@@ -72,7 +72,7 @@ Bugs found and fixed during S2:
 
 Not verified:
 
-- **A real model call.** DashScope is blocked from this container (proxy 403) and no key was given. To check with a real key, put `MODEL_API_KEY` in `.env` (never in Git), run api and worker, and send a notice; then `pnpm admin usage` shows the measured tokens. Model name defaults to `qwen3.8-flash` (from earlier project records) and may need adjusting.
+- **The full app flow with a real model.** The model call itself was checked in N09 (see the status line). Sending a real notice through api and worker with a real key, then `pnpm admin usage`, is still open. The default model names (`qwen3.8-flash`, `qwen3-vl-plus`) are not the ones N09 used (`deepseek-v4.1-flash`, `qwen3.8-omni-flash`) and the `MODEL_EXTRA_BODY` setting is needed; see the plan's carried-over items.
 - First GitHub Actions run; Docker image build and container run.
 - Extraction quality on real notices: S3 adds the evaluation set.
 - "A capped student still gets reminders" (ADR 0014): reminders arrive in S4; S2 shows that everything without a model call keeps working when capped.

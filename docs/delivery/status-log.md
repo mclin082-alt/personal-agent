@@ -4,6 +4,13 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · Wrap-up of the N09 session
+**Done:** Closed the session. Updated the S2 and S3 records and the plan rows, which still said the real model call was unverified: text extraction and image / scanned-PDF extraction now passed on invented samples in N09; the full app flow with a real model, and real-world accuracy, are still untested. Branch `claude/great-maxwell-idskmn` (4 commits ahead of `main`) is pushed; `main` is unchanged and a fast-forward merge is possible. Scanned the tracked files for keys: none found. Noted that the repository is **Public** and older docs contain two server public IPs and a `sslip.io` chat hostname.
+**Evidence:** `git` state and a pattern scan of tracked files (keys, IP addresses, e-mails, phone numbers).
+**Not done / blocked:** Merge to `main` (waits for the owner); decision on repository visibility; DR01, model route and Bailian price, N05, ADR 0008, Lark credential rotation.
+**Tomorrow:**
+1. ▶ Owner: decide the model route and read the Bailian price; check the Alibaba Cloud instances (read-only) for DR01
+
 ## 2026-11-04 · Model price estimated
 **Done:** The owner pasted DeepSeek's own price list and asked for the price to be handled, with the image cost estimated by the agent. Wrote the [model pricing note](../research/model-pricing-2026-11-04.md): at an assumed ¥7.2 per US$ and peak price, a text message costs about 0.23 fen, a screenshot 0.34 fen (vision price estimated), a 2-page scanned PDF 0.62 fen; a student at the cap costs at most about ¥0.5–1.3 a month. The cost model in architecture §15 assumed about 5× more tokens per message and was revised (1,000 users: model calls about ¥100–300 a month, technical total about ¥450–1,050). N09 record and plan updated.
 **Evidence:** The price list is the owner's paste (the agent could not open the site); tokens are measured totals from N09 result files, the input / output split is estimated.
