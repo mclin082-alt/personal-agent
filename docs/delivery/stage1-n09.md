@@ -3,7 +3,7 @@
 > Language: English.
 
 Task: N09 in the [implementation plan](implementation-plan.md). Builds on S2 (text), S3 (images, PDFs) and S4 (dashboard), which so far ran only with a scripted / mock model.
-Status: **Eval and latency done; real-message test and price check deferred** (2026-11-04). The agent's cloud container cannot reach DashScope (its egress proxy refuses both hosts) and has no key, so the owner ran the checks in a GitHub Codespace (outside China) with their own key. Three `pnpm eval` runs on 21 invented samples are recorded below. Real WeChat messages (N09-2) were **not** tested: the owner has none to hand and chose to do it before launch. Real-world accuracy is therefore unverified.
+Status: **Eval, latency and price estimate done; real-message test and Bailian price check deferred** (2026-11-04). The agent's cloud container cannot reach DashScope (its egress proxy refuses both hosts) and has no key, so the owner ran the checks in a GitHub Codespace (outside China) with their own key. Three `pnpm eval` runs on 21 invented samples are recorded below. Real WeChat messages (N09-2) were **not** tested: the owner has none to hand and chose to do it before launch. Real-world accuracy is therefore unverified.
 
 ## Goal
 
@@ -29,7 +29,7 @@ The accuracy numbers are initial working targets, not PRD requirements (the PRD 
 | N09-1 | `pnpm model:check` passes: both configured model names exist on the endpoint, JSON mode returns strict JSON, no `<think>` text leaks into the reply | Owner runs it; paste the output (it prints no key) | Output not seen by the agent; the eval calls below show both models answer in JSON mode |
 | N09-2 | 3–5 real WeChat messages pasted into the Web App each give a sensible proposal: at most a minor edit (title or location) is needed, and a wrong type or time counts as a miss. At least 4 of 5 pass | Owner's judgement per message; record only the shape and outcome (see "Recording results"), never the text | **Deferred to before launch** (owner decision 2026-11-04) |
 | N09-3 | One `pnpm eval` run (21 samples) is recorded with per-kind numbers. Targets: text and WeChat-shaped text `all` ≥ 0.8; image and scanned-PDF `all` ≥ 0.75 (this also closes S3-10, which needs the real vision model) | `eval/results/<time>.json` (git-ignored); copy the summary table below | **Met** on invented samples: 21/21 in runs 2 and 3 (run 1: 17/21, four timeouts) |
-| N09-4 | Model names, parameters and prices are confirmed from the provider console and the config defaults updated; `pnpm admin usage` shows measured tokens and a cost close to the estimate | Owner checks the console; agent updates `config.ts` / `.env.example` | **Partly:** names and the thinking parameter confirmed; **prices not checked**; config defaults not yet changed |
+| N09-4 | Model names, parameters and prices are confirmed from the provider console and the config defaults updated; `pnpm admin usage` shows measured tokens and a cost close to the estimate | Owner checks the console; agent updates `config.ts` / `.env.example` | **Partly:** names and the thinking parameter confirmed; token use measured; cost estimated from DeepSeek's own price list; the Bailian price (the route we use) and the vision price are not seen; config defaults not yet changed |
 | N09-5 | Every failure found has a record here (cause, fix or "left as is"); no real message text, key or student data is in Git | Review of the diff and this file | Failures recorded below; no real message text or key in Git |
 
 ## Steps for the owner
@@ -66,7 +66,17 @@ Latency (run 4, Codespace outside China → mainland endpoint): median 1,237 ms,
 
 ### Price
 
-Not checked yet. The owner pointed to DeepSeek's own price page, but this app calls DeepSeek **through Alibaba Bailian (DashScope)**, so the price that applies is the one on the Bailian console for `deepseek-v4.1-flash` and `qwen3.8-omni-flash`, which can differ from DeepSeek's own API price. The agent could not open the DeepSeek page (host not allowed in its network). Measured tokens per call from run 4, to multiply by the console price once known: text message about 600–700 tokens, one image about 1,150–1,200, a two-page scanned PDF about 2,500. The eval saves only the total, not the input / output split; `pnpm admin usage` shows the split for real app use.
+Details and sources: [model pricing note](../research/model-pricing-2026-11-04.md). The owner pasted DeepSeek's own price list; the agent could not open the page. Summary at ¥7.2 per US$ (assumed), peak price, all input counted as cache miss:
+
+| Message | Cost |
+| --- | --- |
+| Text (about 650 tokens) | 0.23 fen (off-peak 0.11) |
+| One screenshot (about 1,200 tokens) | 0.34 fen, vision price estimated with DeepSeek Flash's; at the old config guess 0.89 fen |
+| 2-page scanned PDF (about 2,500 tokens) | 0.62 fen (old guess 1.67) |
+
+At the 50-a-week cap a student costs at most about ¥0.5–1.3 a month (¥1.2–3.6 at the old guess). The earlier cost model assumed about 5× more tokens per message; architecture §15 is revised.
+
+Still open: DeepSeek's own price applies only if we call its API directly; through Bailian the console price applies and has not been seen. The vision model's price is unknown. `MODEL_PRICE_*` defaults stay at the high-end guess until the route is decided.
 
 ### Failures and fixes
 

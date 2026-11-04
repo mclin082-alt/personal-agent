@@ -399,7 +399,7 @@ flowchart LR
 
 ## 15. Cost model and usage limits
 
-Added 2026-11-04. Status: **estimate**, not measured; the decision on limits is [ADR 0014](../decisions/0014-model-usage-limits.md) and external price facts are in the [research note](../research/personal-agent-scale-and-cost.md).
+Added 2026-11-04; token and price rows revised the same day with N09 measurements. Status: **estimate**, not fully measured; the decision on limits is [ADR 0014](../decisions/0014-model-usage-limits.md) and external price facts are in the [research note](../research/personal-agent-scale-and-cost.md).
 
 ### 15.1 Formula
 
@@ -418,21 +418,21 @@ The variables are scale (registered users, daily-active share) and per-user cons
 
 | Variable | Value | Basis |
 | --- | --- | --- |
-| Tokens per message | ~3,500 in (prompt and schema ~2,000 + text or one screenshot), ~500 out; +50% for follow-ups and replies | Estimate; measure with `llm_usage` |
-| Price | ¥1–6 per million input, ¥4–20 per million output | Research note; official vision-model price to be checked in S3 |
-| Cost per message | ¥0.01–0.05, midpoint ~¥0.025 | Derived |
+| Tokens per message | Measured in N09: about 650 total for text, about 1,200 for one screenshot, about 2,500 for a 2-page scanned PDF (output roughly 130 of each, estimated); +50% for follow-ups and replies | N09 result files; confirm the input / output split with `llm_usage` |
+| Price | ¥1.1–2.2 per million input, ¥4.3–8.6 per million output (DeepSeek Flash's own list, off-peak to peak, at ¥7.2 per US$); the Bailian price and the vision-model price are not yet seen | [Model pricing note](../research/model-pricing-2026-11-04.md) |
+| Cost per message | ¥0.001–0.006 (text about ¥0.001–0.002, screenshot about ¥0.002–0.003, 2-page scanned PDF about ¥0.003–0.006); at the old high-end guess up to ¥0.017 | Derived |
 | Messages per active student per day | 3 | Guess; the most important number to measure in the pilot |
 | Daily-active share | 50% of registered (pilot) | Guess; Muse reports ~25% |
-| Model cost per registered user per month | ~¥0.5–2 | Derived |
+| Model cost per registered user per month | ~¥0.1–0.2 | Derived (45 messages a month, 80% text, +50% allowance) |
 
 ### 15.3 Estimate by scale
 
 | | 100 users | 1,000 users | 10,000 users |
 | --- | --- | --- | --- |
-| Model calls | ¥50–200 | ¥500–2,000 | ¥5,000–20,000 |
+| Model calls | ¥10–30 | ¥100–300 | ¥1,000–3,000 |
 | Servers | one 2 vCPU / 4 GB host, ¥100–250 | one 4 vCPU / 8 GB host, ¥300–600 | managed PostgreSQL (HA) + 2 app hosts + load balancer, ¥1,500–2,500 |
 | Storage, backups, bandwidth, monitoring | ~¥20–50 | ~¥50–150 | ~¥500–1,000 |
-| **Technical total per month** | **~¥200–500** | **~¥1,000–3,000** | **~¥7,000–25,000** |
+| **Technical total per month** | **~¥130–330** | **~¥450–1,050** | **~¥3,000–6,500** |
 | People | the owner | the owner + part-time support | 2–3 people, ~¥100,000–150,000 |
 
 People dominate at every one of these scales. The architecture in §11 serves 1,000 users unchanged; 10,000 needs the database moved to a managed service and a second app host, not a rewrite. Compliance cost (generative-AI app registration, possibly a security assessment) is open; see PRD open question 3.
@@ -444,6 +444,6 @@ People dominate at every one of these scales. The architecture in §11 serves 1,
 - **Per-call limits:** at most 4 images per message, images downscaled before upload, text truncated, output tokens capped, at most one retry.
 - **Global breaker:** sum of `estimated_cost_fen` for the month; at the configured budget (¥3,000 for the pilot) new model calls stop for everyone and the owner is alerted.
 - **When capped:** the message is saved with status "not processed (limit)"; the reply states the limit and reset time; the student can add the task by hand or reprocess the message after the reset. Dashboard, task list and follow-up (and, in the native App phase, reminders) do not call the model and are unaffected.
-- **Worst case with these values:** about ¥11 per user per month in model cost; about ¥330 per month for a 30-student pilot.
+- **Worst case with these values:** about ¥0.5–1.3 per user per month at DeepSeek's price (¥1.2–3.6 at the old high-end guess, if every message were a scanned PDF); a 30-student pilot is then about ¥15–40 (up to ¥110 at the old guess) per month in model cost.
 
 All limit values are configuration, revisited with pilot data (ADR 0014).

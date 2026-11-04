@@ -4,6 +4,13 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · Model price estimated
+**Done:** The owner pasted DeepSeek's own price list and asked for the price to be handled, with the image cost estimated by the agent. Wrote the [model pricing note](../research/model-pricing-2026-11-04.md): at an assumed ¥7.2 per US$ and peak price, a text message costs about 0.23 fen, a screenshot 0.34 fen (vision price estimated), a 2-page scanned PDF 0.62 fen; a student at the cap costs at most about ¥0.5–1.3 a month. The cost model in architecture §15 assumed about 5× more tokens per message and was revised (1,000 users: model calls about ¥100–300 a month, technical total about ¥450–1,050). N09 record and plan updated.
+**Evidence:** The price list is the owner's paste (the agent could not open the site); tokens are measured totals from N09 result files, the input / output split is estimated.
+**Not done / blocked:** The price we pay through Bailian has not been seen, and DeepSeek's own price applies only if we call its API directly (different account, USD balance, thinking on by default with a different switch). The vision model's price is unknown. `MODEL_PRICE_*` defaults unchanged. The exchange rate is an assumption.
+**Tomorrow:**
+1. ▶ Owner decides the model route and reads the Bailian console price; owner checks the Alibaba Cloud instances (read-only) for DR01
+
 ## 2026-11-04 · N09 latency measured; region experiment DR01 written
 **Done:** Owner ran `pnpm eval` a fourth time with per-call timing: 21/21, median 1.2 s, p90 2.7 s, max 3.7 s (DeepSeek text 0.9–1.5 s, omni vision 2.4–3.7 s); the 30 s timeout stays. Wrote experiment [DR01](../experiments/DR01-deployment-region.md) for the deployment region (Hong Kong candidate, mainland fallback) with success, stop and spending conditions, and registered it in the project map. Reordered Now: instance check first, then DR01, N05 in parallel.
 **Evidence:** Owner-pasted eval output. DR01 is a plan only; nothing measured.
