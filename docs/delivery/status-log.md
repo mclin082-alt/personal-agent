@@ -4,6 +4,11 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · Cost model and usage limits
+
+**Done:** Researched public data on Meta Muse (usage, pricing, outside cost estimates) and Today AI (Shanghai, funding; no public user numbers) in a [research note](../research/personal-agent-scale-and-cost.md); most rows are from search summaries and marked to be verified, because several news hosts could not be fetched from the session. Added a cost model and estimates for 100 / 1,000 / 10,000 users to [Stage 1 architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits). User decided on usage limits: [ADR 0014](../decisions/0014-model-usage-limits.md) (Accepted), PRD F13, plan item N08 (built in S2).
+**Evidence:** Documents only; no code changed. `pnpm check`: lint, type check and boundaries pass; 11 tests pass, and the DB integration tests fail because no PostgreSQL / `DATABASE_URL` was available in this session (same result without these changes).
+
 ## 2026-11-03 · Language switch to English
 
 The project owner reads English faster, so new communication, docs, code comments and commit messages are now in English (rule added to AGENTS.md). Translated: PRD v0.2, Stage 1 architecture (diagrams re-rendered with English labels), ADR 0012, ADR 0013, the S0 record, and all code and config comments. Kept in Chinese on purpose: student-facing UI strings, the PWA manifest, and the sample student notice in the logger test (they are product data). Not translated yet: ADR 0009–0011, RM01, the project map, the implementation plan and this log's older entries, and all pre-2026-11-03 historical docs; they will be translated when next substantively edited. `pnpm check` re-run after the comment changes: 33 tests pass.

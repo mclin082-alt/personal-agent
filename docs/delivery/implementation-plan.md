@@ -14,6 +14,7 @@
 | N04 | Web App MVP | PRD F01–F12 验收条件通过；隔离与去重检查有证据 | **进行中**：S0 本地验收通过（2026-11-03，[记录](stage1-s0.md)；容器运行与 CI 首跑未验证）；下一步 S1；按 S0–S7 构建（见 [架构 §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)），微信连接在 S6 实测；RM01 A/C/D 结果在 S4 前需要 |
 | N05 | Pilot 准备 | 招募 10–30 名学生；同意书与数据说明；合规咨询（生成式 AI 登记、是否需要公司主体） | 待开始；可并行 |
 | N06 | Pilot 运行与报告 | 2–4 周；PRD 指标报告；决定是否继续及下一阶段范围 | 待开始；依赖 N04、N05 |
+| N08 | Model usage metering and limits (F13) | `llm_usage` table; per-user daily / weekly caps; per-call limits; global monthly budget breaker; capped users still get reminders; tests for isolation and resets ([ADR 0014](../decisions/0014-model-usage-limits.md), [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits)) | Not started; built in S2 with the first model call |
 | N07 | iPhone 原生 App | App 备案（约一个月，提前启动）；系统日历 / 提醒写入；分享菜单 | pilot 后；Android 视 N02 结果再定 |
 
 同时需处理：ADR 0008 待确认；核对阿里云运行中实例费用；轮换 Lark 页面中疑似暴露的凭证。

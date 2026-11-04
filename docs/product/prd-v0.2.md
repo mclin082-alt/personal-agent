@@ -2,7 +2,7 @@
 
 > Language: English (translated 2026-11-03 from the Chinese original; content unchanged except where noted). See the language rule in [AGENTS.md](../../AGENTS.md).
 
-Status: **Requirements baseline (direction accepted, details in draft)**. Date: 2026-11-03.
+Status: **Requirements baseline (direction accepted, details in draft)**. Date: 2026-11-03. Updated 2026-11-04: F13 usage limits added ([ADR 0014](../decisions/0014-model-usage-limits.md)).
 Replaces: [PRD v0.1 Luckin ordering](prd-v0.1.md) as the current formal acceptance baseline; v0.1 is kept as history.
 Basis: user discussion confirmed on 2026-11-03 (Q1–Q4, see [project map](../project-map.md#4-方向决定2026-11-03)); candidate tasks from [Task Catalog V0.2](discovery/task-catalog-v0.2.md).
 Related: [ADR 0009 architecture and foundation](../decisions/0009-shared-system-first.md) · [ADR 0010 WeChat channel](../decisions/0010-wechat-as-one-channel.md) · [ADR 0011 platform and reminders](../decisions/0011-web-first-and-phone-native-reminders.md) · [RM01 experiment](../experiments/RM01-reminders-and-channels.md).
@@ -78,6 +78,7 @@ Hard constraints: creating a reminder ≠ completion; a class ending ≠ attende
 | F10 | User control and deletion | Can delete messages, tasks, connections and account data; after disconnecting WeChat, send / receive on that channel stops |
 | F11 | Privacy | Third-party information in screenshots, pickup codes and other sensitive content are minimized and not written to logs; data use is clearly disclosed |
 | F12 | Invite-only pilot | Only invited students can register; pilot metrics can be computed (see below) |
+| F13 | Usage limits (added 2026-11-04) | Model-processed messages are capped per student per day and per week, and total model spend is capped per month (initial values in [ADR 0014](../decisions/0014-model-usage-limits.md)); when a limit is hit, the message is saved and the student is told the limit and reset time; reminders, calendar, task list and follow-up keep working; usage is recorded per student without message text |
 
 ## Pilot and success metrics
 

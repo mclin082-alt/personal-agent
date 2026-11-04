@@ -228,6 +228,7 @@ Every business table has a `user_id`, indexed.
 | `reminders` | user_id, task_id, fire_at, kind (app / push), status (scheduled / sent / cancelled) |
 | `push_subscriptions` | user_id, endpoint, keys |
 | `pilot_events` | user_id, event, at (no message text) |
+| `llm_usage` | user_id, message_id, model, input_tokens, output_tokens, images, estimated_cost_fen, at (no message text; see §15) |
 
 **Dedup (F06):**
 
@@ -261,6 +262,7 @@ interface ChannelAdapter {
 
 - Input: message text, images (passed to the model via signed URL or base64), message arrival time, user time zone (default Asia/Shanghai).
 - Call: `platform/llm` wraps Qwen (including vision) with JSON output; the output is validated with zod, retried once on failure, and if it still fails the reply is "I couldn't understand this, please add detail".
+- Limits: before each call `platform/llm` checks the student's daily / weekly cap and the global monthly budget, and records usage after it (F13, §15).
 - Rules: relative times ("next Friday") are resolved against the message arrival time; missing fields stay empty, never invented; if any key field's confidence is below the threshold, generate a follow-up question instead of guessing.
 - Evaluation: `app/server/eval/` holds synthetic notice samples (assignments, schedule changes, parcels; text and screenshots), and a script measures extraction accuracy for deadline / place as the baseline for the pilot's "extraction error rate". Samples are synthetic only.
 
@@ -333,7 +335,7 @@ Each step is runnable, testable and demoable; get the thinnest complete path wor
 | --- | --- | --- |
 | S0 | Scaffold: workspace, TypeScript, lint, tests, compose, migration, CI checks | — |
 | S1 | Invite registration, login, sessions, `UserScope`; isolation test framework | F01, F12 (invite) |
-| S2 | App sends text → model extraction → proposal → confirm → task list | F02, F04, F05, F06 |
+| S2 | App sends text → model extraction → proposal → confirm → task list; usage metering and limits | F02, F04, F05, F06, F13 |
 | S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 |
 | S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 |
 | S5 | Follow-up question, answer handling, auto-archive | F09 |
@@ -369,3 +371,54 @@ flowchart LR
 | Per-user isolated execution environment | Separate runtime service (see M0/M1, VM01, Hermes), scheduled by `worker` via jobs | The execution zone holds no model key or other users' data (approach verified in M0/M1) |
 | More channels | New `ChannelAdapter` implementations | Channel content is always treated as data |
 | Larger scale | Split `worker` or the WeChat gateway into separate services; scale `api` horizontally | Modules interact only via services / jobs |
+
+## 15. Cost model and usage limits
+
+Added 2026-11-04. Status: **estimate**, not measured; the decision on limits is [ADR 0014](../decisions/0014-model-usage-limits.md) and external price facts are in the [research note](../research/personal-agent-scale-and-cost.md).
+
+### 15.1 Formula
+
+```text
+monthly cost = fixed cost (people, servers, compliance)
+             + registered users × storage per user
+             + daily actives × 30 × cost per active user per day
+
+cost per active user per day = tokens per day × price per token
+                             + runtime hours per day × runtime price   (0 in Stage 1: no per-user VM)
+```
+
+The variables are scale (registered users, daily-active share) and per-user consumption (tokens per day, runtime hours). Task type decides consumption; architecture is how that consumption is served. Stage 1 extracts notices and runs no agent loop, so only the token term matters.
+
+### 15.2 Assumptions
+
+| Variable | Value | Basis |
+| --- | --- | --- |
+| Tokens per message | ~3,500 in (prompt and schema ~2,000 + text or one screenshot), ~500 out; +50% for follow-ups and replies | Estimate; measure with `llm_usage` |
+| Price | ¥1–6 per million input, ¥4–20 per million output | Research note; official vision-model price to be checked in S3 |
+| Cost per message | ¥0.01–0.05, midpoint ~¥0.025 | Derived |
+| Messages per active student per day | 3 | Guess; the most important number to measure in the pilot |
+| Daily-active share | 50% of registered (pilot) | Guess; Muse reports ~25% |
+| Model cost per registered user per month | ~¥0.5–2 | Derived |
+
+### 15.3 Estimate by scale
+
+| | 100 users | 1,000 users | 10,000 users |
+| --- | --- | --- | --- |
+| Model calls | ¥50–200 | ¥500–2,000 | ¥5,000–20,000 |
+| Servers | one 2 vCPU / 4 GB host, ¥100–250 | one 4 vCPU / 8 GB host, ¥300–600 | managed PostgreSQL (HA) + 2 app hosts + load balancer, ¥1,500–2,500 |
+| Storage, backups, bandwidth, monitoring | ~¥20–50 | ~¥50–150 | ~¥500–1,000 |
+| **Technical total per month** | **~¥200–500** | **~¥1,000–3,000** | **~¥7,000–25,000** |
+| People | the owner | the owner + part-time support | 2–3 people, ~¥100,000–150,000 |
+
+People dominate at every one of these scales. The architecture in §11 serves 1,000 users unchanged; 10,000 needs the database moved to a managed service and a second app host, not a rewrite. Compliance cost (generative-AI app registration, possibly a security assessment) is open; see PRD open question 3.
+
+### 15.4 Usage limits (F13)
+
+- **Metering:** every call through `platform/llm` writes an `llm_usage` row under the caller's `UserScope`: model, input / output tokens, images, estimated cost in fen. No message text.
+- **Per-user caps:** 15 model-processed messages per day (reset 00:00 Asia/Shanghai), 50 per week (reset Monday 00:00). Checked before the call; answers to follow-up questions count.
+- **Per-call limits:** at most 4 images per message, images downscaled before upload, text truncated, output tokens capped, at most one retry.
+- **Global breaker:** sum of `estimated_cost_fen` for the month; at the configured budget (¥3,000 for the pilot) new model calls stop for everyone and the owner is alerted.
+- **When capped:** the message is saved with status "not processed (limit)"; the reply states the limit and reset time; the student can add the task by hand or reprocess the message after the reset. Reminders, ICS, task list and follow-up do not call the model and are unaffected.
+- **Worst case with these values:** about ¥11 per user per month in model cost; about ¥330 per month for a 30-student pilot.
+
+All limit values are configuration, revisited with pilot data (ADR 0014).
