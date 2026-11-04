@@ -30,7 +30,7 @@
 | 5 | 10-30 — 10-31 | **Hermes** | Hermes 能否提供 memory、定时、工具、多用户入口；能否作为本人的云端助理 | 本地 E01–E07：memory、cron、幂等、双容器隔离、Google 日历只读、受邀门户 A/B 路由通过；**路线继续验证，未采用**。云端个人 Hermes：HC01 HTTPS 网页可用；HC02 安卓键盘问题、HC03 iCloud 401 阻塞、HC04 微信与既有 TODAY 绑定冲突，均未完成 | [Hermes ledger](experiments/Hermes-reuse.md)、[Hermes 本地交付](delivery/hermes-reuse-spike.md)、[Hermes cloud](delivery/hermes-cloud.md)、[ADR 0007](decisions/0007-personal-hermes-cloud-access.md) |
 | 6 | 11-02 — 11-03 | **战略复盘 + 知识管理** | 退一步看：到底该怎样做、文档怎样管 | 外部 AI 讨论形成 [Strategy Brief](product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md)（工作草稿，**未参考 repo**）；[ADR 0008](decisions/0008-repo-lark-boundary.md) 提出 Repo / Lark 分工（Proposed） | 同左 |
 
-每次进度的逐条原文见 [Status Log](delivery/status-log.md)。
+每天的细节（计划、按时刻的时间线、复盘）见 [daily 文件](delivery/daily/README.md)，每天一段摘要见 [Status Log](delivery/status-log.md)。
 
 ## 3. 现在实际有什么
 

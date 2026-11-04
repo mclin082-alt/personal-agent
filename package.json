@@ -20,7 +20,8 @@
     "dev:worker": "pnpm --filter @pa/server dev:worker",
     "dev:web": "pnpm --filter @pa/web dev",
     "model:check": "pnpm --filter @pa/server model:check",
-    "eval": "pnpm --filter @pa/server eval"
+    "eval": "pnpm --filter @pa/server eval",
+    "log:day": "node scripts/daily-log/daily-log.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

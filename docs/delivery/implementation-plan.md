@@ -83,14 +83,9 @@ Things later steps depend on that were only in code or in conversation, not in a
 
 ### Now / Next / Later (rolling)
 
-**Overwritten as work moves; no history is kept here.** Update at the end of each working day; the day's snapshot also goes into the [status log](status-log.md). Now items use N / S IDs. Next and Later show order and confidence, not dates.
+**Overwritten as work moves; no history is kept here.** Next and Later show order and confidence, not dates. The day-by-day plan with time estimates is **not kept here**: it lives in the [daily files](daily/README.md) (changed 2026-11-05) so that this file stays stable.
 
-**Now (next working day, 2–4 items; ▶ marks the first)**
-
-1. ▶ Check the running Alibaba Cloud instances and their cost (read-only, owner in the console): is the stopped older Hong Kong ECS usable as the DR01 staging host, and what does it cost
-2. DR01: agent writes `ping.html` and the Caddy setup; owner measures from mainland phones (needs item 1)
-3. Start N05 compliance advice in parallel; its answer can stop DR01
-4. Decide the model route (Bailian or DeepSeek's own API) and read the Bailian console price (N09 follow-up); rotate the credentials that may be exposed on a Lark page (owner)
+**Now:** see [daily/2026-11-05.md](daily/2026-11-05.md). Aim: decide the deployment region (DR01), then start S7a. Update this pointer when the working day changes.
 
 **Next (about 1–2 weeks):** S7a cloud deployment; then S5 follow-up; confirm ADR 0008.
 

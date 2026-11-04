@@ -14,5 +14,6 @@
 | `hermes-reuse/` | 5 · Hermes | H01-E01…E06 本地探针、模型代理、隔离与幂等检查 | 继续验证，未采用 | [Hermes 本地](../docs/delivery/hermes-reuse-spike.md) |
 | `hermes-portal/` | 5 · Hermes | E07 受邀用户门户、tenant 路由、Google OAuth | 本地通过；云端多用户未部署 | [E07](../docs/delivery/hermes-reuse-spike.md#e07--local-trusted-portal-and-mobile-layout) |
 | `hermes-cloud/` | 5 · Hermes | 本人云端 Hermes 的 HTTPS、systemd、iCloud 凭证辅助 | HC01 运行中；HC02–HC04 未完成 | [Hermes cloud](../docs/delivery/hermes-cloud.md) |
+| `daily-log/` | Stage 1 · 工作记录 | `pnpm log:day`：从 git 生成某个工作日的提交表，写入 daily 文件 | 使用中（2026-11-05 起） | [daily 文件](../docs/delivery/daily/README.md) |
 
 新增目录时在本表登记阶段、用途与记录链接。

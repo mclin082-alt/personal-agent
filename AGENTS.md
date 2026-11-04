@@ -14,7 +14,7 @@
 - Before reading any document, sync with `main`: run `git fetch origin && git merge --ff-only origin/main` (or merge `origin/main` into your branch if it has commits of its own). Do not plan from a stale copy of the plan.
 - When you finish, merge your branch into `main` yourself (owner decision, 2026-11-04) if all of these hold: the work is complete; the checks that can run in your environment pass (say which could not run); and `origin/main` is an ancestor of your branch, so the merge is a fast-forward. Push it with `git push origin HEAD:main`. If a fast-forward is not possible or there are conflicts, do not merge, force-push or rewrite history: report it and ask. In your final report say which branch holds the change and whether it is on `origin/main`.
 - 同一时间只有一个当前计划（docs/project-map.md §5 计划登记表）。替代旧计划须新 ADR，并在旧文件顶部加状态行、更新登记表；不改写旧文件正文。不要把 Strategy Brief、Task Catalog 等草稿当作已接受的需求。
-- 进度条目写入 docs/delivery/status-log.md 与 implementation-plan.md，不在 README 顶部追加。
+- 进度条目写入 docs/delivery/daily/（当天细节，见下节「Daily file」）、docs/delivery/status-log.md（每天一段摘要）与 implementation-plan.md（任务状态），不在 README 顶部追加。
 - 把要求、方案和证据分开；公开文档可用、代码已存在、部署已通过、真实业务已成功是不同状态。
 - 不确定路线先建 experiment：执行前写 hypothesis、成功条件、停止条件和投入边界；执行后保留失败、证据不足与搁置记录，不用新方案覆盖旧结果。
 - Delivery task 与 experiment attempt 分开：一次尝试失败不自动关闭任务；路线被采用后以 ADR 记录理由，再同步 design。
@@ -26,6 +26,16 @@
 - 真实付款由用户完成。创建真实订单、取消真实订单等外部操作按当前明确授权执行。
 - 改动后更新任务状态和验证证据；未执行检查要明确说明。
 - 不自行联系品牌、朋友或其他人；需要发送消息时取得明确指示。
+
+## Daily file
+
+Owner decision 2026-11-05. Every working day has one file, `docs/delivery/daily/YYYY-MM-DD.md` (template and rules: `docs/delivery/daily/README.md`), with a Plan, a Timeline and a Review. Day = Asia/Shanghai, 04:00 to 04:00. The owner must never have to ask what was done: the record is the agent's job.
+
+- **At the start of every session**, after syncing with `main`: read today's and yesterday's daily files. If today's does not exist, create it from `_template.md`. If yesterday's has no Review, write it first (run `pnpm log:day <date> --write`, then fill the Timeline and Review from git, the status log and what you know).
+- **While working**, add a Timeline line at the moment something happens that git cannot show: a finding, a decision, a rejected option, a change of plan, a request from the owner. Plain words a non-engineer can follow, with the reason; no commit ids or jargon as the only content. Never rewrite earlier lines; correct with a new line.
+- **Plans live in the daily file**, not in implementation-plan.md. When the owner asks for a plan for tomorrow or the next days, write it into the daily file of that date as a table (order, task, estimate, what is needed from the owner). Changing a plan: edit the Plan and add a Timeline line "re-planned: ...".
+- **At the end of the day or when the owner says to wrap up**: run `pnpm log:day <date> --write` to refresh the generated commit table, write the Review (planned vs actual, what moved, surprises, open questions), add one short digest entry to `status-log.md` linking to the daily file, and update the Now / Next / Later pointer in implementation-plan.md.
+- Task status (N, S) is still changed only in implementation-plan.md; the daily file links to it and never holds the only copy of a status.
 
 ## 目录职责
 

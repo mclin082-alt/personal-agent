@@ -4,6 +4,14 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+> **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
+
+## 2026-11-04 · Day digest (S1–S4 built, first real-model evaluation)
+**Done:** Cost model and usage limits decided (ADR 0014); one plan view and database-level isolation (ADR 0015); Web phase without reminders (ADR 0016); S1 to S4 built locally with a mock model; N09: first real-model evaluation 21/21 after switching "thinking" off; price estimated; deployment-region experiment DR01 written; plan reordered (N09 → S7a → S5 → S6 → S7b). Full time-ordered account: [daily/2026-11-04.md](daily/2026-11-04.md).
+**Evidence:** Per-session entries below; test counts and eval numbers are in the daily file and the step records.
+**Not done / blocked:** Alibaba Cloud instance and cost check, Lark credential rotation, ADR 0008; real WeChat messages and the Bailian price (before the pilot).
+**Tomorrow:** [daily/2026-11-05.md](daily/2026-11-05.md): region decision (DR01), then S7a cloud deployment.
+
 ## 2026-11-04 · Wrap-up of the N09 session
 **Done:** Closed the session. Updated the S2 and S3 records and the plan rows, which still said the real model call was unverified: text extraction and image / scanned-PDF extraction now passed on invented samples in N09; the full app flow with a real model, and real-world accuracy, are still untested. Branch `claude/great-maxwell-idskmn` (4 commits ahead of `main`) is pushed; `main` is unchanged and a fast-forward merge is possible. Scanned the tracked files for keys: none found. Noted that the repository is **Public** and older docs contain two server public IPs and a `sslip.io` chat hostname.
 **Evidence:** `git` state and a pattern scan of tracked files (keys, IP addresses, e-mails, phone numbers).
@@ -125,18 +133,16 @@ The project owner reads English faster, so new communication, docs, code comment
 
 N03 草案完成，待用户确认：[Stage 1 架构](../design/stage1-architecture.md)（模块化单体、状态机、数据模型、渠道适配器、目录、S0–S7 构建顺序）与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Proposed，TypeScript + PostgreSQL）。PRD F09 补充跟进规则：只问一次，无回应自动归档为 Unverified。微信连接机制改为在 MVP S6 用真实账号验证。仅文档，未写代码、未执行检查。
 
-## 每日条目模板（2026-11-03 起）
+## Daily digest template (since 2026-11-05)
 
-每天收工时在本节下方、最新条目之上追加一条；条目只追加、不回改。「Tomorrow」是当天结束时的计划快照，滚动的当前计划在 [Implementation Plan · Now / Next / Later](implementation-plan.md#now--next--later-rolling)，收工时同步覆盖。
+Once per day, at the top of the entries (below the note at the head of this file). Append only. Three to five lines; detail belongs in the daily file. (The 2026-11-03 template with a "Tomorrow" snapshot is replaced: tomorrow's plan now lives in tomorrow's daily file.)
 
 ```markdown
-## YYYY-MM-DD · 一句话标题
-**Done：** ……
-**Evidence：** 链接；没有则写「无」（仅文档 / 未执行检查要明说）
-**Not done / blocked：** ……
-**Tomorrow：**
-1. ▶ 第一项（任务 ID，如 N02）
-2. ……（共 2–4 项）
+## YYYY-MM-DD · One-line title
+**Done:** ... Full account: [daily/YYYY-MM-DD.md](daily/YYYY-MM-DD.md).
+**Evidence:** links; "none" if docs only or checks not run (say which)
+**Not done / blocked:** ...
+**Tomorrow:** [daily/YYYY-MM-DD.md](daily/YYYY-MM-DD.md): one line on the aim
 ```
 
 ## 2026-11-03 · 建立日志与滚动计划机制
