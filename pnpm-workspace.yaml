@@ -1,0 +1,7 @@
+# app/chat (C01 historical asset) is not in the workspace.
+packages:
+  - app/web
+  - app/server
+  - packages/*
+onlyBuiltDependencies:
+  - esbuild

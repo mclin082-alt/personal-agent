@@ -4,6 +4,22 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-03 · Language switch to English
+
+The project owner reads English faster, so new communication, docs, code comments and commit messages are now in English (rule added to AGENTS.md). Translated: PRD v0.2, Stage 1 architecture (diagrams re-rendered with English labels), ADR 0012, ADR 0013, the S0 record, and all code and config comments. Kept in Chinese on purpose: student-facing UI strings, the PWA manifest, and the sample student notice in the logger test (they are product data). Not translated yet: ADR 0009–0011, RM01, the project map, the implementation plan and this log's older entries, and all pre-2026-11-03 historical docs; they will be translated when next substantively edited. `pnpm check` re-run after the comment changes: 33 tests pass.
+
+## 2026-11-03 · 登录决定与 S0 脚手架
+
+用户决定：pilot 保持邀请制；登录名手机号或邮箱 + 密码；首版不发短信 / 邮件验证码。记录为 [ADR 0013](../decisions/0013-pilot-invite-and-login.md)（含「为什么 pilot 用邀请制」）；「为什么要状态机」写入 [Stage 1 架构 §4](../design/stage1-architecture.md#4-lifecycle-and-states)。S0 脚手架本地验收通过：`pnpm check`（lint、strict 类型检查、边界检查、33 个测试）、migration、api / worker 实际运行与健康检查、PWA 构建与手机视口截图。Docker 镜像与 GitHub Actions 首跑未验证。[S0 记录](stage1-s0.md)。
+
+## 2026-11-03 · ADR 0012 接受，补充架构图
+
+用户以「满足当前需求，并能演进到 Muse 式个人 Agent」为条件接受 ADR 0012；评估写入 ADR 的 Fit 节。[Stage 1 架构](../design/stage1-architecture.md) 新增 5 张 Mermaid 图（运行时、代码组成、通知 → 任务流程、任务状态、演进路线），PNG 渲染在 `docs/design/diagrams/`。注册门槛（邀请制或开放）与登录方式仍待用户决定。仅文档，未写代码。
+
+## 2026-11-03 · Stage 1 代码架构草案（N03）
+
+N03 草案完成，待用户确认：[Stage 1 架构](../design/stage1-architecture.md)（模块化单体、状态机、数据模型、渠道适配器、目录、S0–S7 构建顺序）与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Proposed，TypeScript + PostgreSQL）。PRD F09 补充跟进规则：只问一次，无回应自动归档为 Unverified。微信连接机制改为在 MVP S6 用真实账号验证。仅文档，未写代码、未执行检查。
+
 ## 2026-11-03 · 方向决定
 
 用户确认：大学生事务（Q1）；共享系统、自建精简系统，Hermes 作参考（Q2 / Q3）；自有 App 为主场、微信官方 AI 渠道为输入之一、系统自动处理（Q4）；Web 先行、iPhone 后续、Android 待定，提醒用手机自带能力（Q5）。新增 [PRD v0.2](../product/prd-v0.2.md)、[ADR 0009](../decisions/0009-shared-system-first.md)–[0011](../decisions/0011-web-first-and-phone-native-reminders.md)、[research](../research/china-app-filing-and-notifications.md)、[RM01](../experiments/RM01-reminders-and-channels.md)（计划中）；旧计划顶部加状态行。仅文档，未执行实验或部署。

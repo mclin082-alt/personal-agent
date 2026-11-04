@@ -21,3 +21,9 @@ docs/delivery/evidence/
 *.tar.gz
 *.tgz
 *.zip
+
+# Stage 1 app build output
+dist/
+dev-dist/
+coverage/
+*.tsbuildinfo

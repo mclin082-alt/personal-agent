@@ -1,0 +1,28 @@
+{
+  "name": "personal-agent",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "pnpm lint && pnpm typecheck && pnpm boundaries && pnpm test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "pnpm -r typecheck",
+    "boundaries": "pnpm --filter @pa/server boundaries",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @pa/server db:migrate",
+    "db:generate": "pnpm --filter @pa/server db:generate",
+    "dev:api": "pnpm --filter @pa/server dev:api",
+    "dev:worker": "pnpm --filter @pa/server dev:worker",
+    "dev:web": "pnpm --filter @pa/web dev"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.15",
+    "@types/node": "22.20.5",
+    "typescript": "7.0.2",
+    "vitest": "4.1.12"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@pa/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:api": "tsx watch --env-file-if-exists=../../.env src/main-api.ts",
+    "dev:worker": "tsx watch --env-file-if-exists=../../.env src/main-worker.ts",
+    "start:api": "tsx src/main-api.ts",
+    "start:worker": "tsx src/main-worker.ts",
+    "db:migrate": "tsx --env-file-if-exists=../../.env src/scripts/migrate.ts",
+    "db:generate": "drizzle-kit generate",
+    "boundaries": "tsx src/scripts/check-boundaries.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pa/domain": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.7",
+    "pg": "8.23.1",
+    "pg-boss": "12.38.0",
+    "pino": "10.4.0",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "drizzle-kit": "0.31.11"
+  }
+}
