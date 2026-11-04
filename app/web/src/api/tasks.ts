@@ -1,5 +1,9 @@
 import {
+  type CalendarResponse,
+  calendarResponseSchema,
   conversationResponseSchema,
+  type DashboardResponse,
+  dashboardResponseSchema,
   type MessageView,
   sendMessageResponseSchema,
   type TaskErrorCode,
@@ -106,4 +110,12 @@ export const TASK_ERROR_TEXT: Record<TaskErrorCode | 'network', string> = {
 export function taskErrorText(err: unknown): string {
   if (err instanceof UploadError) return UPLOAD_ERROR_TEXT[err.code];
   return err instanceof TaskApiError ? TASK_ERROR_TEXT[err.code] : TASK_ERROR_TEXT.network;
+}
+
+export async function fetchDashboard(): Promise<DashboardResponse> {
+  return dashboardResponseSchema.parse(await call('GET', '/api/dashboard'));
+}
+
+export async function fetchCalendar(month: string): Promise<CalendarResponse> {
+  return calendarResponseSchema.parse(await call('GET', `/api/calendar?month=${month}`));
 }

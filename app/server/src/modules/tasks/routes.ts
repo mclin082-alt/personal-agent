@@ -1,12 +1,16 @@
 import {
   confirmProposalRequestSchema,
   createTaskRequestSchema,
+  currentMonth,
   editTaskRequestSchema,
+  monthSchema,
   type TaskErrorCode,
 } from '@pa/domain';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import type { AppDb } from '../../platform/db.ts';
 import { type Identity, requireUser, scopeOf } from '../identity/index.ts';
+import { calendarMonth, dashboard } from './dashboard.ts';
 import type { TaskResult, Tasks } from './service.ts';
 
 const STATUS: Record<TaskErrorCode, number> = {
@@ -24,6 +28,8 @@ const idParams = z.object({ id: z.uuid() });
 export interface TaskRouteDeps {
   readonly tasks: Tasks;
   readonly identity: Identity;
+  readonly appDb: AppDb;
+  readonly now: () => Date;
 }
 
 export function sendTaskResult<T>(reply: FastifyReply, r: TaskResult<T>, okStatus = 200) {
@@ -47,6 +53,17 @@ export function registerTaskRoutes(app: FastifyInstance, deps: TaskRouteDeps): v
     const params = idParams.safeParse(req.params);
     if (!params.success) return bad(reply);
     return sendTaskResult(reply, await tasks.reject(scopeOf(req), params.data.id));
+  });
+
+  app.get('/dashboard', auth, async (req, reply) => {
+    return reply.send(await dashboard(scopeOf(req), deps.appDb, deps.now()));
+  });
+
+  app.get('/calendar', auth, async (req, reply) => {
+    const raw = (req.query as { month?: string } | undefined)?.month ?? currentMonth(deps.now());
+    const month = monthSchema.safeParse(raw);
+    if (!month.success) return bad(reply);
+    return reply.send(await calendarMonth(scopeOf(req), deps.appDb, month.data));
   });
 
   app.get('/tasks', auth, async (req, reply) => {

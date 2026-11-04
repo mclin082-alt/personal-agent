@@ -1,11 +1,12 @@
-import type { MeResponse, TaskView, UsageResponse } from '@pa/domain';
+import type { DashboardResponse, MeResponse, UsageResponse } from '@pa/domain';
 import { useCallback, useEffect, useState } from 'react';
 import { fetchMe, logout } from './api/auth.ts';
-import { fetchTasks, fetchUsage } from './api/tasks.ts';
+import { fetchDashboard, fetchUsage } from './api/tasks.ts';
 import { AuthPage } from './pages/AuthPage.tsx';
+import { CalendarPage } from './pages/CalendarPage.tsx';
 import { ChatPage } from './pages/ChatPage.tsx';
+import { DashboardPage } from './pages/DashboardPage.tsx';
 import { ResetPage } from './pages/ResetPage.tsx';
-import { TasksPage } from './pages/TasksPage.tsx';
 
 type Session =
   | { kind: 'loading' }
@@ -66,19 +67,40 @@ export function App() {
   );
 }
 
+type Tab = 'home' | 'calendar' | 'chat';
+
 function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
-  const [tab, setTab] = useState<'chat' | 'tasks'>('chat');
-  const [tasks, setTasks] = useState<TaskView[]>([]);
+  const [tab, setTab] = useState<Tab>('home');
+  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
+  const [version, setVersion] = useState(0);
   const reload = useCallback(() => {
-    fetchTasks()
-      .then(setTasks)
+    setVersion((v) => v + 1);
+    fetchDashboard()
+      .then(setDashboard)
       .catch(() => undefined);
     fetchUsage()
       .then(setUsage)
       .catch(() => undefined);
   }, []);
   useEffect(reload, [reload]);
+  // Deadlines pass while the page is open: refresh the grouping every minute and on return.
+  useEffect(() => {
+    const t = setInterval(reload, 60_000);
+    const onVisible = () => document.visibilityState === 'visible' && reload();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [reload]);
+
+  const waiting = (dashboard?.pending.length ?? 0) + (dashboard?.followUps.length ?? 0);
+  const tabs: { key: Tab; label: string }[] = [
+    { key: 'home', label: '待办' },
+    { key: 'calendar', label: '日历' },
+    { key: 'chat', label: waiting > 0 ? `对话 · ${dashboard?.pending.length ?? 0}` : '对话' },
+  ];
 
   return (
     <>
@@ -89,18 +111,26 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
         </button>
       </header>
       <div className="tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'chat'} onClick={() => setTab('chat')}>
-          对话
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'tasks'} onClick={() => setTab('tasks')}>
-          任务（{tasks.length}）
-        </button>
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            onClick={() => {
+              setTab(t.key);
+              reload();
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
-      {tab === 'chat' ? (
-        <ChatPage onChanged={reload} />
-      ) : (
-        <TasksPage tasks={tasks} usage={usage} onChanged={reload} />
+      {tab === 'home' && (
+        <DashboardPage data={dashboard} usage={usage} onChanged={reload} openChat={() => setTab('chat')} />
       )}
+      {tab === 'calendar' && <CalendarPage version={version} onChanged={reload} />}
+      {tab === 'chat' && <ChatPage onChanged={reload} />}
     </>
   );
 }

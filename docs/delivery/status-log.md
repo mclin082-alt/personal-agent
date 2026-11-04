@@ -4,6 +4,15 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · S4 dashboard and calendar; ADR 0016 merged
+**Done:** Merged the owner's ADR 0016 branch (Web phase without reminders) and renumbered the S3 file-type ADR to [ADR 0017](../decisions/0017-s3-upload-file-types.md). Built N04 · S4 ([record](stage1-s4.md)): `/api/dashboard` (overdue / today / upcoming / no deadline in Shanghai days, proposals to confirm, follow-ups, recently done) and `/api/calendar`; web home page in a Reminders-like list style with summary cards and tick-to-complete with undo, a Calendar-like month view with dots and a day list. No reminders, per ADR 0016.
+**Evidence:** `pnpm check` passes (142 tests: domain 46, server 96); live run with api + worker + mock model on an iPhone 13 viewport with the real clock; one calendar layout bug found and fixed; logs clean.
+**Not done / blocked:** Real-model checks deferred by the owner until the MVP works end to end. Owner reports the GitHub Actions run is green.
+**Tomorrow:**
+1. ▶ N04 · S5: follow-up question after the deadline, answer handling, auto-archive
+2. Check the running Alibaba Cloud instances and their cost (read-only)
+3. Rotate the credentials that may be exposed on a Lark page (owner does this)
+
 ## 2026-11-04 · S3 image and PDF upload, evaluation set
 **Done:** Recorded the user's file-type decision as [ADR 0017](../decisions/0017-s3-upload-file-types.md) (images and PDF up to 5 pages; other types rejected with a clear message) and updated PRD F02, the S3 row and architecture §7. Built N04 · S3 ([record](stage1-s3.md)): multipart upload, type detection by content, images re-encoded without metadata, text PDFs read as text, scanned PDFs as page images, separate text and vision models, 4-image cap with a note for skipped pages, owner-only attachment download, dedup including file contents, web file picker and thumbnails; 12 synthetic samples with a generator and `pnpm eval`.
 **Evidence:** `pnpm check` passes (132 tests: domain 42, server 90); `pnpm eval --dry` built all 12 inputs; live run with api + worker + mock model on an iPhone 13 viewport (screenshot → vision model, PDF → text model, docx refused in browser and on the server); logs clean; RLS mutation check on `attachments`.

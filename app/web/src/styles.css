@@ -5,6 +5,10 @@
   --card: #f3f4f6;
   --accent: #2563eb;
   --accent-soft: #dbeafe;
+  --red: #e5484d;
+  --orange: #e8890c;
+  --purple: #8b5cf6;
+  --line: #e5e7eb;
   --error: #b91c1c;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -17,6 +21,10 @@
     --card: #161b26;
     --accent: #3b82f6;
     --accent-soft: #1e3a5f;
+    --red: #ff6369;
+    --orange: #ffa94d;
+    --purple: #a78bfa;
+    --line: #262d3a;
     --error: #f87171;
   }
 }
@@ -218,4 +226,218 @@ button:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* S4: dashboard (list style) and calendar (month grid). */
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--fg);
+  text-decoration: none;
+}
+.summary-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.summary-count {
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+.red .summary-label,
+.section-title.red {
+  color: var(--red);
+}
+.blue .summary-label,
+.section-title.blue {
+  color: var(--accent);
+}
+.orange .summary-label,
+.section-title.orange {
+  color: var(--orange);
+}
+.purple .summary-label,
+.section-title.purple {
+  color: var(--purple);
+}
+.section-title.gray {
+  color: var(--muted);
+}
+.section {
+  margin-bottom: 16px;
+}
+.section-title {
+  font-size: 1.1rem;
+  margin: 0 0 4px;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.task-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.task-row.editing {
+  display: block;
+}
+.task-row.checked .task-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+button.check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--muted);
+  background: transparent;
+}
+button.check[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--bg);
+}
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 8px 7px 0;
+  border-radius: 50%;
+  background: var(--purple);
+}
+.task-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+button.task-main {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 0;
+  background: none;
+  color: var(--fg);
+}
+.task-title {
+  font-size: 1rem;
+}
+.task-sub {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.task-sub.late {
+  color: var(--red);
+}
+.task-detail {
+  display: grid;
+  gap: 8px;
+}
+.task-detail p {
+  margin: 0;
+}
+button.add {
+  margin: 4px 0 16px;
+}
+.empty {
+  margin: 24px 0;
+}
+.cal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.cal-header h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.cal-header .link {
+  font-size: 1.1rem;
+  padding: 4px 8px;
+}
+.cal-weekdays,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.cal-weekdays {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.cal-grid {
+  grid-auto-rows: 48px;
+  gap: 2px;
+  margin: 4px 0 12px;
+}
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0 6px;
+  background: none;
+  color: var(--fg);
+  border-radius: 8px;
+  height: 100%;
+  box-sizing: border-box;
+}
+.cal-num {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.cal-cell.today .cal-num {
+  color: var(--red);
+  font-weight: 700;
+}
+.cal-cell.selected .cal-num {
+  background: var(--fg);
+  color: var(--bg);
+}
+.cal-cell.today.selected .cal-num {
+  background: var(--red);
+  color: #fff;
+}
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+}
+.cal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.cal-dot.late {
+  background: var(--red);
+}
+.cal-dot.done {
+  background: var(--muted);
+}
+.cal-day-title {
+  font-size: 1rem;
+  margin: 8px 0 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
 }

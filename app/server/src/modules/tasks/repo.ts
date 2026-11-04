@@ -1,5 +1,5 @@
 import type { TaskFields } from '@pa/domain';
-import { and, desc, eq, gte, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, lt, notInArray } from 'drizzle-orm';
 import { taskEvents, taskProposals, tasks } from '../../db/schema.ts';
 import type { Tx } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
@@ -199,4 +199,39 @@ export async function latestOpenQuestion(scope: UserScope, tx: Tx, since: Date):
     .orderBy(desc(taskProposals.createdAt))
     .limit(1);
   return rows[0] ?? null;
+}
+
+export async function pendingProposals(scope: UserScope, tx: Tx): Promise<ProposalRow[]> {
+  return tx
+    .select()
+    .from(taskProposals)
+    .where(and(eq(taskProposals.userId, scope.userId), eq(taskProposals.status, 'pending')))
+    .orderBy(desc(taskProposals.createdAt))
+    .limit(50);
+}
+
+export async function completedSince(scope: UserScope, tx: Tx, since: Date): Promise<TaskRow[]> {
+  return tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.userId, scope.userId), eq(tasks.state, 'completed'), gte(tasks.updatedAt, since)))
+    .orderBy(desc(tasks.updatedAt))
+    .limit(50);
+}
+
+/** Tasks due in [start, end), except cancelled and archived ones (calendar view). */
+export async function dueBetween(scope: UserScope, tx: Tx, start: Date, end: Date): Promise<TaskRow[]> {
+  return tx
+    .select()
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.userId, scope.userId),
+        gte(tasks.dueAt, start),
+        lt(tasks.dueAt, end),
+        notInArray(tasks.state, ['cancelled', 'archived']),
+      ),
+    )
+    .orderBy(tasks.dueAt)
+    .limit(1000);
 }

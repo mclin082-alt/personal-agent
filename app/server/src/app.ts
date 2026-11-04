@@ -56,7 +56,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       });
       registerIdentityRoutes(api, { identity, cookieSecure: deps.config.COOKIE_SECURE });
       registerInboxRoutes(api, { inbox, identity });
-      registerTaskRoutes(api, { tasks, identity });
+      registerTaskRoutes(api, { tasks, identity, appDb: deps.services.appDb, now });
       registerUsageRoutes(api, { identity, appDb: deps.services.appDb, limits, now });
     },
     { prefix: '/api' },
