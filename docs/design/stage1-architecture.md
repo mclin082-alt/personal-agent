@@ -350,7 +350,7 @@ deploy/
 
 Each step is runnable, testable and demoable; get the thinnest complete path working first, then fill in item by item.
 
-This table defines order and content only. The status of each step is tracked in the [implementation plan · N04 build steps](../delivery/implementation-plan.md#n04-build-steps-s).
+This table defines content. The status and the **current order** of each step are tracked in the [implementation plan · N04 build steps](../delivery/implementation-plan.md#n04-build-steps-s). Since 2026-11-04 the order is N09 (real-model happy path), S7a (cloud deployment, the first half of S7), S5, S6, then S7b (deletion, privacy notice, pilot metrics).
 
 | Step | Content | Requirements |
 | --- | --- | --- |
@@ -367,8 +367,12 @@ This table defines order and content only. The status of each step is tracked in
 
 1. ~~Login method~~: decided, see [ADR 0013](../decisions/0013-pilot-invite-and-login.md) (invite-only; phone or email + password; no verification codes).
 2. Whether a WeChat reply can directly complete confirmation (PRD open question 1): the architecture supports both (confirmation is a user event that can come from any channel); decide before S6.
-3. Deployment region and compliance entity: decide before S7.
+3. Deployment region and compliance entity: decide before S7a (deployment was pulled forward on 2026-11-04).
 4. ~~PostgreSQL RLS in the first release~~: decided 2026-11-04, enabled from S1, see [ADR 0015](../decisions/0015-database-row-level-security.md).
+5. Free-text replies in S5 ("done", "didn't make it"): the model is not an actor. Proposed: the model may classify the reply as data, and only the student's button (or an explicit confirmation) moves the task. Decide before S5.
+6. Follow-up clock: when "Did you finish?" was asked is needed for auto-archive. Proposed: read it from the `deadline_reached` row in `task_events`; add a column only if that proves awkward. Decide before S5.
+7. How the web app is served in deployment (the proxy serves `app/web/dist` and forwards `/api`), backups and encryption at rest for the database and uploads: decide in S7a.
+8. WeChat connection credentials: where the encryption key lives and how it rotates: decide before S6.
 
 ## 14. Evolution toward a Muse-style personal agent
 

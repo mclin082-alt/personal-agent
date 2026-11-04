@@ -21,15 +21,18 @@ How to read it:
 | N01 | Record the direction decisions | PRD v0.2, ADR 0009–0011, research and the RM01 plan committed; old plans marked with their status | **Done** (2026-11-03, docs only) |
 | N02 | RM01 reminders and channels experiment | Device-level results for parts A–D, including failures and insufficient evidence; ADR 0011 details updated | **Closed without running** (2026-11-04): A, C, D shelved; B not run separately, message types recorded during S6. See [RM01](../experiments/RM01-reminders-and-channels.md), [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md) |
 | N03 | Stage 1 system design | Modules, data model, hosting of multiple WeChat connections, how L01 rules are reused, deployment location; written to design, with ADRs as needed | **Done** (2026-11-03): [Stage 1 architecture](../design/stage1-architecture.md) with 5 diagrams; [ADR 0012](../decisions/0012-stage1-code-architecture.md), [0013](../decisions/0013-pilot-invite-and-login.md), [0014](../decisions/0014-model-usage-limits.md), [0015](../decisions/0015-database-row-level-security.md) Accepted. Deployment region still open (decide before S7) |
-| N04 | Web App MVP | PRD F01–F06 and F09–F14 acceptance criteria pass (F07 / F08 deferred to N07, ADR 0016); isolation and dedup checks have evidence | **In progress**: S0–S4 done locally; S5 next. See the S table below |
+| N04 | Web App MVP | PRD F01–F06 and F09–F14 acceptance criteria pass (F07 / F08 deferred to N07, ADR 0016); isolation and dedup checks have evidence | **In progress**: S0–S4 done locally. Order changed 2026-11-04: N09 (real-model happy path), then S7a (cloud deployment), then S5, S6, S7b. See the S table below |
 | N05 | Pilot preparation | Recruit 10–30 students; consent form and data notice; compliance advice (generative-AI registration, whether a company entity is needed) | Not started; can run in parallel |
 | N06 | Pilot run and report | 2–4 weeks; report on PRD metrics; decide whether to continue and the next stage's scope | Not started; depends on N04, N05 |
 | N07 | iPhone native App | App filing (备案, about one month, start early); reminders F07 / F08 (writing to the system calendar / reminders, local notifications); share menu; review the native-App ideas in [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md#native-app-phase-ideas-to-carry-forward) (incl. Android-only SMS reading) | After the pilot; Android decided after the pilot |
 | N08 | Model usage metering and limits (F13) | `llm_usage` table; per-user daily / weekly caps; per-call limits; global monthly budget breaker; capped users still see their dashboard and follow-ups; tests for isolation and resets ([ADR 0014](../decisions/0014-model-usage-limits.md), [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits)) | **Done** locally in S2 (2026-11-04): metering, daily / weekly caps, breaker, admin usage report; capped students keep the task list and manual tasks (S2-11); the dashboard part passed in S4 (S4-7). See [stage1-s2.md](stage1-s2.md) |
+| N09 | Real-model happy path (added 2026-11-04) | The owner pastes 3–5 real WeChat messages into the Web App with a real Qwen key; each gives a sensible proposal; one `pnpm eval` run recorded with per-kind numbers; model names, parameters and prices confirmed; fixes recorded | **Next.** Owner runs it in a separate chat; the agent adds WeChat-format samples and fixes what it finds. See "Carried-over items" below for what to check |
 
 Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and their cost; rotate the credentials that may be exposed on a Lark page.
 
 ### N04 build steps (S)
+
+**Order since 2026-11-04:** N09 → S7a → S5 → S6 → S7b. S7 of the architecture §12 table is split into S7a (deployment) and S7b (the rest); S0–S4 are done.
 
 | Step | Content | Requirements | Status | Record |
 | --- | --- | --- | --- | --- |
@@ -38,9 +41,46 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 | S2 | App sends text → model extraction → proposal → confirm → task list; usage metering and limits (N08) | F02, F04, F05, F06, F13 | **Done** locally (2026-11-04) with a scripted / mock model: S2-1 to S2-15 pass. Real Qwen call unverified (DashScope blocked from the dev container, no key) | [stage1-s2.md](stage1-s2.md) |
 | S3 | Image and PDF upload (max 5 pages; other types rejected with a clear message, [ADR 0017](../decisions/0017-s3-upload-file-types.md)); vision extraction; extraction evaluation script | F02, F04, F11 | **Done** locally (2026-11-04) with a scripted / mock model: S3-1 to S3-12 pass except S3-10 (accuracy needs a real-model run). Real model call unverified | [stage1-s3.md](stage1-s3.md) |
 | S4 | Dashboard (overdue / today / upcoming, pending follow-ups); calendar view. No reminders (ADR 0016) | F06, F14 | **Done** locally (2026-11-04): S4-1 to S4-9 pass, live run with a mock model | [stage1-s4.md](stage1-s4.md) |
-| S5 | Follow-up question, answer handling, auto-archive | F09 | **Next** | — |
+| S5 | Follow-up question, answer handling, auto-archive | F09 | Not started; after N09 and S7a. Open design points in "Carried-over items" | — |
 | S6 | WeChat adapter: QR connect, inbound, reply, disconnect, tested with real accounts | F03, F10 | Not started; record which message types arrive (PDF, merged chat history, mini-program cards; RM01 B was not run). Decide before S6: can a WeChat reply complete confirmation (PRD open question 1) | — |
-| S7 | Deletion, privacy notice, pilot metrics; cloud deployment | F10, F11, F12 | Not started; decide the deployment region before S7 | — |
+| S7a | Cloud deployment, pulled forward (2026-11-04): one host, Docker Compose, HTTPS, web app served, backups, secrets | F12 (pilot use), F11 | Not started; **needs the region decision first** (mainland host: ICP filing; Hong Kong host: check access speed). Checklist in "Carried-over items" | — |
+| S7b | Deletion (messages, tasks, files, connections, account), privacy notice, pilot metrics | F10, F11, F12 | Not started; after S6 | — |
+
+### Carried-over items (added 2026-11-04)
+
+Things later steps depend on that were only in code or in conversation, not in a document. "Needed by" says which task must settle it. Remove a row when it is done or decided (the decision goes to an ADR or the design doc).
+
+| Needed by | Item | Why it matters |
+| --- | --- | --- |
+| N09 | Model names `qwen3.8-flash` and `qwen3-vl-plus` are unconfirmed | Taken from older project notes; a wrong name fails every call. Confirm in the provider console |
+| N09 | Model parameters: some Qwen3 models may need extra request fields (for example turning "thinking" off) that `platform/llm` does not send; `response_format: json_object` support differs per model | If JSON mode is rejected, replies fail validation; fix in `platform/llm` |
+| N09 | Key and endpoint region: the mainland endpoint (`dashscope.aliyuncs.com`) and the international one use different keys | The key must match `MODEL_BASE_URL`; the deployment host must be able to reach it (ties to the S7a region) |
+| N09 | Text copied from WeChat has a shape the samples do not cover: sender names, timestamps, `[图片]` placeholders, merged chat records, quoted replies, several notices in one paste | Likely the first real accuracy problems; add synthetic samples of this shape to `eval/` and tune the prompt |
+| N09 | Prices in config are high-end guesses; the vision price is unchecked | The cost model and the ¥3,000 breaker depend on them; update after the first real calls (`pnpm admin usage` shows measured tokens) |
+| S7a | Region, domain, HTTPS: no Caddy service or Caddyfile exists; mainland host needs ICP filing | Nothing is reachable from a phone without it; also decides whether the model endpoint is reachable |
+| S7a | Nothing serves the web app: `api` serves only `/api`, `app/web` builds static files | The proxy must serve `app/web/dist` and forward `/api`; not in Compose yet |
+| S7a | The Docker image has never been built (no Docker daemon in the dev container) and CI does not build it; `sharp`, `@napi-rs/canvas` and `pdfjs-dist` must work in `node:22-bookworm-slim` | First deploy may fail; add an image build to CI and run an upload and a scanned-PDF check in the container |
+| S7a | Behind a proxy `req.ip` is the proxy; set Fastify `trustProxy` | Per-IP login and registration limits would otherwise count everyone as one client |
+| S7a | Backups: nothing is recorded for the PostgreSQL data or the uploads volume | Losing either loses all students' tasks and files; need a schedule and one tested restore |
+| S7a | Files are stored unencrypted on local disk (ADR 0017) | Use an encrypted volume or private object storage; student screenshots hold third-party information |
+| S7a | Secrets: `POSTGRES_PASSWORD`, `PA_APP_PASSWORD`, `PA_SYSTEM_PASSWORD`, `MODEL_API_KEY` in `deploy/.env`; first migration needs a superuser owner (it creates the BYPASSRLS role) | Keep them out of Git and logs; document where they live |
+| S7a | The job queue connects as the table owner (it creates tables per queue) | Acceptable for the pilot; revisit if the queue gets its own role |
+| S7a | The budget breaker alert is one error-level log line | The owner needs a way to see it (log access or a notification) once the app runs unattended |
+| S7a | Login rate limits are in memory | Run exactly one `api` container, or move them to a shared store |
+| S5 | No column records when "Did you finish?" was asked; auto-archive needs it | Use the `deadline_reached` row in `task_events`, or add `follow_up_asked_at`; decide before S5 |
+| S5 | A free-text reply such as "done" must not let the model change state (the model is not an actor) | Decide the rule: the model may classify the reply as data, and the student confirms with a button; record it in architecture §13 |
+| S5 | The dashboard has "已完成" for follow-ups but no "没做成" (mark failed) button | The state machine allows `mark_failed` from follow-up; the UI does not offer it |
+| S5 | Tasks without a deadline never reach follow-up, so they stay open forever | Decide whether to leave them (the student can cancel) or add a cleanup |
+| S5 | The scheduler that finds due tasks across students must use the allowlisted `pa_system` path, then process each task under its owner's scope (ADR 0015) | Add the file to the boundary allowlist with a reason |
+| S6 | PRD open question 1: can a WeChat reply complete the confirmation? | Decide before S6 starts (also in architecture §13) |
+| S6 | `channel_connections.credential_ciphertext` needs an encryption key (where it lives, rotation, what a leak means) | No key management is designed yet; the connection credentials must never reach the model, logs or documents (F03) |
+| S6 | Which message types WeChat delivers (PDF, merged chat history, mini-program cards) is unknown; RM01 B was not run | Record real results in the S6 record; unsupported types need the same clear message as S3 |
+| S6 | WeChat cannot send first, so follow-up questions wait for the student's next message | Already in architecture §8; S6 must implement the attach-to-next-reply behaviour |
+| S7b | Deleting a message must also remove its stored files, and `llm_usage.message_id` becomes null on delete, which drops it from the per-student count | Decide what deletion keeps (cost history without text) and test that counts and the breaker stay right |
+| S7b | Messages keep the original text, which can contain pickup codes and third-party names; F11 asks for minimization | Decide retention (for example delete message text after N days) and say so in the privacy notice |
+| S7b | Pilot metrics are "to be calibrated" in the PRD; `pilot_events` is not built | Define each metric and the event that produces it; the annoying-reminders metric is replaced by dashboard usage (ADR 0016) |
+| S7b / N05 | The privacy notice must say student content is sent to the model provider (Alibaba Cloud) | Consent form and data notice text belong to N05; S7b shows it in the App |
+| N05 | Generative-AI registration and whether a company entity is needed may decide whether a pilot is allowed, and the deployment region | Start early; its answer can change S7a |
 
 ### Now / Next / Later (rolling)
 
@@ -48,15 +88,14 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 
 **Now (next working day, 2–4 items; ▶ marks the first)**
 
-1. ▶ N04 · S5: follow-up question after the deadline, answer handling, auto-archive (F09)
-2. Check the running Alibaba Cloud instances and their cost (read-only)
-3. Rotate the credentials that may be exposed on a Lark page (owner does this)
+1. ▶ N09: owner puts a Qwen key in `.env` and runs the happy path with real WeChat messages (separate chat); the agent then adds WeChat-format samples and fixes what the real run shows
+2. Decide the deployment region (needed before S7a); start N05 compliance advice in parallel because it affects the region
+3. Check the running Alibaba Cloud instances and their cost (read-only)
+4. Rotate the credentials that may be exposed on a Lark page (owner does this)
 
-**Next (about 1–2 weeks):** N04 · S6 (WeChat), S7 (deletion, privacy notice, pilot metrics, deployment); start N05 recruiting and compliance advice; confirm ADR 0008.
+**Next (about 1–2 weeks):** S7a cloud deployment; then S5 follow-up; confirm ADR 0008.
 
-**Deferred by the owner (2026-11-04):** real-model checks (one real notice, `pnpm eval`) wait until the MVP is usable end to end. The first GitHub Actions run was checked by the owner: green.
-
-**Later:** real-model checks once the MVP works end to end; N06 pilot run and report; N07 iPhone native App (start the filing early, see N07).
+**Later:** S6 WeChat adapter; S7b deletion, privacy notice, pilot metrics; N05 recruiting and consent; N06 pilot run and report; N07 iPhone native App (start the filing early, see N07).
 
 **Maybe later (idea pool, not committed):** native App: write task reminders into the phone's own Calendar / Reminders, and (Android only, opt-in) read SMS for pickup codes; details and platform limits in [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md#native-app-phase-ideas-to-carry-forward). Web phase: plain ICS download button if the pilot shows students forget to check the dashboard.
 

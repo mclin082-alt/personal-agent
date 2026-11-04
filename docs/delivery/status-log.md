@@ -4,6 +4,16 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · Plan reordered: happy path first, then deployment
+**Done:** The owner chose a new order: first a real-model happy path (paste real WeChat messages, get proposals, confirm, see the to-do list), then deployment pulled forward, then S5, S6 and the rest. The implementation plan now has N09 (real-model happy path, owner runs it in a separate chat), S7 split into S7a (cloud deployment) and S7b (deletion, privacy notice, pilot metrics), and the order N09 → S7a → S5 → S6 → S7b. Added a "Carried-over items" table to the plan: 30 things later steps depend on that were only in code or chat (model names and parameters, key and endpoint region, WeChat-copied text shape, missing Caddy and web serving, Docker image never built, backups, trustProxy, follow-up clock, free-text replies, WeChat credential key, deletion and files, retention, pilot metrics, provider disclosure). Architecture §12 and §13 synced (design questions 5–8). Checked one happy-path risk with a test: an 8 MB image and four images totalling 32 MB upload fine.
+**Evidence:** Docs only, plus one throwaway upload test (removed). No product code changed.
+**Not done / blocked:** Region decision pending; N09 not run yet; ADR 0008, Alibaba Cloud cost check and Lark credential rotation still pending.
+**Tomorrow:**
+1. ▶ N09: owner runs the happy path with a real key; the agent adds WeChat-format samples and fixes findings
+2. Decide the deployment region; start N05 compliance advice
+3. Check the running Alibaba Cloud instances and their cost (read-only)
+4. Rotate the credentials that may be exposed on a Lark page (owner does this)
+
 ## 2026-11-04 · S4 dashboard and calendar; ADR 0016 merged
 **Done:** Merged the owner's ADR 0016 branch (Web phase without reminders) and renumbered the S3 file-type ADR to [ADR 0017](../decisions/0017-s3-upload-file-types.md). Built N04 · S4 ([record](stage1-s4.md)): `/api/dashboard` (overdue / today / upcoming / no deadline in Shanghai days, proposals to confirm, follow-ups, recently done) and `/api/calendar`; web home page in a Reminders-like list style with summary cards and tick-to-complete with undo, a Calendar-like month view with dots and a day list. No reminders, per ADR 0016.
 **Evidence:** `pnpm check` passes (142 tests: domain 46, server 96); live run with api + worker + mock model on an iPhone 13 viewport with the real clock; one calendar layout bug found and fixed; logs clean.
