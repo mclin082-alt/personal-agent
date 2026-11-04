@@ -26,7 +26,7 @@ How to read it:
 | N06 | Pilot run and report | 2–4 weeks; report on PRD metrics; decide whether to continue and the next stage's scope | Not started; depends on N04, N05 |
 | N07 | iPhone native App | App filing (备案, about one month, start early); reminders F07 / F08 (writing to the system calendar / reminders, local notifications); share menu; review the native-App ideas in [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md#native-app-phase-ideas-to-carry-forward) (incl. Android-only SMS reading) | After the pilot; Android decided after the pilot |
 | N08 | Model usage metering and limits (F13) | `llm_usage` table; per-user daily / weekly caps; per-call limits; global monthly budget breaker; capped users still see their dashboard and follow-ups; tests for isolation and resets ([ADR 0014](../decisions/0014-model-usage-limits.md), [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits)) | **Done** locally in S2 (2026-11-04): metering, daily / weekly caps, breaker, admin usage report; capped students keep the task list and manual tasks (S2-11); the dashboard part passed in S4 (S4-7). See [stage1-s2.md](stage1-s2.md) |
-| N09 | Real-model happy path (added 2026-11-04) | The owner pastes 3–5 real WeChat messages into the Web App with a real Qwen key; each gives a sensible proposal; one `pnpm eval` run recorded with per-kind numbers; model names, parameters and prices confirmed; fixes recorded | **Eval part done** (2026-11-04), owner-run in a Codespace: 21/21 on invented samples with `qwen3.8-max-0902` and with `deepseek-v4.1-flash` (text) + `qwen3.8-omni-flash` (vision); a 30 s timeout problem was fixed with `MODEL_EXTRA_BODY={"enable_thinking":false}`. **Deferred to before the pilot:** real WeChat messages (N09-2), price check, latency numbers. See [stage1-n09.md](stage1-n09.md) |
+| N09 | Real-model happy path (added 2026-11-04) | The owner pastes 3–5 real WeChat messages into the Web App with a real Qwen key; each gives a sensible proposal; one `pnpm eval` run recorded with per-kind numbers; model names, parameters and prices confirmed; fixes recorded | **Eval part done** (2026-11-04), owner-run in a Codespace: 21/21 on invented samples with `qwen3.8-max-0902` and with `deepseek-v4.1-flash` (text) + `qwen3.8-omni-flash` (vision); a 30 s timeout problem was fixed with `MODEL_EXTRA_BODY={"enable_thinking":false}`; latency median 1.2 s, max 3.7 s. **Deferred to before the pilot:** real WeChat messages (N09-2) and the price check. See [stage1-n09.md](stage1-n09.md) |
 
 Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and their cost; rotate the credentials that may be exposed on a Lark page.
 
@@ -43,7 +43,7 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 | S4 | Dashboard (overdue / today / upcoming, pending follow-ups); calendar view. No reminders (ADR 0016) | F06, F14 | **Done** locally (2026-11-04): S4-1 to S4-9 pass, live run with a mock model | [stage1-s4.md](stage1-s4.md) |
 | S5 | Follow-up question, answer handling, auto-archive | F09 | Not started; after N09 and S7a. Open design points in "Carried-over items" | — |
 | S6 | WeChat adapter: QR connect, inbound, reply, disconnect, tested with real accounts | F03, F10 | Not started; record which message types arrive (PDF, merged chat history, mini-program cards; RM01 B was not run). Decide before S6: can a WeChat reply complete confirmation (PRD open question 1) | — |
-| S7a | Cloud deployment, pulled forward (2026-11-04): one host, Docker Compose, HTTPS, web app served, backups, secrets | F12 (pilot use), F11 | Not started; **needs the region decision first** (mainland host: ICP filing; Hong Kong host: check access speed). Checklist in "Carried-over items" | — |
+| S7a | Cloud deployment, pulled forward (2026-11-04): one host, Docker Compose, HTTPS, web app served, backups, secrets | F12 (pilot use), F11 | Not started; **needs the region decision first**: experiment [DR01](../experiments/DR01-deployment-region.md) (Hong Kong candidate, mainland fallback). Checklist in "Carried-over items" | — |
 | S7b | Deletion (messages, tasks, files, connections, account), privacy notice, pilot metrics | F10, F11, F12 | Not started; after S6 | — |
 
 ### Carried-over items (added 2026-11-04)
@@ -53,10 +53,9 @@ Things later steps depend on that were only in code or in conversation, not in a
 | Needed by | Item | Why it matters |
 | --- | --- | --- |
 | S7a | Set the model defaults and settings in the deployment `.env`: `MODEL_NAME=deepseek-v4.1-flash`, `MODEL_VISION_NAME=qwen3.8-omni-flash`, `MODEL_EXTRA_BODY={"enable_thinking":false}` (N09); `config.ts`, `.env.example` and `deploy/compose.yaml` still default to `qwen3.8-flash` / `qwen3-vl-plus` | Without the extra body the Qwen models timed out; the owner's model choice (free quotas end 2026-12-13 and 2026-12-17) is not yet in the defaults |
-| S7a | The deployment host must reach the model endpoint; N09 only proved it from a Codespace outside China | Ties to the region decision |
+| S7a | The deployment host must reach the model endpoint; N09 only proved it from a Codespace outside China | Measured in DR01-3 |
 | Before pilot | Test 3–5 real WeChat pastes (shapes: group notice, merged record, parcel, `[图片]`, screenshot) and record shape and outcome only (N09-2); add invented samples for any failure | 21/21 was on invented samples; real copy formats are unknown |
-| Before pilot | Check real prices (text, vision) in the console and update `MODEL_PRICE_*`; the free quotas hide the cost; run `pnpm admin usage` | The cost model and the ¥3,000 breaker depend on them |
-| Before pilot | Measure latency: run `pnpm eval` (prints median / p90 / max per call) and decide whether the 30 s timeout is right | Run 1 showed multi-second tails; no timing was recorded |
+| Before pilot | Check real prices for `deepseek-v4.1-flash` and `qwen3.8-omni-flash` on the **Bailian console** (we call DeepSeek through DashScope, so DeepSeek's own price page does not apply) and update `MODEL_PRICE_*`; the free quotas hide the cost; run `pnpm admin usage`. Note: one `MODEL_PRICE_*` pair covers both models today, so different text and vision prices need a per-model setting | The cost model and the ¥3,000 breaker depend on them |
 | S7a | Region, domain, HTTPS: no Caddy service or Caddyfile exists; mainland host needs ICP filing | Nothing is reachable from a phone without it; also decides whether the model endpoint is reachable |
 | S7a | Nothing serves the web app: `api` serves only `/api`, `app/web` builds static files | The proxy must serve `app/web/dist` and forward `/api`; not in Compose yet |
 | S7a | The Docker image has never been built (no Docker daemon in the dev container) and CI does not build it; `sharp`, `@napi-rs/canvas` and `pdfjs-dist` must work in `node:22-bookworm-slim` | First deploy may fail; add an image build to CI and run an upload and a scanned-PDF check in the container |
@@ -88,10 +87,10 @@ Things later steps depend on that were only in code or in conversation, not in a
 
 **Now (next working day, 2–4 items; ▶ marks the first)**
 
-1. ▶ Confirm the deployment region for S7a (agent recommended a Hong Kong staging host and measuring speed from mainland phones; owner accepted it) and start N05 compliance advice in parallel, because it can change the region
-2. Check the running Alibaba Cloud instances and their cost (read-only)
-3. Pull this branch in the Codespace and run `pnpm eval` once more to get latency numbers (N09 follow-up)
-4. Rotate the credentials that may be exposed on a Lark page (owner does this)
+1. ▶ Check the running Alibaba Cloud instances and their cost (read-only, owner in the console): is the stopped older Hong Kong ECS usable as the DR01 staging host, and what does it cost
+2. DR01: agent writes `ping.html` and the Caddy setup; owner measures from mainland phones (needs item 1)
+3. Start N05 compliance advice in parallel; its answer can stop DR01
+4. Check model prices on the Bailian console (N09 follow-up); rotate the credentials that may be exposed on a Lark page (owner)
 
 **Next (about 1–2 weeks):** S7a cloud deployment; then S5 follow-up; confirm ADR 0008.
 

@@ -3,7 +3,7 @@
 > Language: English.
 
 Task: N09 in the [implementation plan](implementation-plan.md). Builds on S2 (text), S3 (images, PDFs) and S4 (dashboard), which so far ran only with a scripted / mock model.
-Status: **Eval part done; real-message test and price check deferred** (2026-11-04). The agent's cloud container cannot reach DashScope (its egress proxy refuses both hosts) and has no key, so the owner ran the checks in a GitHub Codespace (outside China) with their own key. Three `pnpm eval` runs on 21 invented samples are recorded below. Real WeChat messages (N09-2) were **not** tested: the owner has none to hand and chose to do it before launch. Real-world accuracy is therefore unverified.
+Status: **Eval and latency done; real-message test and price check deferred** (2026-11-04). The agent's cloud container cannot reach DashScope (its egress proxy refuses both hosts) and has no key, so the owner ran the checks in a GitHub Codespace (outside China) with their own key. Three `pnpm eval` runs on 21 invented samples are recorded below. Real WeChat messages (N09-2) were **not** tested: the owner has none to hand and chose to do it before launch. Real-world accuracy is therefore unverified.
 
 ## Goal
 
@@ -47,19 +47,26 @@ Write only what is safe to keep. For each real message in step 4, one row: the s
 
 ### Results
 
-All runs: owner's Codespace, mainland endpoint `dashscope.aliyuncs.com`, vision model `qwen3.8-omni-flash`, 21 invented samples (4 text, 8 WeChat-shaped, 1 multi-notice, 4 image, 2 PDF text, 2 scanned PDF). The "tokens" figure is input plus output per call, from the saved result files. Latency was **not measured** in these runs (the eval did not time calls yet).
+All runs: owner's Codespace, mainland endpoint `dashscope.aliyuncs.com`, vision model `qwen3.8-omni-flash`, 21 invented samples (4 text, 8 WeChat-shaped, 1 multi-notice, 4 image, 2 PDF text, 2 scanned PDF). The "tokens" figure is input plus output per call, from the saved result files. Runs 1–3 did not time calls; run 4 did.
 
 | Run | Text model | `MODEL_EXTRA_BODY` | Correct | Misses |
 | --- | --- | --- | --- | --- |
 | 1 | `qwen3.8-max-0902` | none | 17/21 | 4 × `timeout` (30 s): p01, w02, w03, w04 |
 | 2 | `qwen3.8-max-0902` | `{"enable_thinking":false}` | 21/21 | none |
 | 3 | `deepseek-v4.1-flash` | `{"enable_thinking":false}` | 21/21 | none (the saved file confirms the text model name) |
+| 4 | `deepseek-v4.1-flash` | `{"enable_thinking":false}` | 21/21 | none; first run with per-call timing |
 
-Per-kind numbers in runs 2 and 3: every kind 1.0 (text 4, WeChat 8, multi 1, image 4, PDF text 2, scanned PDF 2).
+Per-kind numbers in runs 2–4: every kind 1.0 (text 4, WeChat 8, multi 1, image 4, PDF text 2, scanned PDF 2).
 
 Token comparison, same inputs:
 - Run 1 → run 2 (thinking off): input tokens are identical per sample, so the drop is output. Text calls fell by about 45–60% (t01 1241 → 681, w05 1658 → 708); image calls by about 15–50% (i01 1391 → 1185, i04 2211 → 1140). The four run-1 timeouts recorded no tokens.
 - Run 2 → run 3 (DeepSeek instead of Qwen max): text calls about 4–8% fewer tokens (t01 681 → 627, w03 710 → 657). Tokenizers differ, so this is not a clean cost comparison. Image and scanned-PDF rows are identical, as the vision model did not change.
+
+Latency (run 4, Codespace outside China → mainland endpoint): median 1,237 ms, p90 2,699 ms, max 3,718 ms. Text-model calls (DeepSeek) 0.9–1.5 s; vision calls (`qwen3.8-omni-flash`) 2.4–3.7 s for images and about 2.7 s for scanned PDFs. All calls are far below the 30 s timeout, so the timeout stays as it is. A host in Hong Kong or the mainland may be faster; DR01-3 re-measures from the real host.
+
+### Price
+
+Not checked yet. The owner pointed to DeepSeek's own price page, but this app calls DeepSeek **through Alibaba Bailian (DashScope)**, so the price that applies is the one on the Bailian console for `deepseek-v4.1-flash` and `qwen3.8-omni-flash`, which can differ from DeepSeek's own API price. The agent could not open the DeepSeek page (host not allowed in its network). Measured tokens per call from run 4, to multiply by the console price once known: text message about 600–700 tokens, one image about 1,150–1,200, a two-page scanned PDF about 2,500. The eval saves only the total, not the input / output split; `pnpm admin usage` shows the split for real app use.
 
 ### Failures and fixes
 
@@ -75,4 +82,3 @@ Decisions the owner stated: the long-term text model is `deepseek-v4.1-flash` (1
 - The extraction schema holds **one task per message**; a paste with several notices (sample w05) yields one. The prompt does not say which; w05 expects the earliest deadline. Splitting a paste into several proposals is a design change, not part of N09.
 - Prices in config are high-end guesses and the vision price is unchecked ([carried-over items](implementation-plan.md#carried-over-items-added-2026-11-04)).
 - Real WeChat copy formats are unknown; w01–w09 are invented, so 21/21 says the path works, not how accurate it is on real messages. Test 3–5 real pastes before the pilot.
-- Latency is unmeasured; `pnpm eval` now prints per-call time and a median / p90 / max line. Run it once more to get the numbers.

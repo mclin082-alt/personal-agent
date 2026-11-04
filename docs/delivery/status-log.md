@@ -4,6 +4,13 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · N09 latency measured; region experiment DR01 written
+**Done:** Owner ran `pnpm eval` a fourth time with per-call timing: 21/21, median 1.2 s, p90 2.7 s, max 3.7 s (DeepSeek text 0.9–1.5 s, omni vision 2.4–3.7 s); the 30 s timeout stays. Wrote experiment [DR01](../experiments/DR01-deployment-region.md) for the deployment region (Hong Kong candidate, mainland fallback) with success, stop and spending conditions, and registered it in the project map. Reordered Now: instance check first, then DR01, N05 in parallel.
+**Evidence:** Owner-pasted eval output. DR01 is a plan only; nothing measured.
+**Not done / blocked:** Model prices: the owner gave DeepSeek's own price page, but calls go through Bailian, so the Bailian console price applies; the agent could not open the page (host not allowed). Instance check needs the owner's console access.
+**Tomorrow:**
+1. ▶ Owner checks the existing Alibaba Cloud instances and their cost (read-only)
+
 ## 2026-11-04 · N09 eval run with a real model; real messages deferred
 **Done:** Merged `origin/main` into the branch (it was stale). Prepared N09 tooling (`pnpm model:check`, `MODEL_EXTRA_BODY`, nine WeChat-shaped samples w01–w09, per-call timing in `pnpm eval`). The owner ran `pnpm eval` in a GitHub Codespace with their own key (the agent container cannot reach DashScope): run 1 `qwen3.8-max-0902` 17/21 with four 30 s timeouts; run 2 with `MODEL_EXTRA_BODY={"enable_thinking":false}` 21/21 and 45–60% fewer tokens on text calls; run 3 `deepseek-v4.1-flash` (text) + `qwen3.8-omni-flash` (vision) 21/21. Vision on the omni model works for screenshots and scanned PDFs (S3-10 met on invented samples). Found and fixed a gap: `deploy/compose.yaml` did not pass `MODEL_EXTRA_BODY` or `MODEL_BASE_URL` to the containers. Details: [stage1-n09.md](stage1-n09.md).
 **Evidence:** Owner-pasted `pnpm eval` tables and token counts from the three result files. Lint, typecheck and boundaries pass; 36 unit tests pass; the 7 database test files cannot run in the agent container (no PostgreSQL) and fail the same without these changes. Compose file parsed as YAML only (no Docker here).
