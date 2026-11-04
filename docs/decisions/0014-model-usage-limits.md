@@ -3,6 +3,7 @@
 > Language: English.
 
 Date: 2026-11-04. Status: **Accepted** (user confirmed 2026-11-04; limit values are initial and tunable).
+Note 2026-11-04: [ADR 0016](0016-web-phase-dashboard-without-reminders.md) moved reminders to the native App phase; in the Web phase "reminders keep working" reads as "the dashboard, calendar, task list and follow-up keep working" (checked in S2 / S4). The limits themselves are unchanged.
 Related: [PRD v0.2](../product/prd-v0.2.md) F13; [Stage 1 architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits); [research](../research/personal-agent-scale-and-cost.md); [ADR 0013](0013-pilot-invite-and-login.md).
 
 ## Context

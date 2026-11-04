@@ -222,15 +222,15 @@ Every business table has a `user_id`, indexed.
 | `invites` | code_hash, created_by, used_by, expires_at |
 | `sessions` | id_hash, user_id, expires_at |
 | `channel_connections` | user_id, channel (`wechat`), status, credential_ciphertext, external_account_ref, connected_at, disconnected_at |
-| `messages` | user_id, direction (in / out), channel, external_message_id, content_hash, text, received_at |
-| `attachments` | user_id, message_id, storage_key, mime, size |
-| `task_proposals` | user_id, message_id, extracted (JSON), field_confidence (JSON), status (pending / accepted / edited / rejected), target_task_id (when updating an existing task) |
-| `tasks` | user_id, type (submit / attend / collect), title, due_at, location, requirements, state, evidence_level, source_message_id, dedupe_key |
+| `messages` | user_id, seq (insertion order), direction (in / out), channel, external_message_id, content_hash (normalized text plus file hashes), text, status (inbound: received / processing / processed / limited / failed), context_message_id (inbound answer to a question), proposal_id (outbound reply that presents a proposal), created_at |
+| `attachments` | user_id, message_id, kind (image / pdf), mime, size, name (display only), pages, storage_key (random UUID), sha256 (of the original bytes, for dedup), position ([ADR 0017](../decisions/0017-s3-upload-file-types.md)) |
+| `task_proposals` | user_id, message_id (unique), extracted (JSON), field_confidence (JSON), needs_info, question, status (pending / accepted / edited / rejected / duplicate / superseded), target_task_id (when updating an existing task), task_id (created or updated on confirmation), decided_at |
+| `tasks` | user_id, type (submit / attend / collect), title, due_at, location, requirements, state, evidence_level, source_message_id, dedupe_key, open (generated: set while the state is non-terminal), created_at, updated_at. A unique index on (user_id, dedupe_key, open) allows only one open task per key |
 | `task_events` | user_id, task_id, actor (user / system), event, from_state, to_state, at |
 | `reminders` | Native App phase (ADR 0016). user_id, task_id, fire_at, kind (app / push), status (scheduled / sent / cancelled) |
 | `push_subscriptions` | Native App phase (ADR 0016). user_id, endpoint, keys |
 | `pilot_events` | user_id, event, at (no message text) |
-| `llm_usage` | user_id, message_id, model, input_tokens, output_tokens, images, estimated_cost_fen, at (no message text; see §15) |
+| `llm_usage` | user_id, message_id, model, status (started / ok / error), input_tokens, output_tokens, images, estimated_cost_fen, at (no message text; see §15). One row per model call; a message counts once against the caps |
 
 **Dedup (F06):**
 
@@ -268,8 +268,9 @@ interface ChannelAdapter {
 ## 7. Understanding
 
 - Input: message text, images (passed to the model as base64 after downscaling), PDF text (text layer) or, for scanned PDFs, up to 4 page images, message arrival time, user time zone (default Asia/Shanghai). Supported uploads: JPEG / PNG / WebP and PDF up to 5 pages; everything else is rejected at upload ([ADR 0017](../decisions/0017-s3-upload-file-types.md)).
-- Call: `platform/llm` wraps Qwen (including vision) with JSON output; the output is validated with zod, retried once on failure, and if it still fails the reply is "I couldn't understand this, please add detail".
-- Limits: before each call `platform/llm` checks the student's daily / weekly cap and the global monthly budget, and records usage after it (F13, §15).
+- Call: `platform/llm` is an OpenAI-compatible Chat Completions client (DashScope / Qwen by default) with JSON output. Messages with images or scanned-PDF pages use the vision model (`MODEL_VISION_NAME`), everything else the text model (`MODEL_NAME`). The output is validated with zod; the call is retried once if the reply is not valid, and if it still fails the reply is "I couldn't understand this, please add detail" and the message can be reprocessed.
+- Limits: before each call `platform/usage` reserves a slot under the student's daily / weekly cap (serialized per student) and the global monthly budget is checked; usage is recorded after the call (F13, §15). Retries and later calls for the same message do not count again.
+- Follow-up question: when confidence on type, title or deadline is low, the proposal carries one question; the student's next message (within 24 h) is understood together with the earlier notice and replaces that proposal.
 - Rules: relative times ("next Friday") are resolved against the message arrival time; missing fields stay empty, never invented; if any key field's confidence is below the threshold, generate a follow-up question instead of guessing.
 - Evaluation: `app/server/eval/` holds synthetic notice samples (assignments, schedule changes, parcels; text and screenshots), and a script measures extraction accuracy for deadline / place as the baseline for the pilot's "extraction error rate". Samples are synthetic only.
 
@@ -293,28 +294,34 @@ tsconfig.base.json
 app/
   chat/                      # C01 historical asset, untouched, not in the workspace
   web/                       # React + Vite PWA
-    src/pages/               # login, chat, task list, calendar, task detail, settings
-    src/api/                 # type-safe client for the server
+    src/pages/               # AuthPage, ResetPage, DashboardPage (待办), CalendarPage, ChatPage, TaskRow, TaskForm
+    src/api/                 # type-safe client for the server (auth, tasks, health)
   server/
     src/
       main-api.ts            # api process entry
       main-worker.ts         # worker process entry
-      platform/              # config, db, logger (redacting), auth, jobs, storage, llm, errors
+      services.ts            # composition root shared by api, worker and tests
+      app.ts                 # Fastify app and route registration
+      platform/              # config, db (pa_app handle, withUserScope), db-system (pa_system handle),
+                             # logger (redacting), jobs, llm, llm-budget, usage, storage, media, scope
       modules/
-        identity/ inbox/ understanding/ tasks/ reminders/
-        followup/ channels/ privacy/ pilot/ system/
+        identity/ inbox/ understanding/ tasks/ system/      # built (S0-S4)
+        followup/ channels/ privacy/ pilot/                 # planned (S5-S7)
+        reminders/                                          # native App phase (ADR 0016)
           index.ts           # public service (the only entry point)
           routes.ts          # HTTP routes (if any)
           jobs.ts            # background jobs (if any)
           repo.ts            # data access; first parameter is UserScope
           *.test.ts
+      scripts/               # migrate, admin CLI (invite, reset, usage), module boundary check
     db/migrations/
-    eval/                    # extraction quality evaluation (synthetic samples)
-    test/isolation/          # two-user isolation tests
+    eval/                    # extraction evaluation: samples.json, generator, score.ts, run-eval.ts (synthetic samples only)
+    test/                    # integration tests, fake model, fixtures
+    test/isolation/          # two-user isolation harness and tests (RLS discovered from the schema)
 packages/
-  domain/                    # state machine, evidence levels, task types, proposal / API schemas (zod); no IO
+  domain/                    # state machine, evidence levels, task / proposal / attachment / dashboard rules and API schemas (zod); no IO
 deploy/
-  compose.yaml               # postgres, migrate, api, worker (Caddy added in S7)
+  compose.yaml               # postgres, migrate, api, worker, shared uploads volume (Caddy added in S7)
   Dockerfile
 ```
 
@@ -326,14 +333,16 @@ deploy/
 | Isolation tests | Two users; every HTTP route and service is checked to prevent reading or writing the other's messages, tasks, reminders and connections (F01) |
 | Dedup tests | The same notice arriving repeatedly produces one task (F06) |
 | Follow-up job tests | After a worker restart no follow-up or auto-archive is lost or repeated; nothing is asked after completion / cancellation (F09). Reminder tests (F07) move to the native App phase |
-| Extraction evaluation | `eval/` script that records accuracy; a quality baseline, not a CI gate |
+| Extraction evaluation | `pnpm eval` records accuracy per input kind (text, screenshot, text PDF, scanned PDF) on synthetic samples; a quality baseline, not a CI gate. Needs a model key; `--dry` only builds the inputs |
+| Model access in tests | A scripted fake model replaces the network; the HTTP client has its own tests against a recording `fetch` |
 | End-to-end | Playwright: login → send notice → confirm → task appears on the dashboard |
 | Log check | Tests scan log output to confirm no message text, credentials or pickup-code-like text |
 
 ## 11. Deployment
 
 - One cloud host, Docker Compose: PostgreSQL, `api`, `worker`, Caddy (HTTPS).
-- File storage: `platform/storage` abstraction; local disk in development, private object storage or an encrypted volume in deployment.
+- File storage: `platform/storage` abstraction; local disk in development, private object storage or an encrypted volume in deployment. With local disk, the `api` (writes) and the `worker` (reads) must share the same volume (`uploads` in Compose). Files are not encrypted at rest yet.
+- Three database URLs: the table owner (migrations and the job queue), `pa_app` (all user-scoped access) and `pa_system` (allowlisted paths only), see §5 and ADR 0015. Native image / PDF libraries (`sharp`, `@napi-rs/canvas`) must be checked inside the deployment image.
 - The model key lives only in `server` environment variables and never reaches the frontend.
 - **Region to be decided:** a mainland-China host needs ICP filing for the domain, which affects pilot timing; a Hong Kong host needs no filing but access quality from mainland China must be measured. Decide before S7 deployment (PRD open question 3).
 

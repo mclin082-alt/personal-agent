@@ -56,6 +56,13 @@ pnpm check
 
 Run `pnpm dev:worker`, `pnpm dev:api` and `pnpm dev:web` in three terminals, then open <http://localhost:5173>.
 
+Added by S2 and S3 (see their records):
+
+- Model: set `MODEL_API_KEY` in the untracked `.env` (and, if needed, `MODEL_NAME`, `MODEL_VISION_NAME`, `MODEL_BASE_URL`). Without a key, messages are saved but not understood. Never commit the key.
+- Uploaded files go to `STORAGE_DIR` (default `app/server/data/uploads`, git-ignored). The api and the worker must see the same directory.
+- Admin commands: `pnpm admin invite`, `pnpm admin reset <login>`, `pnpm admin usage`.
+- Extraction evaluation: `pnpm eval --dry` (no model) or `pnpm eval` (needs a key); samples are regenerated with `node app/server/eval/make-samples.cjs` (dev container only).
+
 ## Results
 
 Environment: cloud dev container, Node 22.23.4, pnpm 10.28.0, local PostgreSQL 16. Dependency versions were chosen as "stable releases at least two weeks old" and pinned exactly (TypeScript 7.0.2, Fastify 5.12.7, drizzle-orm 0.45.4, pg-boss 12.38.0, zod 4.6.7, React 19.1.10, Vite 8.3.4, vite-plugin-pwa 2.0.0, Vitest 4.1.12, Biome 2.5.15).
