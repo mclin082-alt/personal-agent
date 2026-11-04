@@ -48,6 +48,16 @@ describe('loadConfig', () => {
     }
   });
 
+  it('parses MODEL_EXTRA_BODY as a JSON object and rejects anything else', () => {
+    expect(loadConfig(urls).MODEL_EXTRA_BODY).toBeUndefined();
+    expect(loadConfig({ ...urls, MODEL_EXTRA_BODY: '' }).MODEL_EXTRA_BODY).toBeUndefined();
+    expect(loadConfig({ ...urls, MODEL_EXTRA_BODY: '{"enable_thinking":false}' }).MODEL_EXTRA_BODY).toEqual({
+      enable_thinking: false,
+    });
+    expect(() => loadConfig({ ...urls, MODEL_EXTRA_BODY: '[1]' })).toThrow(/MODEL_EXTRA_BODY/);
+    expect(() => loadConfig({ ...urls, MODEL_EXTRA_BODY: 'not json' })).toThrow(/MODEL_EXTRA_BODY/);
+  });
+
   it('treats an empty MODEL_API_KEY as not set (Compose passes empty strings)', () => {
     expect(loadConfig({ ...urls, MODEL_API_KEY: '' }).MODEL_API_KEY).toBeUndefined();
     expect(loadConfig({ ...urls, MODEL_API_KEY: 'k' }).MODEL_API_KEY).toBe('k');

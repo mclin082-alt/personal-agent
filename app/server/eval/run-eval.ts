@@ -1,10 +1,10 @@
 /**
  * Extraction evaluation (architecture §7, ADR 0017). Synthetic samples only.
  *
- *   pnpm eval          # calls the configured model (needs MODEL_API_KEY); ~12 calls
+ *   pnpm eval          # calls the configured model (needs MODEL_API_KEY); ~21 calls
  *   pnpm eval --dry    # builds every model input without calling a model
  *
- * Results are printed per input kind (text, image, PDF text, scanned PDF) and written to
+ * Results are printed per input kind (text, WeChat-shaped text, several notices in one paste, image, PDF text, scanned PDF) and written to
  * eval/results/<time>.json (git-ignored). Model calls here are not metered per student.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ import { loadConfig } from '../src/platform/config.ts';
 import { createOpenAiCompatibleClient } from '../src/platform/llm.ts';
 import { type Expected, type Score, scoreDraft, summarize } from './score.ts';
 
-type Kind = 'text' | 'image' | 'pdf-text' | 'pdf-scan';
+type Kind = 'text' | 'wechat' | 'wechat-multi' | 'image' | 'pdf-text' | 'pdf-scan';
 interface Sample {
   readonly id: string;
   readonly input: Kind;
@@ -44,6 +44,7 @@ const client = (model: string) =>
     apiKey: config.MODEL_API_KEY ?? '',
     model,
     timeoutMs: config.MODEL_TIMEOUT_MS,
+    ...(config.MODEL_EXTRA_BODY ? { extraBody: config.MODEL_EXTRA_BODY } : {}),
   });
 const textModel = client(config.MODEL_NAME);
 const visionModel = client(config.MODEL_VISION_NAME);
@@ -101,7 +102,7 @@ for (const s of spec.samples) {
 }
 
 if (!dry) {
-  const kinds: Kind[] = ['text', 'image', 'pdf-text', 'pdf-scan'];
+  const kinds: Kind[] = ['text', 'wechat', 'wechat-multi', 'image', 'pdf-text', 'pdf-scan'];
   const summary = Object.fromEntries([
     ...kinds.map((k) => [k, summarize(rows.filter((r) => r.kind === k).map((r) => r.score))]),
     ['all', summarize(rows.map((r) => r.score))],

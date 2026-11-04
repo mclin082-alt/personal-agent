@@ -26,7 +26,7 @@ How to read it:
 | N06 | Pilot run and report | 2–4 weeks; report on PRD metrics; decide whether to continue and the next stage's scope | Not started; depends on N04, N05 |
 | N07 | iPhone native App | App filing (备案, about one month, start early); reminders F07 / F08 (writing to the system calendar / reminders, local notifications); share menu; review the native-App ideas in [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md#native-app-phase-ideas-to-carry-forward) (incl. Android-only SMS reading) | After the pilot; Android decided after the pilot |
 | N08 | Model usage metering and limits (F13) | `llm_usage` table; per-user daily / weekly caps; per-call limits; global monthly budget breaker; capped users still see their dashboard and follow-ups; tests for isolation and resets ([ADR 0014](../decisions/0014-model-usage-limits.md), [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits)) | **Done** locally in S2 (2026-11-04): metering, daily / weekly caps, breaker, admin usage report; capped students keep the task list and manual tasks (S2-11); the dashboard part passed in S4 (S4-7). See [stage1-s2.md](stage1-s2.md) |
-| N09 | Real-model happy path (added 2026-11-04) | The owner pastes 3–5 real WeChat messages into the Web App with a real Qwen key; each gives a sensible proposal; one `pnpm eval` run recorded with per-kind numbers; model names, parameters and prices confirmed; fixes recorded | **Next.** Owner runs it in a separate chat; the agent adds WeChat-format samples and fixes what it finds. See "Carried-over items" below for what to check |
+| N09 | Real-model happy path (added 2026-11-04) | The owner pastes 3–5 real WeChat messages into the Web App with a real Qwen key; each gives a sensible proposal; one `pnpm eval` run recorded with per-kind numbers; model names, parameters and prices confirmed; fixes recorded | **In progress** (2026-11-04): tooling and WeChat-shaped samples prepared; **real run not done** (the agent container cannot reach DashScope). Owner runs steps 1–5 of [stage1-n09.md](stage1-n09.md); the agent then fixes what it finds. See "Carried-over items" below for what to check |
 
 Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and their cost; rotate the credentials that may be exposed on a Lark page.
 
@@ -88,7 +88,7 @@ Things later steps depend on that were only in code or in conversation, not in a
 
 **Now (next working day, 2–4 items; ▶ marks the first)**
 
-1. ▶ N09: owner puts a Qwen key in `.env` and runs the happy path with real WeChat messages (separate chat); the agent then adds WeChat-format samples and fixes what the real run shows
+1. ▶ N09: owner puts a Qwen key in `.env`, then runs `pnpm model:check`, `pnpm eval` and the Web App happy path with real WeChat messages ([steps](stage1-n09.md#steps-for-the-owner)); the agent fixes what the real run shows
 2. Decide the deployment region (needed before S7a); start N05 compliance advice in parallel because it affects the region
 3. Check the running Alibaba Cloud instances and their cost (read-only)
 4. Rotate the credentials that may be exposed on a Lark page (owner does this)

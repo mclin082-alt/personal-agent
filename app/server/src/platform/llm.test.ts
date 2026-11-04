@@ -96,6 +96,23 @@ describe('OpenAI-compatible client', () => {
     ]);
   });
 
+  it('merges extraBody but never lets it replace the fields the client sets', async () => {
+    const r = recorder(() => ok({ choices: [{ message: { content: '{}' } }] }));
+    const client = createOpenAiCompatibleClient({
+      baseUrl: 'https://example.test/v1',
+      apiKey: 'k',
+      model: 'real-model',
+      timeoutMs: 1_000,
+      extraBody: { enable_thinking: false, model: 'other', temperature: 1 },
+      fetch: r.fetchFn,
+    });
+    await client.complete({ system: 's', user: 'u', maxOutputTokens: 5 });
+    const body = JSON.parse(String(r.calls[0]?.init.body));
+    expect(body.enable_thinking).toBe(false);
+    expect(body.model).toBe('real-model');
+    expect(body.temperature).toBe(0);
+  });
+
   it('estimates cost in fen', () => {
     expect(estimateCostFen({ inputFenPerMTok: 600, outputFenPerMTok: 2000 }, 3000, 400)).toBeCloseTo(2.6);
   });

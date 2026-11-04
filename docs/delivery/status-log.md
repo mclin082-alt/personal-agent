@@ -4,6 +4,13 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · N09 prepared (real run not done)
+**Done:** Merged `origin/main` into the branch (it was stale). Prepared N09 without a real model: `pnpm model:check` (confirms model names and JSON mode in about 3 calls), `MODEL_EXTRA_BODY` (fix a model-specific request field from `.env`), nine WeChat-shaped eval samples (w01–w09, invented) with new `wechat` / `wechat-multi` summary rows, and the N09 record with acceptance criteria, owner steps and a results table ([stage1-n09.md](stage1-n09.md)).
+**Evidence:** Lint, typecheck and boundaries pass; 36 unit tests pass (2 new); `pnpm eval --dry` builds all 21 inputs; `model:check` fails cleanly without network. The 7 database test files could not run (no PostgreSQL server in the agent container) and fail identically without the changes.
+**Not done / blocked:** No real model call: the agent container's egress proxy refuses DashScope and there is no key. N09-1 to N09-5 are all "Not run". Region decision, ADR 0008, Alibaba Cloud cost check and Lark credential rotation still pending (owner chose to handle them at the end of the conversation; agent recommendation recorded in chat: Hong Kong staging host, measure speed from mainland phones, start compliance advice in parallel).
+**Tomorrow:**
+1. ▶ N09: owner runs `model:check`, `eval` and the Web App happy path; the agent fixes findings
+
 ## 2026-11-04 · Plan reordered: happy path first, then deployment
 **Done:** The owner chose a new order: first a real-model happy path (paste real WeChat messages, get proposals, confirm, see the to-do list), then deployment pulled forward, then S5, S6 and the rest. The implementation plan now has N09 (real-model happy path, owner runs it in a separate chat), S7 split into S7a (cloud deployment) and S7b (deletion, privacy notice, pilot metrics), and the order N09 → S7a → S5 → S6 → S7b. Added a "Carried-over items" table to the plan: 30 things later steps depend on that were only in code or chat (model names and parameters, key and endpoint region, WeChat-copied text shape, missing Caddy and web serving, Docker image never built, backups, trustProxy, follow-up clock, free-text replies, WeChat credential key, deletion and files, retention, pilot metrics, provider disclosure). Architecture §12 and §13 synced (design questions 5–8). Checked one happy-path risk with a test: an 8 MB image and four images totalling 32 MB upload fine.
 **Evidence:** Docs only, plus one throwaway upload test (removed). No product code changed.

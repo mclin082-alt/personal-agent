@@ -33,7 +33,10 @@ export type ServiceConfig = Pick<
   | 'LLM_DAILY_LIMIT'
   | 'LLM_WEEKLY_LIMIT'
   | 'LLM_MONTHLY_BUDGET_FEN'
-> & { readonly MODEL_API_KEY?: string | undefined };
+> & {
+  readonly MODEL_API_KEY?: string | undefined;
+  readonly MODEL_EXTRA_BODY?: Readonly<Record<string, unknown>> | undefined;
+};
 
 export interface ServiceDeps {
   readonly config: ServiceConfig;
@@ -72,6 +75,7 @@ export function createServices(deps: ServiceDeps): Services {
           apiKey: config.MODEL_API_KEY,
           model,
           timeoutMs: config.MODEL_TIMEOUT_MS,
+          ...(config.MODEL_EXTRA_BODY ? { extraBody: config.MODEL_EXTRA_BODY } : {}),
         })
       : null;
   const llm = deps.llm !== undefined ? deps.llm : client(config.MODEL_NAME);

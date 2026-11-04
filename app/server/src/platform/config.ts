@@ -37,6 +37,29 @@ const configSchema = z.object({
   MODEL_NAME: z.string().min(1).default('qwen3.8-flash'),
   /** Used when a message has images or scanned PDF pages (ADR 0017). */
   MODEL_VISION_NAME: z.string().min(1).default('qwen3-vl-plus'),
+  /**
+   * Optional JSON object merged into every model request, for fields a model needs that this
+   * client does not send (N09), e.g. {"enable_thinking":false}. Cannot replace model, messages,
+   * max_tokens, temperature or response_format.
+   */
+  MODEL_EXTRA_BODY: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v?.trim()) return undefined;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(v);
+      } catch {
+        ctx.addIssue({ code: 'custom', message: 'must be a JSON object' });
+        return z.NEVER;
+      }
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        ctx.addIssue({ code: 'custom', message: 'must be a JSON object' });
+        return z.NEVER;
+      }
+      return parsed as Record<string, unknown>;
+    }),
   MODEL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   MODEL_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4000).default(800),
   /** Price in fen per million tokens, for the cost estimate; defaults are the high end of §15.2. */

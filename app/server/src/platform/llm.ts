@@ -39,6 +39,11 @@ export interface OpenAiCompatibleOptions {
   readonly apiKey: string;
   readonly model: string;
   readonly timeoutMs: number;
+  /**
+   * Extra top-level request fields some models need (for example `enable_thinking: false` on
+   * Qwen3). Applied first, so it can never replace the fields this client sets itself.
+   */
+  readonly extraBody?: Readonly<Record<string, unknown>>;
   readonly fetch?: typeof fetch;
 }
 
@@ -65,6 +70,7 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions): Llm
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${opts.apiKey}` },
           body: JSON.stringify({
+            ...opts.extraBody,
             model: opts.model,
             messages: [
               { role: 'system', content: req.system },
