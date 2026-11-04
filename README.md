@@ -11,7 +11,7 @@
 ## 当前状态（2026-11-03）
 
 - **方向已确定：** 大学生事务助理，自有 App 为主场、微信为输入渠道之一、共享系统、Web 先行。见 [PRD v0.2](docs/product/prd-v0.2.md) 与 [项目地图 §4](docs/project-map.md#4-方向决定2026-11-03)。
-- **下一步：** RM01 提醒与渠道实验、Stage 1 system design。见 [Implementation Plan 当前计划](docs/delivery/implementation-plan.md)。
+- **Next steps:** see the Now list in the [Implementation Plan current plan](docs/delivery/implementation-plan.md) (updated 2026-11-04).
 - **所有计划的状态：** [计划登记表](docs/project-map.md#5-计划登记表)。历次进度原文：[Status Log](docs/delivery/status-log.md)。
 
 ## 从这里开始

@@ -19,13 +19,13 @@ How to read it:
 | ID | Deliverable | Done when | Dependencies / status |
 | --- | --- | --- | --- |
 | N01 | Record the direction decisions | PRD v0.2, ADR 0009–0011, research and the RM01 plan committed; old plans marked with their status | **Done** (2026-11-03, docs only) |
-| N02 | RM01 reminders and channels experiment | Device-level results for parts A–D, including failures and insufficient evidence; ADR 0011 details updated | Not started. A, C, D are needed before S4; B is answered during S6 |
+| N02 | RM01 reminders and channels experiment | Device-level results for parts A–D, including failures and insufficient evidence; ADR 0011 details updated | **Closed without running** (2026-11-04): A, C, D shelved; B not run separately, message types recorded during S6. See [RM01](../experiments/RM01-reminders-and-channels.md), [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md) |
 | N03 | Stage 1 system design | Modules, data model, hosting of multiple WeChat connections, how L01 rules are reused, deployment location; written to design, with ADRs as needed | **Done** (2026-11-03): [Stage 1 architecture](../design/stage1-architecture.md) with 5 diagrams; [ADR 0012](../decisions/0012-stage1-code-architecture.md), [0013](../decisions/0013-pilot-invite-and-login.md), [0014](../decisions/0014-model-usage-limits.md), [0015](../decisions/0015-database-row-level-security.md) Accepted. Deployment region still open (decide before S7) |
-| N04 | Web App MVP | PRD F01–F13 acceptance criteria pass; isolation and dedup checks have evidence | **In progress**: S0 done, S1 next. See the S table below |
+| N04 | Web App MVP | PRD F01–F06 and F09–F14 acceptance criteria pass (F07 / F08 deferred to N07, ADR 0016); isolation and dedup checks have evidence | **In progress**: S0 done, S1 next. See the S table below |
 | N05 | Pilot preparation | Recruit 10–30 students; consent form and data notice; compliance advice (generative-AI registration, whether a company entity is needed) | Not started; can run in parallel |
 | N06 | Pilot run and report | 2–4 weeks; report on PRD metrics; decide whether to continue and the next stage's scope | Not started; depends on N04, N05 |
-| N07 | iPhone native App | App filing (备案, about one month, start early); writing to the system calendar / reminders; share menu | After the pilot; Android decided from N02 results |
-| N08 | Model usage metering and limits (F13) | `llm_usage` table; per-user daily / weekly caps; per-call limits; global monthly budget breaker; capped users still get reminders; tests for isolation and resets ([ADR 0014](../decisions/0014-model-usage-limits.md), [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits)) | Not started; built in S2 with the first model call |
+| N07 | iPhone native App | App filing (备案, about one month, start early); reminders F07 / F08 (writing to the system calendar / reminders, local notifications); share menu; review the native-App ideas in [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md#native-app-phase-ideas-to-carry-forward) (incl. Android-only SMS reading) | After the pilot; Android decided after the pilot |
+| N08 | Model usage metering and limits (F13) | `llm_usage` table; per-user daily / weekly caps; per-call limits; global monthly budget breaker; capped users still see their dashboard and follow-ups; tests for isolation and resets ([ADR 0014](../decisions/0014-model-usage-limits.md), [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits)) | Not started; built in S2 with the first model call |
 
 Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and their cost; rotate the credentials that may be exposed on a Lark page.
 
@@ -37,9 +37,9 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 | S1 | Invite registration; login with phone or email + password; sessions; `UserScope`; PostgreSQL RLS with `pa_app` / `pa_system` roles; two-user isolation test framework | F01, F12 (invite) | **Next.** Decisions ready: [ADR 0013](../decisions/0013-pilot-invite-and-login.md), [ADR 0015](../decisions/0015-database-row-level-security.md) | — |
 | S2 | App sends text → model extraction → proposal → confirm → task list; usage metering and limits (N08) | F02, F04, F05, F06, F13 | Not started | — |
 | S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 | Not started | — |
-| S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 | Not started; needs RM01 A, C, D (N02) | — |
+| S4 | Dashboard (overdue / today / upcoming, pending follow-ups); calendar view. No reminders (ADR 0016) | F06, F14 | Not started | — |
 | S5 | Follow-up question, answer handling, auto-archive | F09 | Not started | — |
-| S6 | WeChat adapter: QR connect, inbound, reply, disconnect, tested with real accounts | F03, F10 | Not started; answers RM01 B. Decide before S6: can a WeChat reply complete confirmation (PRD open question 1) | — |
+| S6 | WeChat adapter: QR connect, inbound, reply, disconnect, tested with real accounts | F03, F10 | Not started; record which message types arrive (PDF, merged chat history, mini-program cards; RM01 B was not run). Decide before S6: can a WeChat reply complete confirmation (PRD open question 1) | — |
 | S7 | Deletion, privacy notice, pilot metrics; cloud deployment | F10, F11, F12 | Not started; decide the deployment region before S7 | — |
 
 ### Now / Next / Later (rolling)
@@ -49,15 +49,14 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 **Now (next working day, 2–4 items; ▶ marks the first)**
 
 1. ▶ N04 · S1: write the S1 acceptance criteria record, then build invite registration, login, sessions, RLS and isolation tests
-2. N02 · RM01: list devices for parts A–D with success and stop conditions
-3. Check the running Alibaba Cloud instances and their cost (read-only)
-4. Rotate the credentials that may be exposed on a Lark page (owner does this)
+2. Check the running Alibaba Cloud instances and their cost (read-only)
+3. Rotate the credentials that may be exposed on a Lark page (owner does this)
 
-**Next (about 1–2 weeks):** N04 · S2 with N08 usage limits; run the N02 device experiments; start N05 recruiting and compliance advice; confirm ADR 0008; check the first GitHub Actions run of the S0 workflow.
+**Next (about 1–2 weeks):** N04 · S2 with N08 usage limits; start N05 recruiting and compliance advice; confirm ADR 0008; check the first GitHub Actions run of the S0 workflow.
 
 **Later:** N04 · S3–S7; N06 pilot run and report; N07 iPhone native App (start the filing early, see N07).
 
-**Maybe later (idea pool, not committed):** none yet.
+**Maybe later (idea pool, not committed):** native App: write task reminders into the phone's own Calendar / Reminders, and (Android only, opt-in) read SMS for pickup codes; details and platform limits in [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md#native-app-phase-ideas-to-carry-forward). Web phase: plain ICS download button if the pilot shows students forget to check the dashboard.
 
 ---
 

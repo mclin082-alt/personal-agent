@@ -7,6 +7,8 @@ Basis: [PRD v0.2](../product/prd-v0.2.md), [ADR 0009](../decisions/0009-shared-s
 
 Scope of this document: how the v0.2 system is meant to be built (modules, data, states, directories, build order). Everything here is a **proposal**; implementation and verification status live in delivery.
 
+**2026-11-04 change ([ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md)):** the Web phase sends no reminders. The `reminders` module (in-App reminders, Web Push, ICS) and the `reminders` / `push_subscriptions` tables move to the native App phase; Stage 1 builds a dashboard instead (PRD F14). The diagrams below still show reminders and have not been redrawn; read the reminder parts as native-App phase.
+
 ## 1. Design principles
 
 1. **One shared system, one codebase, two processes.** A modular monolith: the `api` process serves requests; the `worker` process runs background work (understanding, reminders, follow-up, channel connections). Pilot scale (10–30 people) does not need microservices.
@@ -141,7 +143,7 @@ sequenceDiagram
 | `inbox` | Receives messages from all channels, stores text and attachment references; dedups by content hash; records system replies to form one conversation | F02, F03, F06 |
 | `understanding` | Calls the model to extract task type, deadline, place, requirements and per-field confidence from text / images; generates follow-up questions on low confidence; outputs a `TaskProposal` | F04 |
 | `tasks` | Creates or updates tasks after a proposal is confirmed; list, calendar, edit, postpone, cancel; every change writes `task_events` | F05, F06 |
-| `reminders` | Computes and schedules reminder times; in-App reminders, Web Push; generates ICS calendar files (fixed UID per task) | F07, F08 |
+| `reminders` | **Native App phase, not built in Stage 1 (ADR 0016).** Computes and schedules reminder times; in-App reminders, Web Push; generates ICS calendar files (fixed UID per task) | F07, F08 |
 | `followup` | Asks "Did you finish?" once after the deadline; handles the answer; auto-archives on expiry | F09 |
 | `channels` | `ChannelAdapter` interface; `webapp` and `wechat` implementations; connect, disconnect, encrypted credential storage | F03, F10 |
 | `privacy` | Deletes messages, tasks, connections and account data | F10, F11 |
@@ -225,8 +227,8 @@ Every business table has a `user_id`, indexed.
 | `task_proposals` | user_id, message_id, extracted (JSON), field_confidence (JSON), status (pending / accepted / edited / rejected), target_task_id (when updating an existing task) |
 | `tasks` | user_id, type (submit / attend / collect), title, due_at, location, requirements, state, evidence_level, source_message_id, dedupe_key |
 | `task_events` | user_id, task_id, actor (user / system), event, from_state, to_state, at |
-| `reminders` | user_id, task_id, fire_at, kind (app / push), status (scheduled / sent / cancelled) |
-| `push_subscriptions` | user_id, endpoint, keys |
+| `reminders` | Native App phase (ADR 0016). user_id, task_id, fire_at, kind (app / push), status (scheduled / sent / cancelled) |
+| `push_subscriptions` | Native App phase (ADR 0016). user_id, endpoint, keys |
 | `pilot_events` | user_id, event, at (no message text) |
 | `llm_usage` | user_id, message_id, model, input_tokens, output_tokens, images, estimated_cost_fen, at (no message text; see §15) |
 
@@ -259,7 +261,7 @@ interface ChannelAdapter {
   - **One connection per student (like a login session):** run a connection manager in `worker` that keeps a receive loop for each `channel_connections` row, reconnects on drop, and marks the connection as needing a new QR scan when it expires.
   - **One bot identity, messages carry the sender:** expose a webhook route in `api`.
 - Either way, the other modules only see `InboundMessage` and are unaffected.
-- Real WeChat behavior is tested with real accounts during the MVP build (S6), with results recorded in [RM01](../experiments/RM01-reminders-and-channels.md) part B; no separate prototype outside the system.
+- Real WeChat behavior is tested with real accounts during the MVP build (S6), recording which message types arrive (PDF, merged chat history, mini-program cards) in the S6 delivery record; [RM01](../experiments/RM01-reminders-and-channels.md) part B was not run separately. No separate prototype outside the system.
 - Credentials are stored only as ciphertext in `channel_connections`; decryption happens only inside the adapter; they never enter the model, logs or job payloads.
 - WeChat is used only for receiving and immediate replies; reminders do not depend on WeChat push (ADR 0010, 0011).
 
@@ -273,6 +275,9 @@ interface ChannelAdapter {
 
 ## 8. Reminders and follow-up
 
+**Stage 1 builds only the dashboard and follow-up below; the reminder bullets (scheduling of reminders, in-App reminders, Web Push, ICS) are native App phase ([ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md)). The durable job queue is still needed in Stage 1 for follow-up and auto-archive (F09).**
+
+- Dashboard (Stage 1, F14): the App's home page lists the student's open tasks as overdue, due today and upcoming, plus pending "Did you finish?" questions. It is a read view over `tasks` and `task_proposals`; no new table.
 - Scheduling: a durable PostgreSQL-backed job queue; the `reminders` table is the source of truth and the queue only wakes up at the due time; nothing is lost or double-sent across restarts (status is checked before sending).
 - In-App reminders: shown in the task list and conversation.
 - Web Push: iPhone home-screen Web App as the second channel (validated by RM01 C).
@@ -320,9 +325,9 @@ deploy/
 | `domain` unit tests | All legal / illegal state transitions; terminal states stop reminders; the model cannot be an actor |
 | Isolation tests | Two users; every HTTP route and service is checked to prevent reading or writing the other's messages, tasks, reminders and connections (F01) |
 | Dedup tests | The same notice arriving repeatedly produces one task (F06) |
-| Reminder tests | After a worker restart nothing is lost or re-sent; nothing is sent after completion / cancellation (F07) |
+| Follow-up job tests | After a worker restart no follow-up or auto-archive is lost or repeated; nothing is asked after completion / cancellation (F09). Reminder tests (F07) move to the native App phase |
 | Extraction evaluation | `eval/` script that records accuracy; a quality baseline, not a CI gate |
-| End-to-end | Playwright: login → send notice → confirm → task appears → download ICS |
+| End-to-end | Playwright: login → send notice → confirm → task appears on the dashboard |
 | Log check | Tests scan log output to confirm no message text, credentials or pickup-code-like text |
 
 ## 11. Deployment
@@ -344,9 +349,9 @@ This table defines order and content only. The status of each step is tracked in
 | S1 | Invite registration, login, sessions, `UserScope`; PostgreSQL RLS and database roles; isolation test framework | F01, F12 (invite) |
 | S2 | App sends text → model extraction → proposal → confirm → task list; usage metering and limits | F02, F04, F05, F06, F13 |
 | S3 | Image and file upload; vision extraction; extraction evaluation script | F02, F04, F11 |
-| S4 | Calendar view; reminder scheduling; ICS; Web Push | F06, F07, F08 |
+| S4 | Dashboard (overdue / today / upcoming, pending follow-ups); calendar view. No reminders (ADR 0016) | F06, F14 |
 | S5 | Follow-up question, answer handling, auto-archive | F09 |
-| S6 | WeChat adapter: QR connect, inbound, reply, disconnect (tested with real accounts, results written to RM01 B) | F03, F10 |
+| S6 | WeChat adapter: QR connect, inbound, reply, disconnect (tested with real accounts; record which message types arrive) | F03, F10 |
 | S7 | Deletion, privacy notice, pilot metrics; cloud deployment | F10, F11, F12 |
 
 ## 13. Open items
@@ -425,7 +430,7 @@ People dominate at every one of these scales. The architecture in §11 serves 1,
 - **Per-user caps:** 15 model-processed messages per day (reset 00:00 Asia/Shanghai), 50 per week (reset Monday 00:00). Checked before the call; answers to follow-up questions count.
 - **Per-call limits:** at most 4 images per message, images downscaled before upload, text truncated, output tokens capped, at most one retry.
 - **Global breaker:** sum of `estimated_cost_fen` for the month; at the configured budget (¥3,000 for the pilot) new model calls stop for everyone and the owner is alerted.
-- **When capped:** the message is saved with status "not processed (limit)"; the reply states the limit and reset time; the student can add the task by hand or reprocess the message after the reset. Reminders, ICS, task list and follow-up do not call the model and are unaffected.
+- **When capped:** the message is saved with status "not processed (limit)"; the reply states the limit and reset time; the student can add the task by hand or reprocess the message after the reset. Dashboard, task list and follow-up (and, in the native App phase, reminders) do not call the model and are unaffected.
 - **Worst case with these values:** about ¥11 per user per month in model cost; about ¥330 per month for a 30-student pilot.
 
 All limit values are configuration, revisited with pilot data (ADR 0014).

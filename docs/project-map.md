@@ -17,6 +17,8 @@
 
 **当前方向：** 面向中国大学生的 Muse 式事务助理。自有 App 为主场，微信是输入渠道之一；共享系统、自建精简系统；手机 Web 先行，提醒使用手机自带日历 / 提醒能力。见 [PRD v0.2](product/prd-v0.2.md)。
 
+**Update 2026-11-04:** the Web phase is a dashboard with no reminders; reminders come with the native App ([ADR 0016](decisions/0016-web-phase-dashboard-without-reminders.md)).
+
 ## 2. 六个阶段
 
 | # | 日期 | 阶段 | 当时要回答的问题 | 结果 | 主要文件 |
@@ -67,7 +69,7 @@
 | Q2 | 首批用户的架构 | 一个共享系统；每用户独立环境留作后续分层 | [ADR 0009](decisions/0009-shared-system-first.md) |
 | Q3 | 底座 | 自建精简系统（AI coding agent 编写），复用 L01 等已验证资产；Hermes 作为本人助理与参考 | [ADR 0009](decisions/0009-shared-system-first.md) |
 | Q4 | 渠道 | 自有 App 为主场；微信官方 AI 渠道是输入之一，消息进同一收件箱；系统自动处理，不做人工审核 | [ADR 0010](decisions/0010-wechat-as-one-channel.md) |
-| Q5 | 平台与提醒 | 手机 Web 先行 → pilot 后 iPhone App → Android 待定；提醒用手机自带日历 / 提醒事项 / 闹钟的副本 | [ADR 0011](decisions/0011-web-first-and-phone-native-reminders.md) |
+| Q5 | 平台与提醒 | 手机 Web 先行 → pilot 后 iPhone App → Android 待定；提醒用手机自带日历 / 提醒事项 / 闹钟的副本。2026-11-04: Web phase has no reminders; reminders start with the native App | [ADR 0011](decisions/0011-web-first-and-phone-native-reminders.md)、[ADR 0016](decisions/0016-web-phase-dashboard-without-reminders.md) |
 
 仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。
 
@@ -77,7 +79,7 @@
 
 | 计划 | 状态 | 替代者 | 相关文档 | 相关代码 |
 | --- | --- | --- | --- | --- |
-| **学生事务助理 v0.2** | **当前** | — | [PRD v0.2](product/prd-v0.2.md)、[ADR 0009](decisions/0009-shared-system-first.md)–[0011](decisions/0011-web-first-and-phone-native-reminders.md)、[Stage 1 架构](design/stage1-architecture.md) 与 [ADR 0012](decisions/0012-stage1-code-architecture.md)（Accepted）、[RM01](experiments/RM01-reminders-and-channels.md)、[research](research/china-app-filing-and-notifications.md)、[ADR 0013](decisions/0013-pilot-invite-and-login.md)、[ADR 0014](decisions/0014-model-usage-limits.md)、[ADR 0015](decisions/0015-database-row-level-security.md)、[S0](delivery/stage1-s0.md)、[Implementation Plan 顶部](delivery/implementation-plan.md) | `app/web/`、`app/server/`、`packages/domain/`、`deploy/` |
+| **学生事务助理 v0.2** | **当前** | — | [PRD v0.2](product/prd-v0.2.md)、[ADR 0009](decisions/0009-shared-system-first.md)–[0011](decisions/0011-web-first-and-phone-native-reminders.md)、[Stage 1 架构](design/stage1-architecture.md) 与 [ADR 0012](decisions/0012-stage1-code-architecture.md)（Accepted）、[RM01](experiments/RM01-reminders-and-channels.md)、[research](research/china-app-filing-and-notifications.md)、[ADR 0013](decisions/0013-pilot-invite-and-login.md)、[ADR 0014](decisions/0014-model-usage-limits.md)、[ADR 0015](decisions/0015-database-row-level-security.md)、[ADR 0016](decisions/0016-web-phase-dashboard-without-reminders.md)、[S0](delivery/stage1-s0.md)、[Implementation Plan 顶部](delivery/implementation-plan.md) | `app/web/`、`app/server/`、`packages/domain/`、`deploy/` |
 | 瑞幸 v0.1（PRD v0.1、P01–P10、D / R / V 任务） | Superseded | PRD v0.2 | [PRD v0.1](product/prd-v0.1.md)、[技术设计](design/technical-design.md)、[ADR 0001](decisions/0001-agent-foundation.md)、[R01](experiments/R01-connection.md)、[D01](delivery/foundation-d01.md) | `scripts/foundation/`、`scripts/connection/` |
 | C01 云端聊天 | 已完成（历史资产） | — | [C01](delivery/cloud-chat-c01.md)、[ADR 0002 · cloud chat](decisions/0002-cloud-chat-deployment.md) | `app/chat/` |
 | 个人云平台 M0–M4 / L01–L06（每用户环境、1,000 / 20） | Superseded（L01 规则复用） | ADR 0009 | [System Architecture](design/system-architecture.md)、[ADR 0002](decisions/0002-independent-runtime.md)–[0006](decisions/0006-l01-single-broker-task-contract.md)、[M0](delivery/runtime-m0.md)、[M1](delivery/runtime-m1.md)、[VM01](delivery/personal-vm-vm01.md)、[L01](delivery/task-foundation-l01.md) | `scripts/runtime-m0/`、`scripts/runtime-m1/`、`scripts/personal-vm/` |
@@ -104,10 +106,10 @@
 | LIA-SPIKE01、G1–G5 | LIA 原版验证及其五个 gate | 4 |
 | H01-E01…E07 | Hermes 本地验证各轮 | 5 |
 | HC01–HC04 | 本人云端 Hermes：网页、安卓键盘、iCloud 日历、微信 | 5 |
-| F01–F12 | PRD v0.2 功能需求 | 当前 |
+| F01–F14 | PRD v0.2 功能需求（F07 / F08 deferred to native App） | 当前 |
 | T01–T03 | Submit / Attend / Collect 任务类型 | 当前 |
-| RM01 | 提醒与输入渠道实验 | 当前 |
-| N01–N07 | 当前交付任务（Implementation Plan 顶部） | 当前 |
+| RM01 | 提醒与输入渠道实验（not run; A / C / D shelved 2026-11-04） | 当前 |
+| N01–N08 | 当前交付任务（Implementation Plan 顶部） | 当前 |
 
 注意：`docs/decisions/` 中有两个 ADR 0002（cloud chat 与 independent runtime），是当时编号重复，均保留。
 

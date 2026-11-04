@@ -1,5 +1,7 @@
 # ADR 0011 · Web 优先，提醒使用手机自带能力
 
+> **Status update 2026-11-04: partly superseded by [ADR 0016](0016-web-phase-dashboard-without-reminders.md).** Decision 3 (Web-phase reminders) and the rule "Android decided from RM01" no longer apply: the Web phase sends no reminders and RM01 A / C / D are shelved. Decisions 1 (platform order), 2 (reminder principle) and 4 (native-App reminders) still stand.
+
 日期：2026-11-03。状态：**Accepted**（策略）；具体提醒方式待 [RM01](../experiments/RM01-reminders-and-channels.md) 验证。关联：[PRD v0.2](../product/prd-v0.2.md)、[调研](../research/china-app-filing-and-notifications.md)。
 
 ## Context

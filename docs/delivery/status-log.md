@@ -4,6 +4,15 @@
 
 阶段划分与各编号含义见 [项目地图](../project-map.md)；当前任务状态见 [Implementation Plan](implementation-plan.md)。
 
+## 2026-11-04 · Web phase without reminders; RM01 not run
+**Done:** User decided the Web phase is a dashboard that sends no reminders; reminders (F07, F08) move to the native App (N07). Recorded as [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md), which partly supersedes ADR 0011 and keeps the native-App ideas (writing to the phone's Calendar / Reminders; Android-only, opt-in SMS reading for pickup codes; iOS cannot read SMS). [RM01](../experiments/RM01-reminders-and-channels.md) translated to English: A, C, D shelved without running; B not run separately (owner's prior WeChat agent experience; PDF, merged chat history and mini-program cards still unverified, to be recorded during S6). PRD v0.2: F07 / F08 marked deferred, F14 dashboard added, pilot metric on annoying reminders replaced by dashboard usage. Implementation plan: N02 closed, S4 is now dashboard + calendar, idea pool updated. Architecture, project map, ADR 0010 / 0011 status lines and README pointer synced.
+**Evidence:** Docs only; no code changed and no checks run. The Web App platform limits cited in ADR 0016 are general knowledge, not tested here.
+**Not done / blocked:** S1 not started; first GitHub Actions run of the S0 workflow unchecked; ADR 0008, Alibaba Cloud cost check and Lark credential rotation pending. Architecture diagrams still show reminders (noted in the doc, not redrawn).
+**Tomorrow:**
+1. ▶ N04 · S1: write the S1 acceptance criteria record, then build invite registration, login, sessions, RLS and isolation tests
+2. Check the running Alibaba Cloud instances and their cost (read-only)
+3. Rotate the credentials that may be exposed on a Lark page (owner does this)
+
 ## 2026-11-04 · One plan view and database-level isolation decided
 **Done:** Made the plan structure explicit: one current plan (v0.2); N01–N08 are project tasks; S0–S7 are N04's build steps. Added an S0–S7 status table to the [implementation plan](implementation-plan.md#n04-build-steps-s) and translated its current-plan section to English; architecture §12 now defines order only and points there for status. Corrected the Now list (N03 was still listed first though done). User approved PostgreSQL Row-Level Security: recorded as [ADR 0015](../decisions/0015-database-row-level-security.md) and synced to architecture §5 / §12 / §13, the S0 record, the project map and AGENTS.md.
 **Evidence:** Docs only, per the user's instruction; no code changed and no checks run.
