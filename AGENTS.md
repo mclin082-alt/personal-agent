@@ -12,7 +12,7 @@
 
 - 开工先读 README.md、docs/project-map.md、docs/product/prd-v0.2.md、docs/delivery/implementation-plan.md 顶部「当前计划」；当前任务存在 experiment ledger 时一并阅读。
 - Before reading any document, sync with `main`: run `git fetch origin && git merge --ff-only origin/main` (or merge `origin/main` into your branch if it has commits of its own). Do not plan from a stale copy of the plan.
-- When you finish, say in your report which branch holds the change and whether it is on `origin/main`. Merge into `main` only when the user asks; a fast-forward merge is the default when they do.
+- When you finish, merge your branch into `main` yourself (owner decision, 2026-11-04) if all of these hold: the work is complete; the checks that can run in your environment pass (say which could not run); and `origin/main` is an ancestor of your branch, so the merge is a fast-forward. Push it with `git push origin HEAD:main`. If a fast-forward is not possible or there are conflicts, do not merge, force-push or rewrite history: report it and ask. In your final report say which branch holds the change and whether it is on `origin/main`.
 - 同一时间只有一个当前计划（docs/project-map.md §5 计划登记表）。替代旧计划须新 ADR，并在旧文件顶部加状态行、更新登记表；不改写旧文件正文。不要把 Strategy Brief、Task Catalog 等草稿当作已接受的需求。
 - 进度条目写入 docs/delivery/status-log.md 与 implementation-plan.md，不在 README 顶部追加。
 - 把要求、方案和证据分开；公开文档可用、代码已存在、部署已通过、真实业务已成功是不同状态。
