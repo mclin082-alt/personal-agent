@@ -47,11 +47,13 @@ The products the owner admires (Manus, Muse) separate them the same way: Manus r
 3. **Most wakes need no computer.** Reminders, follow-ups, reading a notice page and calling a service's API run as short jobs on shared workers with per-user state in the database ("light design"). Wake a per-user sandbox only for work that needs a computer (running code, a browser session, files the agent keeps). This is also how Manus works: every task starts in a temporary sandbox; the 24/7 machine is an opt-in paid tier.
 4. **Copy Manus's retention policy as the starting point:** sleep when idle, recycle after N days of sleep, keep only important files across a recycle. The idle cost is then storage, not a running machine.
 
+**Update, second pass (2026-11-05, later).** China service prices were read first-hand ([survey §5b, §8](../research/per-user-environment-survey-2026-11.md#5b-china-sandbox-services-first-hand-prices-second-pass-read-2026-11-05)). Changes to the proposal: (a) sleeping is billed (Tencent and Alibaba about ¥1.5 per GiB per month, memory included), so point 4 (recycle after N days, keep important files in our storage) matters more; (b) our v0.2 tasks need no per-user computer, so the sandbox is for the Muse-style agent that runs code or a browser, not for reminders; (c) self-hosting is postponed (no confirmed KVM hosts, and rent is cheaper at pilot scale). E02 below should rent first.
+
 ## PE01-E02 · Proposed next attempt (not started)
 
 Run one KVM-capable runtime that speaks the E2B protocol, and point the E01 manager at it instead of Docker. Two ways, owner to choose:
 
-- **Rent (no ops):** a trial of Tencent Agent Runtime or PPIO in mainland China; measure pause and resume time, snapshot persistence over a day, and the bill for two users. Needs a cloud account and the owner's approval of any spend.
+- **Rent (no ops), now preferred:** a trial of Tencent Agent Runtime (main) and PPIO (cheap comparison) in mainland China; measure pause and resume time, whether a sandbox paused for 24 h and then 3 days still resumes with its files, and the bill for two users. Needs a cloud account and the owner's approval of any spend.
 - **Self-host:** CubeSandbox or E2B Embed on one host with KVM (a bare-metal or nested-virtualisation instance). Needs the owner to create the host (VM01 showed paid resources must be created by the owner) and a price.
 
 Success: the E01 checks pass on a microVM runtime; resume after a 24 h pause works; measured idle cost per user. Stop: no KVM host or trial within the agreed budget.
