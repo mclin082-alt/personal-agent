@@ -11,6 +11,7 @@
 **Evidence:** Desk reviews and press only; nothing was run. Details in [daily/2026-11-05.md](daily/2026-11-05.md).
 **Not done / blocked:** DR01, S7a (planned, not started); N11 remainder (Luckin agreement, DiDi, Feishu, Meituan food delivery, parcels); carried items (Alibaba Cloud check, Lark credential rotation, ADR 0008, repository visibility).
 **Next:** N12 per-user cloud environment survey, in a new conversation; then DR01 and S7a.
+**Addendum (evening):** N12 first pass: [survey](../research/per-user-environment-survey-2026-11.md) with the Manus sandbox posts read first-hand, and [PE01](../experiments/PE01-per-user-environment.md)-E01 (timer wake of a sleeping per-user container, passed on Docker). Next: PE01-E02 on a KVM runtime, rent or self-host (owner).
 
 ## 2026-11-04 · Day digest (S1–S4 built, first real-model evaluation)
 **Done:** Cost model and usage limits decided (ADR 0014); one plan view and database-level isolation (ADR 0015); Web phase without reminders (ADR 0016); S1 to S4 built locally with a mock model; N09: first real-model evaluation 21/21 after switching "thinking" off; price estimated; deployment-region experiment DR01 written; plan reordered (N09 → S7a → S5 → S6 → S7b). Full time-ordered account: [daily/2026-11-04.md](daily/2026-11-04.md).
