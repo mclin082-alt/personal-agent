@@ -88,9 +88,9 @@ Things later steps depend on that were only in code or in conversation, not in a
 
 **Overwritten as work moves; no history is kept here.** Next and Later show order and confidence, not dates. The day-by-day plan with time estimates is **not kept here**: it lives in the [daily files](daily/README.md) (changed 2026-11-05) so that this file stays stable.
 
-**Now:** see [daily/2026-11-05.md](daily/2026-11-05.md). Aim: decide the deployment region (DR01) and start S7a; N11 and N12 (research, no code) can run alongside when the owner wants them. Update this pointer when the working day changes.
+**Now:** N12, per-user cloud environment survey (owner's choice, 2026-11-05), started in a new conversation. Read first: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md), [Muse standard](../product/muse-standard.md), [system architecture, direction update](../design/system-architecture.md#direction-update-2026-11-05-adr-0018), the N12 row above, and the [desk review of Muse clones](../research/muse-clone-repos-2026-11.md). The day-by-day record is in the [daily files](daily/README.md) (last: [2026-11-05](daily/2026-11-05.md)).
 
-**Next (about 1–2 weeks):** S7a cloud deployment; then S5 follow-up; confirm ADR 0008.
+**Next (about 1–2 weeks):** DR01 deployment region and S7a cloud deployment of the first release; finish N11 (Luckin agreement, DiDi, Feishu, Meituan food delivery, parcels); then S5 follow-up; confirm ADR 0008.
 
 **Later:** S6 WeChat adapter; S7b deletion, privacy notice, pilot metrics; N05 recruiting and consent; N06 pilot run and report; N07 iPhone native App (start the filing early, see N07).
 

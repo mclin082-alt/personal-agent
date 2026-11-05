@@ -6,6 +6,12 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-05 · Day digest (Muse standard, ADR 0018, interface inventory)
+**Done:** Answered the owner's question "why not copy Muse and then find scenarios": wrote the [Muse standard](../product/muse-standard.md) (K1–K7); decided [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) (cloud-resident agent, act through interfaces, no screen operation; first release unchanged); closed [MU01](../experiments/MU01-muse-clone-reuse.md) with the route shelved; N11 interface inventory, two passes plus Luckin's official platform read first-hand ([research](../research/china-service-agent-interfaces.md)); defined N12.
+**Evidence:** Desk reviews and press only; nothing was run. Details in [daily/2026-11-05.md](daily/2026-11-05.md).
+**Not done / blocked:** DR01, S7a (planned, not started); N11 remainder (Luckin agreement, DiDi, Feishu, Meituan food delivery, parcels); carried items (Alibaba Cloud check, Lark credential rotation, ADR 0008, repository visibility).
+**Next:** N12 per-user cloud environment survey, in a new conversation; then DR01 and S7a.
+
 ## 2026-11-04 · Day digest (S1–S4 built, first real-model evaluation)
 **Done:** Cost model and usage limits decided (ADR 0014); one plan view and database-level isolation (ADR 0015); Web phase without reminders (ADR 0016); S1 to S4 built locally with a mock model; N09: first real-model evaluation 21/21 after switching "thinking" off; price estimated; deployment-region experiment DR01 written; plan reordered (N09 → S7a → S5 → S6 → S7b). Full time-ordered account: [daily/2026-11-04.md](daily/2026-11-04.md).
 **Evidence:** Per-session entries below; test counts and eval numbers are in the daily file and the step records.
