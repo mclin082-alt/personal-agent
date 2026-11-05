@@ -34,6 +34,23 @@ Rules:
 2. **Score copies with the yardstick, with the owner's weights** (2026-11-05): K6 cloud computer and K2 works-while-away first; K1, K3, K4, K5 next; multi-user accounts lower (we can build them); "works in China" lowest for the architecture study.
 3. **Look for L2 outside the "Muse clone" world.** Sandbox platforms that run one microVM or container per session (for example E2B, Daytona, or Firecracker / Kata based setups) are built for exactly this layer. Their licences and fit are **not checked yet**.
 
+## How the agent acts: GUI or interfaces (2026-11-05)
+
+Owner's view: operating apps through screenshots and taps (GUI) is a transition. It is slow and token-hungry, and in China the platforms will not allow it. The future is APIs, MCP and agent-to-agent links between a personal agent and merchants' agents.
+
+Evidence found:
+
+- **Platforms block GUI agents.** The first Doubao phone assistant (豆包手机助手, released 2025-12-01) operated WeChat, Taobao and Alipay through the screen. Within about 48 hours those apps triggered risk controls, forced logouts and blocked it. The second-generation phone (nubia NaviX Ultra, on sale 2026-09-16) reportedly no longer reads the screen or taps into those apps; it only connects to apps that offer their own MCP service. Sources: industry press, no platform statement found ([woshipm](https://www.woshipm.com/ai/6306384.html), [woshipm](https://www.woshipm.com/ai/6302872.html), [36kr](https://eu.36kr.com/zh/p/3580978646121604), [lanjinger](https://www.lanjinger.com/d/1785319778550379903)). Amazon also blocked Muse from shopping on its site (press, see [muse-yardstick](muse-yardstick.md)).
+- **Some official interfaces exist.** Amap (高德) runs an official MCP server ([docs](https://lbs.amap.com/api/mcp-server/gettingstarted)). Official Alipay or Meituan agent interfaces for domestic use were **not found** in one search; the MCP projects found were third-party or Alipay+ (international).
+- Our own history agrees: the Luckin route (R01) never placed a real order and never proved account ownership.
+
+Agent view, recorded for the owner to judge:
+
+- Agreed: GUI on someone else's app is not a route to build a product on in China, for ecosystem and compliance reasons more than technical ones. Actions go through interfaces the service owner grants.
+- But the gate is the platform's interest, not the technique. The platforms that block GUI agents will not open APIs to a small third-party agent either; they are building their own agents. So "go through interfaces" moves the question to **which services will connect to us, and why**: long-tail merchants who want customers, services with official MCP servers (Amap), payment through licensed channels, the user's own accounts with real OAuth, and later merchant agents.
+- A cloud browser that **reads** public web pages (school notice pages, course pages) stays useful; it is not the same as driving another company's app. Writing or submitting through someone else's site without an agreement stays out.
+- Effect on the architecture: if actions go through interfaces, the per-user cloud environment is still needed (state, OAuth tokens, background work), but it can be lighter than a full desktop VM.
+
 ## Open questions
 
 - Today's architecture (cloud or device).
