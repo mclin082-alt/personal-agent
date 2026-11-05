@@ -89,7 +89,7 @@
 | Hermes 多用户底座（E01–E07） | 不作为底座；保留参考 | ADR 0009 | [Hermes ledger](experiments/Hermes-reuse.md)、[交付](delivery/hermes-reuse-spike.md) | `scripts/hermes-reuse/`、`scripts/hermes-portal/` |
 | 本人云端 Hermes（HC01–HC04） | 进行中（个人使用，非产品） | — | [Hermes cloud](delivery/hermes-cloud.md)、[ADR 0007](decisions/0007-personal-hermes-cloud-access.md) | `scripts/hermes-cloud/` |
 | Strategy Brief 建议 | 部分采纳 | ADR 0009–0011 | [Brief](product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md) | — |
-| Repo / Lark 分工 | Proposed | — | [ADR 0008](decisions/0008-repo-lark-boundary.md) | — |
+| Repo / Lark 分工 | Proposed | — | [ADR 0008](decisions/0008-repo-lark-boundary.md); revised proposal [ADR 0020](decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md) | — |
 
 ## 6. 编号速查
 
