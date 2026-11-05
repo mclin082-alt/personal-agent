@@ -316,6 +316,10 @@ Input capture and display, the user's own confirmation (login codes, payment, ap
 
 Requirements: one persistent environment per user; isolated from others; woken by schedule or event; affordable when idle. Candidates to compare: full VM (the earlier VM01 design), microVM (reported for Claude Duet), container with a sandbox runtime, a rented managed-agent service, and a lighter "state plus short-lived workers" design where the long-lived part is data and a scheduler, and compute starts only when there is work. With actions going through interfaces and no screen operation (ADR 0018), a desktop is probably not needed, which makes the lighter forms realistic. Not decided.
 
+Where to look for L2: **not in the Muse clones** (they lack this layer or rent it, see the [desk review](../research/muse-clone-repos-2026-11.md)). Open-source platforms built to run one isolated sandbox per user or session are the natural source, for example E2B, Daytona, and setups built on Firecracker or Kata Containers. These names come from general knowledge; their licences, maturity, wake-on-schedule support and cost have **not been checked**. That check is the first part of N12.
+
+How heavy the environment must be depends on how the agent acts: if most actions are API or MCP calls and public-page reads, a light sandbox is enough; if many need a full browser, it is heavier. N11 (interface inventory) informs this.
+
 ### How this relates to the first release
 
 The shared system (S0–S4) already has the pieces that belong to L1 (task state machine), L4 (sign-in, row-level isolation) and part of L3 (usage metering and caps, ADR 0014). The first step toward the target is therefore additive: a scheduler that does work when the user is away, and credentials held per user. Neither is designed yet.
