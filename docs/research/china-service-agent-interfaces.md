@@ -63,6 +63,28 @@ The catalogue is a small community compilation (55 services, snapshot 2026-11-02
 
 All three keep payment with the user and put a confirmation before the order, which is also our rule in [AGENTS.md](../../AGENTS.md).
 
+### Luckin: read from the official site (first-hand, 2026-11-05)
+
+Read from the public page `open.lkcoffee.com/mcp` and the JavaScript the page loads, with the session's network set to full access (the earlier blocks were the session's allow-list, now lifted). The user agreements could not be read (see the end of this section). Nothing was logged in to or called.
+
+| Item | What the site says |
+| --- | --- |
+| Offer | "Luckin Coffee MCP service: let AI order a coffee for you". Four tabs: MCP, CLI, Skill, tool documentation. Highlights: one-sentence ordering that chains store and product lookup, "payment is completed after confirmation at the key step", automatic coupon matching, standard MCP, "login stays for one month" |
+| Connection | "Streamable HTTP **remote mode, multi-user independent sessions**" (快速接入 section): one remote endpoint, endpoint pattern `https://<env>.lkcoffee.com/order/user/mcp`; sample prompts such as "get me an iced Americano", "use a coupon" |
+| Login and token | The user logs in on the site with an 11-digit phone number and a 6-digit SMS code (with a captcha), after ticking agreement to the Luckin user agreement and privacy policy. The user then creates or views a **Token** (a validity date is shown) and pastes it into the agent's MCP configuration. The CLI has a separate "authorize Luckin CLI" confirmation. Deleting the Token invalidates it |
+| Warning on the page | "This Token is shared by MCP and CLI and is **bound to your Luckin account session**. Never leak or share it, to avoid loss; if leaked, delete it immediately." |
+| Eight tools | `queryShopList`, `searchProductForMcp`, `switchProduct` (change drink options), `queryProductDetailInfo`, **`previewOrder`**, **`createOrder`**, `queryOrderDetailInfo`, `cancelOrder`. Preview comes before create, so a confirmation can be bound to the exact order content |
+| Payment | `createOrder` returns a WeChat Pay link and a payment QR code and a `needPay` flag. The user pays; the agent does not hold payment |
+| Clients named on the page | OpenClaw, Hermes, Huawei CodeArts, Qoder, Kimi Code (import the Skill zip) and others; an official "My Coffee" Skill package is offered |
+| Not on the page | Rate limits, quotas, a developer agreement, rules for third-party products, fees. The only legal links are the ordinary consumer **Luckin user agreement** and **privacy policy** at `m.lkcoffee.com`, which load their text through the app's own interface; the agent did not call that interface. |
+
+What this settles and what it does not:
+
+- **Settled:** the service is built for many users with independent sessions on one remote endpoint, and the order flow has a preview step and user-paid payment. That matches our rules.
+- **The access model is a personal token the user copies by hand,** valid about a month, tied to the user's login by SMS. There is no OAuth-style authorization flow and no developer registration. The student would have to log in, copy a token and paste it into our product every month.
+- **The page tells the user not to share the token.** Whether a product that stores the user's token in the user's own environment, with the user's knowledge, is "sharing" is a question for Luckin, not for this note. A shared server holding many students' tokens is closer to what the warning forbids.
+- **Open:** the two agreements' wording on automated use and on third parties. The owner can open them in a browser and paste the sections on automated access, account use by others, and third-party tools. Contacting Luckin to ask is the owner's call (project rule: no contact with brands without explicit instruction).
+
 ### Still not answered (and why)
 
-The question that decides whether we can build on this, **whether a third-party product may hold many users' tokens and act for them**, is still open. The vendors' own pages (open.lkcoffee.com, mcp.didichuxing.com, feishu.cn and the press sites above) cannot be opened from this session; only search extracts were read. To answer it: allow those hosts in the session's network settings, or paste the terms or developer agreement. Also open: Meituan food delivery, WeChat mini programs for third parties, and a parcel-collection interface.
+The question that decides whether we can build on this, **whether a third-party product may hold many users' tokens and act for them**, is still open. For Luckin the official site was read first-hand (section above) and does not answer it; the agreements are still unread. For DiDi, Feishu and the press sites only search extracts were read (the session's network was restricted when those were tried; they can be retried now). To answer it: allow those hosts in the session's network settings, or paste the terms or developer agreement. Also open: Meituan food delivery, WeChat mini programs for third parties, and a parcel-collection interface.
