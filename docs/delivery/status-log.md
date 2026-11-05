@@ -6,6 +6,12 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-06 (after midnight of 11-05) · Direction change: four outward-facing weeks
+**Done:** No code. Reviewed the owner's Feishu plans against the repo: 50+ commits in ten days, no outside user or employer, the direction changed about five times in three days. Decided [ADR 0019](../decisions/0019-outward-first-four-weeks.md): main line is finding a job on agent-product teams, repo frozen to packaging, new ideas to the [parking lot](parking-lot.md), only outside signals change the plan. Daily plans written for [11-06](daily/2026-11-06.md), [11-07](daily/2026-11-07.md), [11-08](daily/2026-11-08.md).
+**Evidence:** Two search rounds on income from agent-related services in China (the search tool cannot see Xianyu or Xiaohongshu); no run or test.
+**Not done / blocked:** DR01, S7a, N11, N12 paused, not changed; needed from the owner: city and limits for the target list, the screen recording, the article platform.
+**Next:** [daily/2026-11-06.md](daily/2026-11-06.md).
+
 ## 2026-11-05 · Day digest (Muse standard, ADR 0018, interface inventory)
 **Done:** Answered the owner's question "why not copy Muse and then find scenarios": wrote the [Muse standard](../product/muse-standard.md) (K1–K7); decided [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) (cloud-resident agent, act through interfaces, no screen operation; first release unchanged); closed [MU01](../experiments/MU01-muse-clone-reuse.md) with the route shelved; N11 interface inventory, two passes plus Luckin's official platform read first-hand ([research](../research/china-service-agent-interfaces.md)); defined N12.
 **Evidence:** Desk reviews and press only; nothing was run. Details in [daily/2026-11-05.md](daily/2026-11-05.md).

@@ -88,9 +88,9 @@ Things later steps depend on that were only in code or in conversation, not in a
 
 **Overwritten as work moves; no history is kept here.** Next and Later show order and confidence, not dates. The day-by-day plan with time estimates is **not kept here**: it lives in the [daily files](daily/README.md) (changed 2026-11-05) so that this file stays stable.
 
-**Now:** DR01 deployment region, then S7a cloud deployment of the first release (unchanged order). N12 is **paused** by the owner (2026-11-05) after its first pass: [survey](../research/per-user-environment-survey-2026-11.md), [PE01](../experiments/PE01-per-user-environment.md)-E01 passed, conclusion in survey section 8 (v0.2 needs no per-user computer; rent a sandbox service later for a Muse-style agent). Resume with PE01-E02 when the owner opens a trial account. The day-by-day record is in the [daily files](daily/README.md) (last: [2026-11-05](daily/2026-11-05.md)).
+**Now (since 2026-11-06, [ADR 0019](../decisions/0019-outward-first-four-weeks.md)):** four outward-facing weeks. The repository is **frozen except for packaging**: a locally runnable happy path, a demo, a one-page README, removing what should not be public. The plan and the numbers to watch are in the [2026-11-06 daily file](daily/2026-11-06.md); new ideas go to the [parking lot](parking-lot.md). DR01, S7a, N11 and N12 are **paused, status unchanged**. N12 first pass: [survey](../research/per-user-environment-survey-2026-11.md), [PE01](../experiments/PE01-per-user-environment.md)-E01 passed. The day-by-day record is in the [daily files](daily/README.md).
 
-**Next (about 1–2 weeks):** DR01 deployment region and S7a cloud deployment of the first release; finish N11 (Luckin agreement, DiDi, Feishu, Meituan food delivery, parcels); then S5 follow-up; confirm ADR 0008.
+**Next (after the review on 2026-12-06, or earlier on an outside signal):** DR01 deployment region and S7a cloud deployment of the first release; finish N11 (Luckin agreement, DiDi, Feishu, Meituan food delivery, parcels); then S5 follow-up; confirm ADR 0008.
 
 **Later:** S6 WeChat adapter; S7b deletion, privacy notice, pilot metrics; N05 recruiting and consent; N06 pilot run and report; N07 iPhone native App (start the filing early, see N07).
 

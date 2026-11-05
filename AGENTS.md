@@ -37,6 +37,8 @@ Owner decision 2026-11-05. Every working day has one file, `docs/delivery/daily/
 - **At the end of the day or when the owner says to wrap up**: run `pnpm log:day <date> --write` to refresh the generated commit table, write the Review (planned vs actual, what moved, surprises, open questions), add one short digest entry to `status-log.md` linking to the daily file, and update the Now / Next / Later pointer in implementation-plan.md.
 - Task status (N, S) is still changed only in implementation-plan.md; the daily file links to it and never holds the only copy of a status.
 
+- **Outside signal rule (ADR 0019, 2026-11-06):** while ADR 0019 is in force (to 2026-12-06), do not start research or repository work because the owner raised a new idea. Write it to docs/delivery/parking-lot.md, ask what outside signal triggered it (an interview, a user, a payment, a reply), and continue the current daily plan. The repository is frozen except for packaging.
+
 ## 目录职责
 
 - `product/`：产品问题、范围、需求与验收条件。

@@ -71,6 +71,7 @@
 | Q4 | 渠道 | 自有 App 为主场；微信官方 AI 渠道是输入之一，消息进同一收件箱；系统自动处理，不做人工审核 | [ADR 0010](decisions/0010-wechat-as-one-channel.md) |
 | Q5 | 平台与提醒 | 手机 Web 先行 → pilot 后 iPhone App → Android 待定；提醒用手机自带日历 / 提醒事项 / 闹钟的副本。2026-11-04: Web phase has no reminders; reminders start with the native App | [ADR 0011](decisions/0011-web-first-and-phone-native-reminders.md)、[ADR 0016](decisions/0016-web-phase-dashboard-without-reminders.md) |
 | Q6 | 长期形态（2026-11-05） | 云端驻留的 agent，而非用户设备上的 agent；通过接口行动，不用 GUI 操作第三方 App；首版计划不变 | [ADR 0018](decisions/0018-cloud-resident-agent-no-gui.md)、[Muse standard](product/muse-standard.md) |
+| Q7 | 工作模式（2026-11-06） | 四周对外优先：以求职为主线，仓库冻结为作品包装；新想法进 parking lot | [ADR 0019](decisions/0019-outward-first-four-weeks.md)、[parking lot](delivery/parking-lot.md) |
 
 仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。
 
