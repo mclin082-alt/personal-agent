@@ -2,9 +2,9 @@
 
 > Language: English. See the language rule in [AGENTS.md](../../AGENTS.md).
 
-Opened: 2026-11-05 (Asia/Shanghai working day 2026-11-04). Requested by the owner. Result: **Attempt 0 passed (desk review); Attempt 0b (similarity check, 2026-11-05) changed the first candidate from nanoMuse to chyroc/open-muse; Attempt 1 waits for the owner's choice**. Route: **candidate**, not adopted.
+Opened: 2026-11-05 (Asia/Shanghai working day 2026-11-04). Requested by the owner. Result: **Attempts 0 and 0b (desk reviews) done; Attempt 1 cancelled before running (2026-11-05); no candidate met the gate**. Route disposition: **shelved** (see Re-scope below).
 
-Yardstick: [What makes Muse "Muse"](../research/muse-yardstick.md) (K1–K7, added 2026-11-05) · Related: [ADR 0009 shared system first](../decisions/0009-shared-system-first.md) (current route; this experiment can only change it through a new ADR) · [Meta Muse architecture research](../research/meta-muse-architecture.md) · [repo shortlist 2026-10-29](../research/personal-agent-repo-shortlist-2026-10-29.md) · earlier reuse attempts: [LIA](LIA-reuse.md), [Hermes](Hermes-reuse.md), [VM01](VM01-personal-vm.md).
+Standard: [Muse standard](../product/muse-standard.md) (K1–K7) · Decision that re-scoped this experiment: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) · Related: [ADR 0009 shared system first](../decisions/0009-shared-system-first.md) (current route; this experiment can only change it through a new ADR) · [Meta Muse architecture research](../research/meta-muse-architecture.md) · [repo shortlist 2026-10-29](../research/personal-agent-repo-shortlist-2026-10-29.md) · earlier reuse attempts: [LIA](LIA-reuse.md), [Hermes](Hermes-reuse.md), [VM01](VM01-personal-vm.md).
 
 ## Why this experiment exists
 
@@ -41,73 +41,24 @@ Starting from **nanoMuse** (the closest public Muse clone found on 2026-11-05), 
 - One working day of agent time; about one hour of owner time (Codespace, model key, one phone check).
 - At most 80 model calls, at most ¥10 of model spend. Invented data only: no real WeChat contacts, no real school accounts, no real messages sent to anyone.
 - No new cloud servers. Runs in the owner's Codespace (this agent's container has no Docker daemon and cannot reach the model providers; checked 2026-11-05).
-- The current plan (DR01, S7a) **pauses** for that day; it is not replaced. If MU01 passes, adoption needs a new ADR that supersedes ADR 0009 and a decision on what happens to the S0–S4 code.
+- (Superseded by Re-scope: the current plan does not pause.) The current plan (DR01, S7a) **pauses** for that day; it is not replaced. If MU01 passes, adoption needs a new ADR that supersedes ADR 0009 and a decision on what happens to the S0–S4 code.
 
-## Attempt 0 · Desk review of candidates (2026-11-05) · Result: passed
+## Attempt 0 · Desk review of candidates (2026-11-05) · Result: done
 
-Done by reading public pages and the cloned source (pinned commits below). Nothing was run.
+Read public pages and cloned source (nanoMuse `57f5c5a`, CopilotKit/OpenMuse `a4944f4`, open-instinct, personal-agent-computer). Nothing was run. The tables and sources moved to [Open-source copies of Muse: desk review](../research/muse-clone-repos-2026-11.md) (part A) because a desk review is evidence, not an experiment attempt. Outcome at the time: nanoMuse chosen as the first candidate to run.
 
-| Candidate | How close to Muse | Multi-user | Works for China | License | Verdict |
-| --- | --- | --- | --- | --- | --- |
-| [nanoMuse](https://github.com/nano-muse/nanoMuse) `57f5c5a` (2026-11-04), v1.0.9 | Explicitly copies Muse: a **Sentinel** gate before every tool (risk levels, approval cards, audit log, taint tracking), a vault that keeps credentials from the model, Markdown memory files, goals and routines that run while the app is closed, phone and computer operation | **Yes, in two ways:** a relay with phone / e-mail sign-up and per-account model allowance; and "nanoMuse Web", a gateway that keeps **one container per signed-in account** with its own volume, sleeps it when idle and wakes it on the next visit (`demo/showcase/gateway/showcase_gateway/accounts.py`) | Strong: Bailian, DeepSeek, Kimi among about 25 providers; Aliyun SMS sign-in for mainland numbers; Feishu, DingTalk, WeCom channels; a Hong Kong deploy file; mirror at nanomuse.cn. **WeChat is not a channel** (only operated on a phone through the screen) | GPL-3.0-or-later | **Test first** |
-| [CopilotKit/OpenMuse](https://github.com/CopilotKit/OpenMuse) `a4944f4` (2026-10-26) | Muse-like product: durable task plans, approvals, browser worker, optional Linux terminal, iOS / Android / web | **No**: one owner with a shared access key; "not a multi-tenant authentication system" | Weak: every deployment needs a CopilotKit Intelligence key (a US hosted service that stores conversations); default models OpenAI / Anthropic / Google; Gmail and Google Calendar only | MIT (the hosted service is not covered) | Second, only if nanoMuse stops on G1 or G2 |
-| [open-instinct](https://github.com/mariagorskikh/open-instinct) | Per-person microVM, agent-to-agent trust tiers, a sign-up gateway that provisions one agent per person | Yes | **No**: built on iMessage, Inkbox, Maritime, Composio and Stripe, none of which serve Chinese students | MIT | Rejected for China; keep as a design reference for per-person provisioning |
-| [vesten-ai/personal-agent-computer](https://github.com/vesten-ai/personal-agent-computer) | One desktop VM per agent (Incus), credentials swapped in at the egress proxy: the closest copy of Muse's VM boundary | No (single admin token) | Neutral (Linux host, any OpenAI-compatible model) | Apache-2.0 | Design reference only; 0 stars, "expect rough edges" |
+## Attempt 0b · How similar to Muse, really? (2026-11-05) · Result: done; first candidate withdrawn
 
-Sources checked 2026-11-05: the four repository pages above; nanoMuse `docs/sentinel.md`, `docs/self-hosting.md`, `docs/web.md`, `cloud/README.md`, `demo/showcase/README.md`; OpenMuse README.
+Prompted by the owner's observation that nanoMuse runs on the user's own devices and works through the screen. The comparison against Muse's defining parts is in part B of the same research note, and the scores against the seven properties are in part C. Outcome: nanoMuse copies Muse's behaviour but not its structure (the agent lives on the user's devices; its cloud mode is a demo that sleeps after 6 hours); chyroc/open-muse is closest in structure, but its core (agent loop, sandbox, memory store) is rented from Volcano Ark Managed Agents and each account brings its own Ark key. No candidate gives a per-user cloud environment that wakes on a schedule as code we could own.
 
-### What changed since the 2026-10-29 shortlist
+## Re-scope · 2026-11-05 · after ADR 0018
 
-On 10-29 nanoMuse was described as "device-local agent + relay; cloud multi-user web deployment unverified". Its source now contains the per-account kept-container gateway and a Hong Kong deployment. That is the main reason the owner's strategy is worth a real test now.
+- The hypothesis and G1–G7 above assumed that starting from a Muse clone gives the owner a Muse-shaped base. Attempts 0 and 0b show no candidate qualifies. The hypothesis is **not confirmed** (insufficient candidates, not a failed run); G1–G7 were never measured.
+- The owner then decided the direction ([ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md)): cloud-resident agent, no screen operation. That removes nanoMuse's main mode, and makes the question "which per-user environment layer to use", not "which clone to adopt".
+- **Disposition: shelved.** Reactivate if a self-hostable project shows a per-user environment that sleeps and wakes on a schedule with the user's devices off (K6 + K2 in the [Muse standard](../product/muse-standard.md)), or if the owner wants a clone run for a specific part (for example nanoMuse's permission gate for L3).
+- What carries on: task **N12** (survey of the environment layer, Implementation Plan) and **N11** (interface inventory). The current plan (DR01, S7a) is **not paused**.
 
-### Risks already visible
-
-- **GPL-3.0.** Running it as a web service does not by itself require publishing our changes (that would be AGPL). Shipping our own Android or iOS app built on it does: the app's source must then be offered under GPL. Our repository is public today, so this may be acceptable; it is the owner's decision.
-- **Moving fast.** About 1,800 changelog lines and releases every few days. Following upstream will cost effort; forking freezes us out of fixes.
-- **Size.** About 135,000 lines of Python (the runtime, relay and gateway), 90,000 of TypeScript, and about 530,000 of Kotlin and Swift for the phone apps, counted in this checkout without built files. Our whole v0.2 system is far smaller. We would be operating a large code base we did not write.
-- **The gateway is labelled a showcase.** "nanoMuse Web" lives under `demo/`. Whether it is meant for production use is a G1 / G2 question.
-- **Phone operation** in the showcase runs on a simulated phone (MobileGym). Operating a student's real WeChat on their own phone is a different and riskier thing; it is not in scope without a separate decision.
-
-## Attempt 0b · How similar to Muse, really? (2026-11-05) · Result: passed; first candidate changed
-
-The owner read nanoMuse and noticed it runs on the user's own devices and acts through the screen (GUI). Asked to check how similar to Muse each candidate really is before running anything. Done by reading source and docs; nothing was run.
-
-### Muse's defining parts (from [our Muse research](../research/meta-muse-architecture.md)) against the candidates
-
-✓ = has it, △ = partly or only in a demo / mocked test, ✗ = does not.
-
-| Muse part | nanoMuse `57f5c5a` | chyroc/open-muse `e5860df` (2026-10-31) | CopilotKit/OpenMuse `a4944f4` |
-| --- | --- | --- | --- |
-| A cloud environment per user that is the home of their data | ✗ Main design runs on the user's phone and computer. Its README table says so itself: "Meta Muse: a cloud VM per user; nanoMuse: your phone, your computer, or a server of yours". The per-account container exists only in the `demo/showcase` gateway (defaults: at most 60 accounts, 12 running, 640 MB each) | ✓ Each account gets its own agent, cloud environment (Linux sandbox with browser, terminal, files) and memory store on Volcano Ark Managed Agents (火山方舟托管 Agent) | △ One server for one owner |
-| Keeps working after the app is closed | △ Only while the user's phone or computer is on. In the cloud demo the gateway **stops a container after 6 hours idle and only the owner's own request wakes it** (`accounts.py reap_once`, `wake.py`), so background goals stop | △ A 5-minute timer on Volcengine veFaaS drives background work and reminders, using each account's sealed credential. Its own verification record says check-ins, reminders and service delivery are **tested only against a mock**, not real Ark | △ Only while the host runs |
-| Sandbox kept apart from trusted services (Muse: Hatch in a runtime cell; Sentinel, credential service outside it) | △ The Sentinel gate and the vault run **inside the same Python process** as the agent. Only shell and Python calls are boxed (bubblewrap) | ✓ / △ The sandbox is Ark's; credentials are sealed in the separate service. But **the app itself holds the account's Ark key** and calls Ark directly | △ |
-| Permission gate and approvals | ✓ Strongest of the three (risk levels, approval cards, audit log, taint tracking) | △ Approvals for device actions; Ark permission policy for the cloud agent | ✓ |
-| Editable memory | ✓ Markdown files | ✓ MEMORY.md / SOUL.md in the Ark memory store | ✓ |
-| Model calls through a controlled path, no key in the work area | ✓ Relay with short-lived session keys | ✗ Client calls Ark with the key; "the service never proxies chat traffic" | ? |
-| Accounts for many users | △ Relay accounts are real; the per-account runtime is the demo gateway | ✓ Email and password accounts (Supabase Auth), rows keyed by verified owner, encrypted at rest | ✗ |
-| Main way it acts | **GUI: screenshots and taps on the user's own phone and computer** (Muse does not do this) | Browser and terminal in the cloud sandbox (Muse-like) | Browser worker and optional terminal |
-| Works in mainland China | ✓ | ✓ Whole deployment on Volcengine (Beijing); "everything is reachable from mainland networks" | ✗ |
-| Size, maturity | about 135k lines Python + 90k TS + phone apps; 3.2k stars; very active | about 108k lines TS + 6k Swift; 105 stars, 614 commits; iOS is the main tested platform | Alpha; 6.2k stars |
-
-### Conclusion of Attempt 0b
-
-- **nanoMuse is not Muse-shaped.** It copies Muse's *product behaviour* (Sentinel, memory, goals, approvals) but its *architecture* is the opposite: the agent lives on your own devices and works through the screen. Its cloud per-user mode is a demo and does not keep working while the user is away. The owner's reading was right. It drops to "reference for the Sentinel gate".
-- **chyroc/open-muse is the closest to Muse's architecture**: per-account cloud environment, memory store, background timer, all in mainland China. The catch is that the hard part (agent loop, sandbox, memory store) is **not code we get**. It is rented from Volcano Ark Managed Agents. The repository is the apps plus a small account and schedule service.
-- Muse-shaped and fully self-hosted: **no candidate found** (also searched: open-duet is single-owner self-hosted with its multi-user cloud only as a paid hosted service; personal-agent-computer has one VM per agent but no accounts; open-instinct is US-only services).
-
-### New risks for chyroc/open-muse (to check first in Attempt 1)
-
-1. **Key model.** Each account connects **its own Ark API key**. Students will not each open a Volcengine account. If we use one operator key for everyone, the docs warn that "a holder of the same Ark key can still reach any resource directly", and the key is read back to every device. So a shared key would let any student reach every other student's data. Making it work needs a server-side proxy so the key never reaches the app. That is a real change to its core design.
-2. **Platform dependence and cost.** Ark Managed Agents official docs and prices were **not found in one search** (only an npm package `@volcengine/ark-managed-agents` and this repo's own real-Ark test records). "Cloud calls and cloud environments may incur charges." Cost per student is unknown.
-3. **Small project.** One main author, iOS first; Android tested on one phone; background check-ins tested only against a mock.
-
-### Proposed change to Attempt 1 (owner to confirm)
-
-Run **chyroc/open-muse** instead of nanoMuse. New first check **G0**: with one operator Ark key, can two student accounts be kept apart without the key reaching the app (read the code path; if it needs a proxy, estimate it before building). Then G1–G7 as written, with "self-hosted" in G1 read as "our own Volcengine account, no dependency on the author's services". Needs from the owner: a Volcengine account with Ark Managed Agents enabled, and the Ark price page.
-
-Sources checked 2026-11-05: nanoMuse README, `docs/architecture.md`, `docs/every-device.md` (status table), `demo/showcase/gateway/showcase_gateway/accounts.py`, `wake.py`, `config.py`; chyroc/open-muse README, `docs/how-it-works.md`, `docs/verification.md`, `server/DEPLOY.md`, `server/wrangler.jsonc`; [open-duet](https://github.com/Anil-matcha/open-duet) README; [@volcengine/ark-managed-agents](https://socket.dev/npm/package/@volcengine/ark-managed-agents).
-
-## Attempt 1 · Run nanoMuse Web self-hosted with two accounts · Result: planned
+## Attempt 1 · Run nanoMuse Web self-hosted with two accounts · Result: cancelled before running (2026-11-05, see Re-scope)
 
 Where: the owner's Codespace (Docker available, can reach Bailian / DeepSeek). The agent prepares a script and a checklist; the owner runs it and pastes results back (as in N09).
 

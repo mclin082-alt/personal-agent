@@ -7,6 +7,8 @@ Replaces: [PRD v0.1 Luckin ordering](prd-v0.1.md) as the current formal acceptan
 Basis: user discussion confirmed on 2026-11-03 (Q1–Q4, see [project map](../project-map.md#4-方向决定2026-11-03)); candidate tasks from [Task Catalog V0.2](discovery/task-catalog-v0.2.md).
 Related: [ADR 0009 architecture and foundation](../decisions/0009-shared-system-first.md) · [ADR 0010 WeChat channel](../decisions/0010-wechat-as-one-channel.md) · [ADR 0011 platform and reminders](../decisions/0011-web-first-and-phone-native-reminders.md) · [ADR 0016 Web dashboard, no reminders](../decisions/0016-web-phase-dashboard-without-reminders.md) · [RM01 experiment](../experiments/RM01-reminders-and-channels.md).
 
+Long-term standard we grow toward: [Muse standard](muse-standard.md); long-term direction: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md).
+
 Scope of this document: product scope, requirements and acceptance for v0.2. It does not specify system architecture (see design) or record experiments.
 
 ## One-line product

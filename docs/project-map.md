@@ -70,6 +70,7 @@
 | Q3 | 底座 | 自建精简系统（AI coding agent 编写），复用 L01 等已验证资产；Hermes 作为本人助理与参考 | [ADR 0009](decisions/0009-shared-system-first.md) |
 | Q4 | 渠道 | 自有 App 为主场；微信官方 AI 渠道是输入之一，消息进同一收件箱；系统自动处理，不做人工审核 | [ADR 0010](decisions/0010-wechat-as-one-channel.md) |
 | Q5 | 平台与提醒 | 手机 Web 先行 → pilot 后 iPhone App → Android 待定；提醒用手机自带日历 / 提醒事项 / 闹钟的副本。2026-11-04: Web phase has no reminders; reminders start with the native App | [ADR 0011](decisions/0011-web-first-and-phone-native-reminders.md)、[ADR 0016](decisions/0016-web-phase-dashboard-without-reminders.md) |
+| Q6 | 长期形态（2026-11-05） | 云端驻留的 agent，而非用户设备上的 agent；通过接口行动，不用 GUI 操作第三方 App；首版计划不变 | [ADR 0018](decisions/0018-cloud-resident-agent-no-gui.md)、[Muse standard](product/muse-standard.md) |
 
 仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。
 
@@ -79,7 +80,7 @@
 
 | 计划 | 状态 | 替代者 | 相关文档 | 相关代码 |
 | --- | --- | --- | --- | --- |
-| **学生事务助理 v0.2** | **当前** | — | [PRD v0.2](product/prd-v0.2.md)、[ADR 0009](decisions/0009-shared-system-first.md)–[0011](decisions/0011-web-first-and-phone-native-reminders.md)、[Stage 1 架构](design/stage1-architecture.md) 与 [ADR 0012](decisions/0012-stage1-code-architecture.md)（Accepted）、[RM01](experiments/RM01-reminders-and-channels.md)、[research](research/china-app-filing-and-notifications.md)、[ADR 0013](decisions/0013-pilot-invite-and-login.md)、[ADR 0014](decisions/0014-model-usage-limits.md)、[ADR 0015](decisions/0015-database-row-level-security.md)、[ADR 0016](decisions/0016-web-phase-dashboard-without-reminders.md)、[ADR 0017](decisions/0017-s3-upload-file-types.md)、[S0](delivery/stage1-s0.md)、[S1](delivery/stage1-s1.md)、[S2](delivery/stage1-s2.md)、[S3](delivery/stage1-s3.md)、[S4](delivery/stage1-s4.md)、[Implementation Plan 顶部](delivery/implementation-plan.md) | `app/web/`、`app/server/`、`packages/domain/`、`deploy/` |
+| **学生事务助理 v0.2** | **当前** | — | [PRD v0.2](product/prd-v0.2.md)、[ADR 0009](decisions/0009-shared-system-first.md)–[0011](decisions/0011-web-first-and-phone-native-reminders.md)、[Stage 1 架构](design/stage1-architecture.md) 与 [ADR 0012](decisions/0012-stage1-code-architecture.md)（Accepted）、[RM01](experiments/RM01-reminders-and-channels.md)、[research](research/china-app-filing-and-notifications.md)、[ADR 0013](decisions/0013-pilot-invite-and-login.md)、[ADR 0014](decisions/0014-model-usage-limits.md)、[ADR 0015](decisions/0015-database-row-level-security.md)、[ADR 0016](decisions/0016-web-phase-dashboard-without-reminders.md)、[ADR 0017](decisions/0017-s3-upload-file-types.md)、[ADR 0018 long-term direction](decisions/0018-cloud-resident-agent-no-gui.md)、[S0](delivery/stage1-s0.md)、[S1](delivery/stage1-s1.md)、[S2](delivery/stage1-s2.md)、[S3](delivery/stage1-s3.md)、[S4](delivery/stage1-s4.md)、[Implementation Plan 顶部](delivery/implementation-plan.md) | `app/web/`、`app/server/`、`packages/domain/`、`deploy/` |
 | 瑞幸 v0.1（PRD v0.1、P01–P10、D / R / V 任务） | Superseded | PRD v0.2 | [PRD v0.1](product/prd-v0.1.md)、[技术设计](design/technical-design.md)、[ADR 0001](decisions/0001-agent-foundation.md)、[R01](experiments/R01-connection.md)、[D01](delivery/foundation-d01.md) | `scripts/foundation/`、`scripts/connection/` |
 | C01 云端聊天 | 已完成（历史资产） | — | [C01](delivery/cloud-chat-c01.md)、[ADR 0002 · cloud chat](decisions/0002-cloud-chat-deployment.md) | `app/chat/` |
 | 个人云平台 M0–M4 / L01–L06（每用户环境、1,000 / 20） | Superseded（L01 规则复用） | ADR 0009 | [System Architecture](design/system-architecture.md)、[ADR 0002](decisions/0002-independent-runtime.md)–[0006](decisions/0006-l01-single-broker-task-contract.md)、[M0](delivery/runtime-m0.md)、[M1](delivery/runtime-m1.md)、[VM01](delivery/personal-vm-vm01.md)、[L01](delivery/task-foundation-l01.md) | `scripts/runtime-m0/`、`scripts/runtime-m1/`、`scripts/personal-vm/` |
@@ -111,7 +112,7 @@
 | RM01 | 提醒与输入渠道实验（not run; A / C / D shelved 2026-11-04） | 当前 |
 | DR01 | [Deployment region for the pilot](experiments/DR01-deployment-region.md) (Hong Kong candidate, mainland fallback; planned 2026-11-04) | 当前 |
 | MU01 | [Start from an open-source Muse clone (nanoMuse), then find scenarios](experiments/MU01-muse-clone-reuse.md) (owner request, opened 2026-11-05) | 当前 |
-| N01–N08 | 当前交付任务（Implementation Plan 顶部） | 当前 |
+| N01–N12 | 当前交付任务（Implementation Plan 顶部）；N10 MU01 closed, N11 interface inventory, N12 cloud environment survey | 当前 |
 
 注意：`docs/decisions/` 中有两个 ADR 0002（cloud chat 与 independent runtime），是当时编号重复，均保留。
 
@@ -119,7 +120,7 @@
 
 | 想找 | 位置 |
 | --- | --- |
-| 产品方向与需求 | `docs/product/`（`discovery/` 为学生方向原稿，非 PRD） |
+| 产品方向与需求；Muse 标准 | `docs/product/`（`discovery/` 为学生方向原稿，非 PRD；`muse-standard.md` 为长期标准） |
 | 试过什么、失败原因 | `docs/experiments/` |
 | 外部事实 | `docs/research/` |
 | 为什么这样选 | `docs/decisions/` |

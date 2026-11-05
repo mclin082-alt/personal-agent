@@ -2,6 +2,8 @@
 
 > **状态（2026-11-03）：不再是首版目标架构。** [ADR 0009](../decisions/0009-shared-system-first.md) 确定首版为共享系统；本文描述的每用户个人环境保留为后续 Tier 2 / 3 参考。Stage 1 system design 尚未编写。见 [项目地图 · 计划登记表](../project-map.md#5-计划登记表)。
 
+**Update 2026-11-05:** [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) makes the per-user cloud environment the long-term target again (the first release stays the shared system). The new section [Direction update 2026-11-05](#direction-update-2026-11-05-adr-0018) at the end of this file adds the four-layer view and the open questions. The VM-based design below remains one option for the environment, not the requirement.
+
 更新：2026-10-28。Status：**Target architecture / implementation in progress**。
 
 **本文件是整个产品 System Architecture 的 single source of truth。** Main diagram、component boundaries、state ownership 和 deployment direction 都在这里维护。README 只提供入口；[Implementation Plan](../delivery/implementation-plan.md)维护 task status；[Validation Log](../delivery/validation-log.md)维护验证证据。
@@ -292,3 +294,36 @@ Evidence：[C01](../delivery/cloud-chat-c01.md) · [M0](../delivery/runtime-m0.m
 ### M0-A · Historical Baseline Reference
 
 2026-10-26 的 M0-A 建立了 Client / Shared Platform / Per-user VM / Trusted Services / Persistent Storage 的位置基线；原证据见 [M0-A validation](../delivery/validation-log.md#m0-a--组件运行位置文档)。2026-10-28 DOC02 将该基线统一为本文件的 fleet-level Main Diagram 和 Component Boundaries，保留本 anchor 兼容原链接。M0-B / M1 / VM01 的失败与结果分别保留在原 experiment / delivery 文档中。
+
+## Direction update 2026-11-05 (ADR 0018)
+
+Status: **target design, nothing built, nothing verified.** Source: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md), [Muse standard](../product/muse-standard.md). The sections above were written for the earlier per-user VM plan (ADR 0004) and are not rewritten; read them as one candidate for layer L2 below.
+
+### Four layers
+
+| Layer | What it is | Muse equivalent | State in the products we studied |
+| --- | --- | --- | --- |
+| L1 Agent runtime | The loop, tools, memory, goals, task plans | Hatch | Good open-source parts exist (nanoMuse, OpenMuse, Hermes); our own task state machine and L01 rules ([task-contract](task-contract.md)) |
+| L2 Environment per user, and the fleet platform | A persistent isolated environment for each user, plus the platform that creates, sleeps, wakes on schedule or event, upgrades and recovers many of them, with a cost per idle user | Secure VM and the shared management behind it | **Missing in every open-source copy, or rented** (Volcano Ark, Maritime). The hard layer |
+| L3 Trust services | Permission authority outside the agent, credential handling the agent cannot read, controlled model and network egress, activity log | Sentinel, authd, browser broker, inference proxy | Usually inside the agent's own process in the copies (K5 partly) |
+| L4 Terminals and accounts | Web, phone, chat apps, later glasses; sign-in; the user's confirmation key | Clients | Easy; we have S1 sign-in and row-level isolation |
+
+### What the terminal keeps
+
+Input capture and display, the user's own confirmation (login codes, payment, approving risky actions), notifications, and data that exists only on the device. The cloud holds everything else.
+
+### Environment form (open, N12)
+
+Requirements: one persistent environment per user; isolated from others; woken by schedule or event; affordable when idle. Candidates to compare: full VM (the earlier VM01 design), microVM (reported for Claude Duet), container with a sandbox runtime, a rented managed-agent service, and a lighter "state plus short-lived workers" design where the long-lived part is data and a scheduler, and compute starts only when there is work. With actions going through interfaces and no screen operation (ADR 0018), a desktop is probably not needed, which makes the lighter forms realistic. Not decided.
+
+### How this relates to the first release
+
+The shared system (S0–S4) already has the pieces that belong to L1 (task state machine), L4 (sign-in, row-level isolation) and part of L3 (usage metering and caps, ADR 0014). The first step toward the target is therefore additive: a scheduler that does work when the user is away, and credentials held per user. Neither is designed yet.
+
+### Open questions (tracked as tasks, not here)
+
+| Question | Task |
+| --- | --- |
+| Which services can an agent act through, with what qualification, and why would they connect to us? | N11 |
+| Which form of per-user environment meets the wake and cost requirements, and build or rent? | N12 |
+| Where does Today (the Chinese product) run its agent? Not found in public sources | folded into N12 |
