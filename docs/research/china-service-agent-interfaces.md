@@ -1,0 +1,43 @@
+# Chinese consumer services that offer agent interfaces (first pass, 2026-11-05)
+
+> Language: English. See the language rule in [AGENTS.md](../../AGENTS.md).
+
+Status: research note, first pass, checked 2026-11-05. **Not yet verified against each vendor's own documentation.** Sources are search extracts, press, and two community catalogues; the vendor pages were mostly not opened. Purpose: task N11 in the [Implementation Plan](../delivery/implementation-plan.md): which services a personal agent can act through, so that [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) rests on facts. Scope set by the owner on 2026-11-05: **services in society (food, coffee, rides, travel, shopping, payment, maps, WeChat) first**; school systems, calendar and mail are lower priority (the owner expects them to have interfaces already, and a phone already syncs calendar and mail).
+
+## What was found
+
+| Service | What is offered | Auth | What it can do | Confidence | Source |
+| --- | --- | --- | --- | --- | --- |
+| **Luckin Coffee (瑞幸)** | Official **AI open platform** with MCP, Skill and CLI, launched 9 June 2026. Remote MCP endpoint; a personal token is obtained by logging in with a phone number at the open platform; token valid about 30 days | The user's own account | Nearby stores, search and view products, preview an order, place an order after confirmation, query and cancel orders. **Payment is done by the user** (a payment link or QR is returned) | Medium: several secondary reports and a user's walkthrough; vendor docs not opened | [Newrank](https://newrank.cn/article/detail/34521), [Juejin walkthrough](https://juejin.cn/post/7649595392358973490), [Finextra on Alipay + Luckin](https://finextra.com/newsarticle/46581/alipays-agentic-ai-tech-goes-live-with-coffee-ordering-app-luckin) (search extracts) |
+| Meituan (美团) | The community catalogue lists an official MCP and Skill with account authorization that places orders. A separate search found only third-party wrappers (travel, location) and no official release | Account authorization (per catalogue) | Orders (per catalogue) | **Low: two sources disagree** | [catalogue](https://github.com/jalonliu/awesome-cn-official-mcp), [PyPI wrapper, not official](https://pypi.org/project/mcp-meituan-travel/) |
+| DiDi (滴滴出行) | Catalogue: remote MCP and Skill, key-based, with a sandbox endpoint | Key | Price estimate, order, cancel; payment needs manual confirmation. One article says no Chinese ride platform has an official MCP, so the sources disagree | Low–medium | [catalogue](https://github.com/jalonliu/awesome-cn-official-mcp), [awesome-china-mcp](https://github.com/doomsday-network/awesome-china-mcp) |
+| Taobao (淘宝) | Catalogue: MCP and Skill | Account authorization | Orders and pays; final payment needs manual confirmation | Low: catalogue only | [catalogue](https://github.com/jalonliu/awesome-cn-official-mcp) |
+| Alipay (支付宝) | A payment MCP server launched 2025-04-15 with ModelScope (pay, query, refund); later an AI open platform where merchants wrap their services as MCP plugins, Skills or agents and authorize phone assistants, car systems and IoT devices to call them; press names the AHA interface protocol and ACT trust protocol 2.0 | Enterprise verification (catalogue) | Payments, with manual confirmation | Medium for the 2025 payment MCP; low for the later platform (press only, no dated official page found) | [Jiemian](https://m.jiemian.com/article/12614334.html), [Pingwest](https://www.pingwest.com/a/303923), [catalogue](https://github.com/jalonliu/awesome-cn-official-mcp) |
+| WeChat Pay (微信支付) | Catalogue: a Skill | Enterprise verification | Pays; manual confirmation | Low | [catalogue](https://github.com/jalonliu/awesome-cn-official-mcp) |
+| Maps: Amap (高德), Baidu Maps (百度地图), Tencent Maps (腾讯地图) | Official MCP servers (Amap docs read; the other two per catalogue and vendor-hosted listing) | Developer key | Read-only: geocoding, routing, POI search, weather | High for Amap; medium for the others | [Amap docs](https://lbs.amap.com/api/mcp-server/gettingstarted), [Baidu Maps listing](https://cloud.tencent.com/developer/mcp/server/10007) |
+| McDonald's China | Catalogue: remote MCP | OAuth | Read-only: stores, menu, nutrition | Low | [catalogue](https://github.com/jalonliu/awesome-cn-official-mcp) |
+| Fliggy (飞猪) | Official Skill (not MCP) | Account authorization | Not stated | Low–medium | [awesome-china-mcp](https://github.com/doomsday-network/awesome-china-mcp) |
+| 12306, Ctrip (携程) | Community implementations only; no official release found | — | — | Medium (absence in two searches) | [awesome-china-mcp](https://github.com/doomsday-network/awesome-china-mcp) |
+| Ele.me (饿了么) | Nothing found | — | — | Low (one search) | — |
+| **WeChat** | Tencent is building its own agent inside WeChat (grey test, full release planned for Q3 2026) that calls mini programs for rides and food. On 8 June 2026 it published a guideline for developers to join the "WeChat AI ecosystem"; JD, Meituan, Ctrip and DiDi announced joining the internal test. Mini programs can be exposed to AI in an automatic mode or a developer mode. Separately, Tencent connected the open-source agent framework OpenClaw to WeChat and QQ (product "QClaw") | Developer programme | Mini programs called by WeChat's own agent. Whether a third-party personal agent can call mini programs is **not shown** | Medium: press reports (Financial Times and The Information via others, The Paper) | [Woshipm](https://www.woshipm.com/ai/6415421.html), [Woshipm](https://www.woshipm.com/ai/6410296.html), [TechNews](https://technews.tw/2026/03/11/tencent-plans-wechat-ai-agent-launch-in-q3/) |
+| Work tools (Feishu, DingTalk, WeCom, Tencent Docs, WPS, Yuque), notes and storage (WeRead, Baidu Netdisk, flomo), and others | Many entries in the catalogue with MCP or Skill; mostly key or account authorization; several read and write | Key, OAuth, account authorization | Documents, meetings, files, notes | Low–medium (catalogue only) | [catalogue](https://github.com/jalonliu/awesome-cn-official-mcp) |
+
+The catalogue is a small community compilation (55 services, snapshot 2026-11-02, 6 commits, 0 stars). Its "official" flag is its own; treat each row as a lead to check, not as confirmed.
+
+## What this means (agent's reading, to be judged by the owner)
+
+1. **The owner's direction has support.** In about six months the services that block screen agents have started to open their own agent interfaces: Luckin with a full ordering flow, Alipay for payment, three map platforms, and WeChat through an AI-ecosystem programme. This is evidence for [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) decision 6, though not proof that the interfaces cover what a student needs.
+2. **The access model is "the user logs in at the merchant, a token comes back, payment stays with the user."** That is the user-authorized account route our Luckin attempt R01 was looking for in October and did not find (it never placed a real order and never proved account ownership). It is also a model that fits the project rules in [AGENTS.md](../../AGENTS.md): the user's own authorization, a confirmation bound to the order, payment by the user.
+3. **Open questions that decide whether we can build on it:**
+   - Do the merchants' terms let a third-party product hold many users' tokens and act for them, or is the token meant for the user's own tools? Not read.
+   - Launch-day limits (Luckin reported a user cap on the first day) and rate limits.
+   - A token of about 30 days means each student must renew it; how that looks in a product.
+   - Quality: reported bugs (a handshake error with some clients; a product-variant call returning "illegal parameter") suggest the interfaces are young.
+4. **Fit with the first release.** None of these services is in PRD v0.2's three task types (submit, attend, collect). They matter for the next scenarios: buying a coffee, a ride, a trip, a payment. Parcel pickup (Collect) was not covered by any entry found; Taobao's entry does not say what it exposes.
+
+## Not done yet (the rest of N11)
+
+- Open each vendor's own documentation for the rows above and record: terms for third-party agents, rate limits, what data and actions are exposed, cost.
+- Check Meituan, DiDi, Taobao, Fliggy against vendor pages, since the sources disagree.
+- Find which parcel and campus-adjacent services (express lockers, campus cards, libraries) have any interface; the owner expects school systems to be easy, so this is last.
+- Find the real "open-source use cases": public projects that already combine these interfaces into scenarios.

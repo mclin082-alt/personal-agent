@@ -7,6 +7,7 @@
 - [Meta Muse 整体系统架构研究](meta-muse-architecture.md)：官方披露、工程推断与未知项。
 - [Personal agent landscape 2026-11](personal-agent-landscape-2026-11.md): what Muse, Dots, Duet, Cue, Instinct and Today do (facts, secondary sources).
 - [Open-source copies of Muse: desk review](muse-clone-repos-2026-11.md): nanoMuse, open-muse, OpenMuse, open-instinct, personal-agent-computer, open-duet; scores against the Muse standard (2026-11-05).
+- [Chinese consumer services that offer agent interfaces](china-service-agent-interfaces.md): Luckin, Meituan, DiDi, Alipay, maps, WeChat and others; first pass for N11, not yet checked against vendor pages (2026-11-05).
 - [GUI agents and platform openness](gui-agents-and-platform-openness.md): the Doubao phone case, Amap MCP, what was not found (2026-11-05).
 - [参考产品概览](reference-products.md)：Muse、Instinct 与外部集成路径。
 - [Personal agent scale and cost](personal-agent-scale-and-cost.md): public usage, funding and pricing data for Muse, Today AI and Qwen (2026-11-04; partly to be verified).

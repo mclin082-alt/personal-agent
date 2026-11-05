@@ -4,7 +4,7 @@
 
 Date: 2026-11-05. Status: **Accepted as the long-term direction** (owner decided 2026-11-05 in discussion). It does **not** change the first-release plan: Stage 1 stays the shared system of [ADR 0009](0009-shared-system-first.md) until the open questions below (tasks N11, N12) are answered.
 Amends: [ADR 0009](0009-shared-system-first.md) decision 1. There, a per-user environment was a later tier added "only when a task needs an execution environment". This ADR makes the per-user cloud environment the target shape, and keeps the shared system as the way to get there. ADR 0004 (per-user control plane, Superseded) is not revived as a design; its ideas are inputs to N12.
-Related: [Muse standard](../product/muse-standard.md) (K1–K7) · [system architecture, direction update](../design/system-architecture.md#direction-update-2026-11-05-adr-0018) · [landscape](../research/personal-agent-landscape-2026-11.md) · [GUI agents and platform openness](../research/gui-agents-and-platform-openness.md) · [open-source copies of Muse](../research/muse-clone-repos-2026-11.md) · [MU01](../experiments/MU01-muse-clone-reuse.md).
+Related: [Muse standard](../product/muse-standard.md) (K1–K7) · [system architecture, direction update](../design/system-architecture.md#direction-update-2026-11-05-adr-0018) · [landscape](../research/personal-agent-landscape-2026-11.md) · [GUI agents and platform openness](../research/gui-agents-and-platform-openness.md) · [open-source copies of Muse](../research/muse-clone-repos-2026-11.md) · [service interfaces](../research/china-service-agent-interfaces.md) · [MU01](../experiments/MU01-muse-clone-reuse.md).
 
 ## Context
 
@@ -15,7 +15,7 @@ Facts that bear on the choice (sources in the research notes; mostly secondary):
 - The leading personal agents launched in September–October 2026 share one shape: a cloud computer per user or per agent, its own browser, connected accounts, work that continues with the user's devices off, approvals for risky actions, and the user can look in or take over (Muse, OpenAI Dots, Claude Duet, Manus Cue, Instinct). Today's architecture was not found.
 - The open-source "Muse" clones either run on the user's devices (nanoMuse) or rent the cloud layer from a service (open-muse on Volcano Ark, open-instinct on Maritime). None gives us, as code we own, a per-user environment that wakes on a schedule.
 - Operating other companies' apps through the screen was blocked in practice: the first Doubao phone assistant was restricted by WeChat, Taobao and Alipay within about 48 hours, and its second generation reportedly only connects to apps that offer MCP. Operating by screenshots is also slow and token-heavy (nanoMuse's own showcase: 21 model calls and 155 s for a two-app task).
-- Our own Luckin attempt (R01) never placed a real order and never proved the account belonged to the user.
+- Our own Luckin attempt (R01) never placed a real order and never proved the account belonged to the user. Since then (June 2026) Luckin has opened an official AI platform where the user logs in and gets a token, and payment stays with the user; Alipay, map platforms and WeChat have also started agent programmes. First-pass list and its limits: [Chinese consumer services that offer agent interfaces](../research/china-service-agent-interfaces.md).
 
 ## Decision
 

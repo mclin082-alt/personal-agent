@@ -21,3 +21,7 @@ Status: research note, checked 2026-11-05. Sources are industry press and vendor
 - Official statements from WeChat, Meituan or Alipay on agent access.
 - Whether any domestic platform runs an application or partner programme for third-party personal agents.
 - Which student-relevant services (school systems, express lockers, libraries) have an interface of any kind. This is task N11 in the [Implementation Plan](../delivery/implementation-plan.md).
+
+## Update, later on 2026-11-05
+
+The row above saying official Alipay and Meituan interfaces were "not found in one search" is outdated. A wider search found an official Luckin AI open platform (MCP, Skill, CLI, since 9 June 2026), an Alipay payment MCP (2025-04) and AI open platform, official map MCP servers, and WeChat's AI-ecosystem programme; Meituan and DiDi sources disagree. See [Chinese consumer services that offer agent interfaces](china-service-agent-interfaces.md).
