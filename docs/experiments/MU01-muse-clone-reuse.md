@@ -4,7 +4,7 @@
 
 Opened: 2026-11-05 (Asia/Shanghai working day 2026-11-04). Requested by the owner. Result: **Attempt 0 passed (desk review); Attempt 0b (similarity check, 2026-11-05) changed the first candidate from nanoMuse to chyroc/open-muse; Attempt 1 waits for the owner's choice**. Route: **candidate**, not adopted.
 
-Related: [ADR 0009 shared system first](../decisions/0009-shared-system-first.md) (current route; this experiment can only change it through a new ADR) · [Meta Muse architecture research](../research/meta-muse-architecture.md) · [repo shortlist 2026-10-29](../research/personal-agent-repo-shortlist-2026-10-29.md) · earlier reuse attempts: [LIA](LIA-reuse.md), [Hermes](Hermes-reuse.md), [VM01](VM01-personal-vm.md).
+Yardstick: [What makes Muse "Muse"](../research/muse-yardstick.md) (K1–K7, added 2026-11-05) · Related: [ADR 0009 shared system first](../decisions/0009-shared-system-first.md) (current route; this experiment can only change it through a new ADR) · [Meta Muse architecture research](../research/meta-muse-architecture.md) · [repo shortlist 2026-10-29](../research/personal-agent-repo-shortlist-2026-10-29.md) · earlier reuse attempts: [LIA](LIA-reuse.md), [Hermes](Hermes-reuse.md), [VM01](VM01-personal-vm.md).
 
 ## Why this experiment exists
 
