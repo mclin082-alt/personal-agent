@@ -31,6 +31,10 @@ Examples from press, not official: watching a price for days or waiting for a sh
 - **K5 and K6 are the trust architecture.** They matter in proportion to K4: the more a system acts with the user's accounts and money, the more it needs them. A system that only reads notices needs little of K6.
 - **K7 is what makes K2 acceptable.** Users only let it work unattended if they can check afterwards.
 
+## Owner's weighting (2026-11-05)
+
+The owner corrected the reading above: cloud execution is the core, not just a means. K2 (works while away) is not possible without K6 (a cloud computer per user), and five of the six leading products have the same shape ([landscape](personal-agent-landscape-2026-11.md)). Weights for comparing repos from now on: **K6 and K2 first** (a gate: without them it is not Muse-shaped); K1, K3, K4, K5 next; multi-user accounts lower (we can build them); working in China lowest for the architecture study. Running the agent through the user's own phone screen (nanoMuse's main mode) counts against K6. GUI operation inside a cloud computer (a cloud browser, or a cloud Android phone for Chinese apps) does not.
+
 ## Scores of the candidates (desk review, 2026-11-05)
 
 ✓ = has it, △ = partly / demo only / tested only against a mock, ✗ = does not. Details and sources in [MU01 Attempt 0b](../experiments/MU01-muse-clone-reuse.md).

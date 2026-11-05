@@ -6,6 +6,7 @@
 
 - [Meta Muse 整体系统架构研究](meta-muse-architecture.md)：官方披露、工程推断与未知项。
 - [What makes Muse "Muse"](muse-yardstick.md): seven things Muse does well (K1–K7), used to score candidate repos (2026-11-05).
+- [Personal agent landscape 2026-11](personal-agent-landscape-2026-11.md): Muse, Dots, Duet, Cue, Instinct, Today, their open-source copies, and the four-layer way to judge them.
 - [参考产品概览](reference-products.md)：Muse、Instinct 与外部集成路径。
 - [Personal agent scale and cost](personal-agent-scale-and-cost.md): public usage, funding and pricing data for Muse, Today AI and Qwen (2026-11-04; partly to be verified).
 - [Model pricing for the pilot](model-pricing-2026-11-04.md): DeepSeek Flash price list as pasted by the owner, token measurements from N09 and the per-message cost estimate (2026-11-04; Bailian price not yet seen).
