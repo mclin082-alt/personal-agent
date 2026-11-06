@@ -1,6 +1,6 @@
 # S7a · Cloud deployment (Hong Kong VM)
 
-> Language: English. Decision: [ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md). Status: **in progress** (2026-11-06). Deployed on a Hong Kong VM at https://47-86-29-96.sslip.io (services up, HTTPS issued); registration, the happy path, backups and the model key are **not yet verified**.
+> Language: English. Decision: [ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md). Status: **in progress** (2026-11-06). Deployed on a Hong Kong VM at https://47-86-29-96.sslip.io. **Verified from a phone (21:41):** registration with an invite code, a pasted notice turned into a correct proposal by the real model, confirmation, task on the dashboard, usage counter. **Not yet verified:** backups and a restore, image upload and scanned PDF in the container, the 60 s Corepack download on first admin command, DR01 phone-speed measurements.
 
 ## Done in the repository (2026-11-06)
 
