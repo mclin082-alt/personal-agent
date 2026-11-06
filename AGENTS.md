@@ -57,3 +57,15 @@ Owner decision 2026-11-05. Every working day has one file, `docs/delivery/daily/
 - 用户数据的 repo 函数第一个参数是 `UserScope`；任务状态只能经 `packages/domain` 状态机改变。
 - User-data tables use PostgreSQL RLS (ADR 0015): user-scoped work runs as `pa_app` inside a transaction that sets `app.user_id`; the `pa_system` role is only for the allowlisted cross-user paths. Every new user table ships with its RLS policy in the same migration.
 - Task status: N tasks and S build steps are tracked only in the current-plan section of docs/delivery/implementation-plan.md; design docs define content and order, not status.
+
+## Feishu access (added 2026-11-06)
+
+The owner's Feishu app `claude-lark` can read and write Feishu docs and wiki pages. No secret is stored in the repo.
+
+- Credentials come from the cloud environment variables `FEISHU_APP_ID` and `FEISHU_APP_SECRET`. Never print, log or commit them. Sessions must run in the environment that holds them.
+- Get a token at the start of each session (valid 2 hours; fetch a new one when it expires): `POST https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal` with `{"app_id","app_secret"}` → `tenant_access_token`.
+- Resolve a wiki link: `GET /open-apis/wiki/v2/spaces/get_node?token=<token from the URL>`; `obj_token` is the docx document id.
+- Read: `GET /open-apis/docx/v1/documents/{id}/raw_content`. Write: `POST /open-apis/docx/v1/documents/{id}/blocks/{id}/children` (append blocks).
+- Access is granted per wiki space or per document (app added as Editor). `forBidden` (code 1770032) on write means the app is not an editor there; ask the owner to add `claude-lark` in the space's Settings → Members. Known state on 2026-11-06: space "the road to freedom" (7632852360653442000) and the document tree under "Planning + Execution" can be written; space 7634398281237285841 is read-only.
+- Feishu holds the owner's real notes. Write only what the owner asked for, say what was written, and keep personal planning content out of this public repo (ADR 0020, proposed).
+- Do not reset the App Secret in the Feishu console without updating the environment variable.
