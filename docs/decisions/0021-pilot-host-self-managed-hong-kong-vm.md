@@ -1,32 +1,35 @@
-# ADR 0021 · Pilot host: a self-managed Hong Kong VM, and the freeze is lifted for S7a
+# ADR 0021 · Pilot host: a self-managed VM in Hong Kong, not a free application platform
 
 > Language: English.
 
 Date: 2026-11-06. Status: **Accepted** (owner decision in conversation, 2026-11-06).
-Relates to: [ADR 0019](0019-outward-first-four-weeks.md) (freeze, partly lifted here), [DR01](../experiments/DR01-deployment-region.md), plan task S7a.
+Relates to: [DR01](../experiments/DR01-deployment-region.md) (region), plan task S7a. The decision to lift the repository freeze for deployment is recorded in the [2026-11-06 daily file](../delivery/daily/2026-11-06.md), not here.
 
 ## Context
 
-Without a server no student can use the product. The local happy path (S0–S4, N09) is already done, so the remaining packaging work is small, and the owner wants the product reachable now. The owner has free usage on Alibaba Cloud and already owns Hong Kong instances.
+Students need a server to reach the Stage 1 web app. The app is one shared system, not one environment per user: an API, a background worker with a job queue (pg-boss), PostgreSQL with row-level security and separate `pa_app` / `pa_system` roles (ADR 0015), a persistent disk for uploaded screenshots and PDFs, and the built web files. It is packaged as Docker images (`deploy/`).
+
+The owner asked why a VM is used and not a free platform made for builders. Answer first: **the VM is not there for the Muse-style agent.** The per-user environment ideas (VM01, PE01, ADR 0018) are a separate, paused line of work. Stage 1 is an ordinary web app that any host could run. The VM was assumed because the owner already owned Hong Kong instances; this ADR records the comparison that was not made at the time.
 
 ## Decision
 
-1. **The freeze of ADR 0019 is lifted for S7a only** (cloud deployment). Everything else in ADR 0019 stands, including the outside-signal rule for new ideas. The 2026-12-06 review date is unchanged.
-2. **Region: Hong Kong** (owner, as already recommended in DR01). The phone measurements of DR01 are not a precondition; they run after the app is up, and DR01's stop conditions still apply (if mainland networks fail, switch to a mainland host).
-3. **Host: one self-managed VM on Alibaba Cloud**, running the existing Docker Compose setup (`deploy/`), paid from the owner's free usage first. Not the Hermes VM (it holds a personal WeChat connection). A purchase beyond the free usage needs the owner's approval of the specific order (DR01).
-4. The Docker image stays the packaging format, so moving to another host later is cheap.
-5. Secrets (database passwords, model key) are entered by the owner on the host in `deploy/.env`; they never go into chat, Git or logs.
+1. Run the pilot on **one self-managed Alibaba Cloud VM in Hong Kong** (owner, 2026-11-06), with the existing Docker Compose setup, paid from the owner's free trial quota first. Not the Hermes VM: it holds a personal WeChat connection and must not mix with student data.
+2. Keep Docker as the packaging format, so moving to another host later stays cheap.
+3. Secrets (database passwords, model key) are entered by the owner on the host in `deploy/.env`; never in chat, Git or logs.
+4. A purchase beyond the free quota needs the owner's approval of the specific order (DR01).
 
 ## Alternatives
 
-- **Free application platforms** (Vercel, Render, Fly, Railway and similar): not chosen for the pilot. The app needs a long-running worker and job queue, PostgreSQL with custom roles and row-level security, a persistent disk for uploads, and good reachability from mainland China; free tiers often sleep idle services, have no persistent disk, and sit overseas. Current free-tier terms were not checked; revisit if the owner prefers not to manage a server.
-- **Mainland host**: needs ICP filing (weeks); kept as the fallback in DR01.
-- **Per-user VM / sandbox (VM01, PE01)**: a different, paused line of work; Stage 1 is one shared host.
+| Option | Why not (for the pilot) |
+| --- | --- |
+| Free application platforms (Vercel, Render, Fly, Railway and similar) | Needs checking against our app: (a) free tiers often sleep idle services, which would delay the worker's model jobs; (b) uploads sit on a local disk and many free tiers have no persistent disk, so it needs a code change to object storage; (c) the database needs custom roles and a superuser for the first migration, which not every managed Postgres allows; (d) hosts are mostly overseas, so reachability from mainland China is doubtful and is what DR01 measures; (e) less control over where student files live and how they are backed up. **Current free-tier terms were not checked**, so this is a reasoned preference, not a measured result. |
+| Mainland China host | ICP filing takes weeks; kept as the fallback in DR01. |
+| Per-user VM or sandbox (VM01, PE01) | A different design, paused; Stage 1 is one shared host. |
 
 ## Consequences
 
-The agent may now prepare S7a: Caddy for HTTPS and serving the web app, `trustProxy`, model defaults, deploy and backup scripts, an image build in CI. The unresolved items stay in the plan's carried-over table until done. We take on server upkeep (updates, backups, monitoring).
+We own server upkeep: updates, backups, HTTPS, monitoring. In return: no sleeping, a disk we control, no new cost while the trial quota lasts, and the app runs as built. Done in the repository: Caddy proxy, `TRUST_PROXY`, model defaults, deploy and backup scripts, an image build in CI ([stage1-s7a.md](../delivery/stage1-s7a.md)).
 
 ## Validation / Revisit
 
-S7a is done when the app is reachable over HTTPS from a phone, a registered test user completes the happy path, and one backup has been restored. Revisit with the 2026-12-06 review, or earlier if DR01 fails.
+S7a is done when the app is reachable over HTTPS from a phone, a test user completes the happy path, and one backup has been restored. Revisit if the owner prefers not to manage a server (then compare a platform with a persistent service, Postgres and disk, measured from a phone in China), if DR01 fails, or at the 2026-12-06 review.

@@ -90,7 +90,7 @@ Things later steps depend on that were only in code or in conversation, not in a
 
 **Now (since 2026-11-06, [ADR 0019](../decisions/0019-outward-first-four-weeks.md)):** the repository is **frozen except for packaging** until the 2026-12-06 review: a locally runnable happy path, a demo, a one-page README, removing what should not be public. Today's plan is in the [2026-11-06 daily file](daily/2026-11-06.md); the owner's own plan lives in Feishu ([ADR 0020](../decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md)). DR01, S7a, N11 and N12 are **paused, status unchanged**. N12 first pass: [survey](../research/per-user-environment-survey-2026-11.md), [PE01](../experiments/PE01-per-user-environment.md)-E01 passed. The day-by-day record is in the [daily files](daily/README.md).
 
-**Exception (2026-11-06, [ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md)):** S7a cloud deployment on a self-managed Hong Kong VM is allowed during the freeze. Then the README rewrite.
+**Exception (2026-11-06, owner decision, see the [daily file](daily/2026-11-06.md); host choice in [ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md)):** S7a cloud deployment on a self-managed Hong Kong VM is allowed during the freeze. Then the README rewrite.
 
 **Next (after the freeze ends, or earlier on an outside signal):** DR01 deployment region and S7a cloud deployment of the first release; finish N11 (Luckin agreement, DiDi, Feishu, Meituan food delivery, parcels); then S5 follow-up; confirm ADR 0008.
 
