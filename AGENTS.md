@@ -2,7 +2,14 @@
 
 本文件面向当前及以后参与开发的 coding agent，作为项目接手和协作说明。具体需求、设计与进度以对应文档为准。
 
-**Language (updated 2026-11-03):** The project owner reads English faster than Chinese. Write all new communication, documents, code comments, commit messages, and identifiers in English. Keep Chinese only where it is the actual data or product text (for example sample student notices, UI strings, and Chinese terms such as 备案, with a short English gloss when first used). Existing Chinese documents are historical; translate a document to English when it is next substantively edited, and add a one-line language note at the top. Be clear, concise, and direct.
+**Language (updated 2026-11-06):** The owner reads English technical terms faster than any Chinese translation (for example `memory`, not 记忆), but scans Chinese prose faster when tired. The owner's energy is the variable, and the language of the owner's message shows it.
+
+- **Chat.** If the owner writes in English, they are fresh: reply in English, fully structured. If they write in Chinese, they are tired: reply in Chinese, conclusion first, short sentences, key points in bold, technical terms kept in English. "展开" asks for more detail; "累" or "tired" switches to the short mode even when the message is English.
+- **Code, identifiers, comments, commit messages:** English.
+- **Documents:** English body, written so a tired reader can scan it: conclusion first, headings that state the content, short sentences, bold for the key point. Technical terms stay in English.
+- **Owner-facing documents** (daily file Review, `status-log.md` entries, the decision section of an ADR): add a Chinese summary of 1 to 3 sentences at the top, covering the result and what the owner must do. It is a summary, not a translation. Other documents need none.
+- **Keep Chinese** where it is the actual data or product text (sample student notices, UI strings, terms such as 备案, with a short English gloss when first used).
+- Existing Chinese documents are historical; translate one to English when it is next substantively edited, and add a one-line language note at the top.
 
 ## 项目目标
 
