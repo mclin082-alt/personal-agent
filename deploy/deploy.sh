@@ -26,7 +26,8 @@ if [ ! -f deploy/.env ]; then
   exit 0
 fi
 
-git pull --ff-only
+# Update from git only when this is a checkout; an uploaded archive has no .git and is used as is.
+[ -d .git ] && GIT_TERMINAL_PROMPT=0 git pull --ff-only || true
 docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build
 docker compose -f deploy/compose.yaml --env-file deploy/.env ps
 echo "Site: https://$(grep '^SITE_ADDRESS=' deploy/.env | cut -d= -f2)"
