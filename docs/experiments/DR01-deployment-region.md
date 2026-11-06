@@ -59,7 +59,7 @@ These thresholds are working guesses for a dashboard-style app with short API ca
 
 | # | Date | What | Result | Evidence |
 | --- | --- | --- | --- | --- |
-| — | — | Not started | — | — |
+| 1 | 2026-11-06 | Informal: owner used the deployed app from a phone in mainland China at about 21:41 (Wi-Fi/mobile data not recorded); a model proposal came back in about 1 s with no perceived wait | **Encouraging, not a pass**: one phone, one network, no numbers; DR01-1 to DR01-3 still need the measured page and 3 networks | Owner's report, 2026-11-06; [S7a record](../delivery/stage1-s7a.md) |
 
 ## Disposition
 
