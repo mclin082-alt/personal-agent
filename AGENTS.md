@@ -67,6 +67,21 @@ The owner's Feishu app `claude-lark` can read and write Feishu docs and wiki pag
 - Get a token at the start of each session (valid 2 hours; fetch a new one when it expires): `POST https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal` with `{"app_id","app_secret"}` → `tenant_access_token`.
 - Resolve a wiki link: `GET /open-apis/wiki/v2/spaces/get_node?token=<token from the URL>`; `obj_token` is the docx document id.
 - Read: `GET /open-apis/docx/v1/documents/{id}/raw_content`. Write: `POST /open-apis/docx/v1/documents/{id}/blocks/{id}/children` (append blocks).
-- Access is granted per wiki space or per document (app added as Editor). `forBidden` (code 1770032) on write means the app is not an editor there; ask the owner to add `claude-lark` in the space's Settings → Members. Known state on 2026-11-06: space "the road to freedom" (7632852360653442000) and the document tree under "Planning + Execution" can be written; space 7634398281237285841 is read-only.
-- Feishu holds the owner's real notes. Write only what the owner asked for, say what was written, and keep personal planning content out of this public repo (ADR 0020, proposed).
+- Access is granted per wiki space or per document (app added as Editor). `forBidden` (code 1770032) on write means the app is not an editor there; ask the owner to add `claude-lark` in the space's Settings → Members. Known state on 2026-11-06 (verified by writing): the document tree under "Planning + Execution" and the five wiki spaces (road to freedom 7632852360653442000, Software 7634398281237285841, Hardware 7641641375745706975, Society 7645698809305025724, Global 7687932165564173612) can be written.
+- Feishu holds the owner's real notes. Write only what the owner asked for, say what was written, and keep personal planning content out of this public repo (ADR 0020, accepted).
 - Do not reset the App Secret in the Feishu console without updating the environment variable.
+
+### The owner's operating system (read at session start)
+
+How the owner organizes work and life (layers, project states, rhythm, where content goes, rules for agents) lives in Feishu and is the source of truth. Do not copy it into this repository (ADR 0020: link, never copy); read it.
+
+- START HERE (system manual): https://jcn6q1v5652h.feishu.cn/wiki/BzMbwrOr8iCbdAkfbU4c5lMun9b
+- Dispatch room, Planning + Execution (current cycle, scoreboard, project states; links to the current week and daily page): https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
+
+Rules for using it:
+
+- At session start, after getting a token: read START HERE, then the dispatch room. Read the current daily page only if the task concerns the day's plan. Follow START HERE's own section "rules for agents".
+- Division of authority: the owner's Feishu plan decides how much attention this repository gets (for example frozen to packaging, ADR 0019); this repository decides what is true about the product (decisions, design, status, evidence). If the two disagree, report it and ask; do not pick one silently.
+- If Feishu cannot be read (token, permission, network), say so and continue from repository documents only. Do not guess what the pages say, and do not block repository work on it (ADR 0020 §6).
+- Never write the owner's personal content (career, money, mood, time split) or a copy of START HERE into this repository. A link is fine.
+- Writing to Feishu: only when the owner asks. Say what changed. Put conclusions on the page they belong to; do not append long analyses to the dispatch room.
