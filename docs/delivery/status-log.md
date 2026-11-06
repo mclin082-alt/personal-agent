@@ -6,10 +6,10 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
-## 2026-11-06 (after midnight of 11-05) · Direction change: four outward-facing weeks
-**Done:** No code. Reviewed the owner's Feishu plans against the repo: 50+ commits in ten days, no outside user or employer, the direction changed about five times in three days. Decided [ADR 0019](../decisions/0019-outward-first-four-weeks.md): main line is finding a job on agent-product teams, repo frozen to packaging, new ideas to the [parking lot](parking-lot.md), only outside signals change the plan. Daily plans written for [11-06](daily/2026-11-06.md), [11-07](daily/2026-11-07.md), [11-08](daily/2026-11-08.md).
-**Evidence:** Two search rounds on income from agent-related services in China (the search tool cannot see Xianyu or Xiaohongshu); no run or test.
-**Not done / blocked:** DR01, S7a, N11, N12 paused, not changed; needed from the owner: city and limits for the target list, the screen recording, the article platform.
+## 2026-11-06 · Repository frozen to packaging; three homes for notes
+**Done:** [ADR 0019](../decisions/0019-outward-first-four-weeks.md): four weeks (to 2026-12-06) with the repository frozen except for packaging; only outside signals change the plan. [ADR 0020](../decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md) (Accepted, supersedes ADR 0008): Feishu Planning, Feishu Personal Agent and the repository each have one job; personal content stays out of this public repository. Feishu access now works through app credentials held as environment variables (read and write tested). Day: [daily/2026-11-06.md](daily/2026-11-06.md).
+**Evidence:** Feishu API read and write calls on 2026-11-06; no code run.
+**Not done / blocked:** DR01, S7a, N11, N12 paused, not changed. Open for the owner: credentials possibly left on two Feishu pages, one career page to move out of the Personal Agent subtree.
 **Next:** [daily/2026-11-06.md](daily/2026-11-06.md).
 
 ## 2026-11-05 · Day digest (Muse standard, ADR 0018, interface inventory)

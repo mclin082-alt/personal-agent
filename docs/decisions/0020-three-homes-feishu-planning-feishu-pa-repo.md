@@ -2,20 +2,20 @@
 
 > Language: English.
 
-Date: 2026-11-06. Status: **Proposed** (waiting for the owner). When accepted it supersedes [ADR 0008](0008-repo-lark-boundary.md) (Proposed, never accepted) and amends [ADR 0019](0019-outward-first-four-weeks.md).
+Date: 2026-11-06. Status: **Accepted** (owner, 2026-11-06: "this design can be put into practice"). Supersedes [ADR 0008](0008-repo-lark-boundary.md) (Proposed, never accepted); [ADR 0019](0019-outward-first-four-weeks.md) was trimmed to match.
 
 ## Context
 
 ADR 0008 split "thinking" (Lark/Feishu) from "commitment" (repo) and said personal career content never enters the repo. It was never accepted, and two things have changed since:
 
-1. **The agent can now sometimes read Feishu.** In the session of 2026-11-05 it read the wiki through the Open API; in the next session (2026-11-06 01:00) the same call failed with "invalid access token". Access exists but is not reliable.
+1. **The agent can now read and write Feishu, but the access method matters.** A pasted token (a Network secret for `open.feishu.cn`) worked on 2026-11-05 and failed a few hours later with "invalid access token" (Feishu tenant tokens are short-lived). Since 2026-11-06 the environment holds `FEISHU_APP_ID` and `FEISHU_APP_SECRET` as environment variables; each session mints a fresh tenant token from them. Read and write both passed on 2026-11-06. The secret lives only in the environment settings: never in chat, files or git.
 2. **ADR 0008 treated Feishu as one place.** The wiki has two kinds of content with different jobs: the whole-life operating system (*Planning + Execution*: month, week and day plans across career, job search, income and every project) and the product thinking for this project (*Personal Agent* subtree).
 
 What went wrong without a rule, all on 2026-11-05/06:
 
-- The agent wrote the owner's job-search plan into this **public** repository (ADR 0019, `delivery/parking-lot.md`, daily files 11-06 to 11-08). ADR 0008 rule 4 already said this must not happen.
+- The agent wrote the owner's personal planning content into this **public** repository (ADR 0019, `delivery/parking-lot.md`, daily files 11-06 to 11-08). ADR 0008 rule 4 already said this must not happen.
 - Two daily systems now overlap: Feishu's daily page (Plan, Log, Review) and the repo's daily files (Plan, Timeline, Review).
-- The repo parking lot holds life-level ideas (going-global tools, paid set-up services) that are not about this product.
+- The repo parking lot held life-level ideas that are not about this product.
 
 ## Decision
 
@@ -50,12 +50,12 @@ Feishu Personal Agent ──(one-page pitch, settled as ADR / PRD / research)─
 
 ### 4. Daily records: two files, two jobs
 
-- **Feishu daily page** is the owner's whole day: every project, job search, life. Owner-owned.
+- **Feishu daily page** is the owner's whole day: every project and life. Owner-owned.
 - **Repo daily file** is the work log of this repository only: what was built, found, decided in the repo, and why. Agent-owned (AGENTS.md "Daily file"). No job-search tasks, no personal content.
 
 ### 5. Parking lots
 
-- Life-level ideas (new products, side income, going global) → a parking-lot section in Feishu Planning.
+- Life-level ideas (new products, side income, other projects) → a parking-lot section in Feishu Planning.
 - Product ideas for Personal Agent → Feishu Personal Agent, with status "idea".
 - Paused repo tasks → implementation-plan.md only (they already have IDs). The repo needs no separate parking lot.
 
@@ -65,22 +65,24 @@ Feishu Personal Agent ──(one-page pitch, settled as ADR / PRD / research)─
 - When access works, Feishu content is **background**: it is not an accepted requirement or decision until it is settled in the repo.
 - The agent writes to Feishu only when the owner asks in that conversation, and never puts credentials in either place.
 
-## Migration (after acceptance)
+## Migration (done 2026-11-06 unless marked open)
 
 | Item | Action |
 | --- | --- |
 | ADR 0019 | Add a status line: the job-search plan moved to Feishu Planning; what stays in force is the repo freeze to packaging and the outside-signal rule. Whether to also remove the career text from the file (it stays in git history either way) is the owner's choice |
 | `delivery/parking-lot.md` | Life-level rows move to Feishu Planning; repo rows are already in implementation-plan; delete the file |
-| Daily files 11-06 to 11-08 | Job-search tasks (contacts, article, resume, target list) move to the Feishu Nov / week page; repo files keep only packaging tasks |
+| Daily files 11-06 to 11-08 | Non-repo tasks move to the Feishu Nov / week page; repo files keep only packaging tasks |
 | AGENTS.md | Replace the "Outside signal rule" wording so it names no career content; add the section-2 test |
 | Feishu Planning | Nov page: four-week plan, numbers to watch, parking lot (agent writes when the connection works and the owner says so) |
 | Feishu Personal Agent | ADR 0008 §7 items still open (Task Catalog sync, rename the architecture page, header status lines); the page named "Some" with possible credentials: rotate the key, then delete the page |
 | ADR 0008 | Status line: superseded by ADR 0020 |
 
+**Open after migration:** the page "Some" and a pasted token on the Planning root page may contain credentials (owner to rotate and remove); the Personal Agent subtree still holds a Dual Track career page that belongs under Planning (owner to move); ADR 0008 §7 page tidying (Task Catalog sync, architecture page rename, status headers) is not done; the parking-lot rule in AGENTS.md now points to Feishu.
+
 ## Alternatives
 
 - **Accept ADR 0008 unchanged.** It misses the Planning / Personal Agent split and the new partial access.
-- **Everything about Personal Agent in the repo, including job search through it.** The repo is public and agent-facing; personal content does not belong there.
+- **Everything about Personal Agent in the repo, including the owner's personal planning.** The repo is public and agent-facing; personal content does not belong there.
 - **Mirror the repo into Feishu (or the reverse).** Copies drift (Task Catalog V0.1 vs V0.2 already showed it).
 
 ## Revisit

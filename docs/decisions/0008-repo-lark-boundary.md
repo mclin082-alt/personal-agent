@@ -1,6 +1,6 @@
 # ADR 0008 · Repo 与 Lark 的知识结构与职责边界
 
-日期：2026-11-03。Status：**Proposed**，待用户确认后改为 Accepted，再同步 AGENTS.md / README 并执行迁移。
+日期：2026-11-03。Status：**Superseded by [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md)**（2026-11-06）。原状态 Proposed，从未被接受；保留作历史。
 
 ## Context
 
