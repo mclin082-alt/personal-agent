@@ -46,7 +46,7 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 | S4 | Dashboard (overdue / today / upcoming, pending follow-ups); calendar view. No reminders (ADR 0016) | F06, F14 | **Done** locally (2026-11-04): S4-1 to S4-9 pass, live run with a mock model | [stage1-s4.md](stage1-s4.md) |
 | S5 | Follow-up question, answer handling, auto-archive | F09 | Not started; after N09 and S7a. Open design points in "Carried-over items" | — |
 | S6 | WeChat adapter: QR connect, inbound, reply, disconnect, tested with real accounts | F03, F10 | Not started; record which message types arrive (PDF, merged chat history, mini-program cards; RM01 B was not run). Decide before S6: can a WeChat reply complete confirmation (PRD open question 1) | — |
-| S7a | Cloud deployment, pulled forward (2026-11-04): one host, Docker Compose, HTTPS, web app served, backups, secrets | F12 (pilot use), F11 | Not started; **needs the region decision first**: experiment [DR01](../experiments/DR01-deployment-region.md) (Hong Kong candidate, mainland fallback). Checklist in "Carried-over items" | — |
+| S7a | Cloud deployment, pulled forward (2026-11-04): one host, Docker Compose, HTTPS, web app served, backups, secrets | F12 (pilot use), F11 | **In progress** (2026-11-06): owner chose Hong Kong ([ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md)); proxy, scripts and CI image build written, not yet run on a host. Checklist in "Carried-over items" | [stage1-s7a.md](stage1-s7a.md) |
 | S7b | Deletion (messages, tasks, files, connections, account), privacy notice, pilot metrics | F10, F11, F12 | Not started; after S6 | — |
 
 ### Carried-over items (added 2026-11-04)
@@ -89,6 +89,8 @@ Things later steps depend on that were only in code or in conversation, not in a
 **Overwritten as work moves; no history is kept here.** Next and Later show order and confidence, not dates. The day-by-day plan with time estimates is **not kept here**: it lives in the [daily files](daily/README.md) (changed 2026-11-05) so that this file stays stable.
 
 **Now (since 2026-11-06, [ADR 0019](../decisions/0019-outward-first-four-weeks.md)):** the repository is **frozen except for packaging** until the 2026-12-06 review: a locally runnable happy path, a demo, a one-page README, removing what should not be public. Today's plan is in the [2026-11-06 daily file](daily/2026-11-06.md); the owner's own plan lives in Feishu ([ADR 0020](../decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md)). DR01, S7a, N11 and N12 are **paused, status unchanged**. N12 first pass: [survey](../research/per-user-environment-survey-2026-11.md), [PE01](../experiments/PE01-per-user-environment.md)-E01 passed. The day-by-day record is in the [daily files](daily/README.md).
+
+**Exception (2026-11-06, [ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md)):** S7a cloud deployment on a self-managed Hong Kong VM is allowed during the freeze. Then the README rewrite.
 
 **Next (after the freeze ends, or earlier on an outside signal):** DR01 deployment region and S7a cloud deployment of the first release; finish N11 (Luckin agreement, DiDi, Feishu, Meituan food delivery, parcels); then S5 follow-up; confirm ADR 0008.
 

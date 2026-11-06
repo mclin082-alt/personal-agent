@@ -23,6 +23,8 @@ const configSchema = z.object({
   REGISTRATION_MODE: z.enum(['invite', 'open']).default('invite'),
   /** Secure flag on the session cookie. Browsers accept Secure cookies on http://localhost. */
   COOKIE_SECURE: bool.default(true),
+  /** True only behind a reverse proxy (Caddy): Fastify then trusts X-Forwarded-For so per-IP limits see the real client. */
+  TRUST_PROXY: bool.default(false),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
   /** Used by the admin CLI to print password-reset links. */
   PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
@@ -34,9 +36,9 @@ const configSchema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
-  MODEL_NAME: z.string().min(1).default('qwen3.8-flash'),
+  MODEL_NAME: z.string().min(1).default('deepseek-v4.1-flash'),
   /** Used when a message has images or scanned PDF pages (ADR 0017). */
-  MODEL_VISION_NAME: z.string().min(1).default('qwen3-vl-plus'),
+  MODEL_VISION_NAME: z.string().min(1).default('qwen3.8-omni-flash'),
   /**
    * Optional JSON object merged into every model request, for fields a model needs that this
    * client does not send (N09), e.g. {"enable_thinking":false}. Cannot replace model, messages,

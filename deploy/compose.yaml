@@ -26,12 +26,15 @@ services:
       APP_DATABASE_URL: postgres://pa_app:${PA_APP_PASSWORD:?set PA_APP_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
       SYSTEM_DATABASE_URL: postgres://pa_system:${PA_SYSTEM_PASSWORD:?set PA_SYSTEM_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      TRUST_PROXY: "true"
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in deploy/.env}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
       MODEL_BASE_URL: ${MODEL_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       # JSON object of extra request fields; N09 found the Qwen models time out without {"enable_thinking":false}.
-      MODEL_EXTRA_BODY: ${MODEL_EXTRA_BODY:-}
-      MODEL_NAME: ${MODEL_NAME:-qwen3.8-flash}
-      MODEL_VISION_NAME: ${MODEL_VISION_NAME:-qwen3-vl-plus}
+      MODEL_EXTRA_BODY: ${MODEL_EXTRA_BODY:-{"enable_thinking":false}}
+      MODEL_NAME: ${MODEL_NAME:-deepseek-v4.1-flash}
+      MODEL_VISION_NAME: ${MODEL_VISION_NAME:-qwen3.8-omni-flash}
       # Uploaded files (ADR 0016): the api writes, the worker reads, so both mount the same volume.
       STORAGE_DIR: /data/uploads
     depends_on:
@@ -45,8 +48,7 @@ services:
       PORT: "3000"
     volumes:
       - uploads:/data/uploads
-    ports:
-      - "127.0.0.1:3000:3000"
+    expose: ["3000"]
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
@@ -61,6 +63,32 @@ services:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
+  # Reverse proxy: HTTPS, serves the built web app, forwards /api to the api container.
+  # SITE_ADDRESS is a domain, or <public-ip>.sslip.io for a temporary certificate (DR01).
+  proxy:
+    image: caddy:2
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - webdist:/srv:ro
+      - caddy_data:/data
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on: [api, webdist-init]
+    restart: unless-stopped
+
+  # Copies the built web app into the shared volume once per deploy.
+  webdist-init:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: build }
+    command: ["sh", "-c", "rm -rf /out/* && cp -r /repo/app/web/dist/. /out/"]
+    user: root
+    volumes:
+      - webdist:/out
+
 volumes:
+  webdist:
+  caddy_data:
   pgdata:
   uploads:

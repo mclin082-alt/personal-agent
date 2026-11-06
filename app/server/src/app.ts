@@ -13,7 +13,7 @@ import { loggerOptions } from './platform/logger.ts';
 import type { Services } from './services.ts';
 
 export interface AppDeps {
-  readonly config: Pick<Config, 'LOG_LEVEL' | 'WORKER_STALE_AFTER_SECONDS' | 'COOKIE_SECURE'>;
+  readonly config: Pick<Config, 'LOG_LEVEL' | 'WORKER_STALE_AFTER_SECONDS' | 'COOKIE_SECURE' | 'TRUST_PROXY'>;
   /** pa_app handle (RLS enforced), for the health check. */
   readonly db: AppDb;
   readonly services: Services;
@@ -29,7 +29,11 @@ export function routesOf(app: FastifyInstance): string[] {
 
 /** Builds the api app; all HTTP routes live under /api. Tests use app.inject() directly. */
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: loggerOptions(deps.config.LOG_LEVEL), bodyLimit: 64 * 1024 });
+  const app = Fastify({
+    logger: loggerOptions(deps.config.LOG_LEVEL),
+    bodyLimit: 64 * 1024,
+    trustProxy: deps.config.TRUST_PROXY,
+  });
   const routes: string[] = [];
   registeredRoutes.set(app, routes);
   app.addHook('onRoute', (r) => {

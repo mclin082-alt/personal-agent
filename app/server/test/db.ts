@@ -41,6 +41,7 @@ export const testConfig: TestConfig = {
   WORKER_STALE_AFTER_SECONDS: 180,
   REGISTRATION_MODE: 'invite',
   COOKIE_SECURE: true,
+  TRUST_PROXY: false,
   SESSION_TTL_DAYS: 30,
   MODEL_BASE_URL: 'http://model.invalid/v1',
   MODEL_NAME: 'test-model',

@@ -3,7 +3,7 @@
 > Language: English.
 
 Delivery task: S7a (cloud deployment) in the [implementation plan](../delivery/implementation-plan.md). Open question: PRD open question 3, [architecture §11](../design/stage1-architecture.md#11-deployment).
-Experiment status: **Planned** (written 2026-11-04). Route status: Hong Kong = **candidate**; mainland China = **candidate (fallback)**.
+Experiment status: **Planned** (written 2026-11-04); owner chose Hong Kong on 2026-11-06 ([ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md)), measurements to run after deployment. Route status: Hong Kong = **candidate**; mainland China = **candidate (fallback)**.
 
 ## Question
 

@@ -1,0 +1,12 @@
+# Reverse proxy for the pilot host. SITE_ADDRESS comes from deploy/.env.
+{$SITE_ADDRESS} {
+	encode gzip
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

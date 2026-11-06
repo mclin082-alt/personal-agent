@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Date: 2026-11-06. Status: **Accepted** (owner decision in discussion, 2026-11-06). Time-boxed: review on 2026-12-06.
+Date: 2026-11-06. Status: **Accepted** (S7a exempted from the freeze by [ADR 0021](0021-pilot-host-self-managed-hong-kong-vm.md), 2026-11-06) (owner decision in discussion, 2026-11-06). Time-boxed: review on 2026-12-06.
 Relates to: [ADR 0018](0018-cloud-resident-agent-no-gui.md) (long-term direction, unchanged) and the v0.2 plan (unchanged as a plan; its work is paused, not cancelled). Trimmed on 2026-11-06 under [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md): the owner's personal plan and its reasons live in Feishu (Planning + Execution), not in this public repository. Earlier versions stay in git history.
 
 ## Context
