@@ -1,0 +1,17 @@
+# SITE_ADDRESS is set in deploy/.env, for example 47-86-29-96.sslip.io (Caddy gets a Let's Encrypt certificate for it).
+{$SITE_ADDRESS} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

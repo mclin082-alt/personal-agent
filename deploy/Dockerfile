@@ -18,3 +18,8 @@ FROM build AS runtime
 ENV NODE_ENV=production
 WORKDIR /repo/app/server
 USER node
+
+# Web front: Caddy serves the built static files and proxies /api to the api service (HTTPS via Let's Encrypt).
+FROM caddy:2-alpine AS web
+COPY --from=build /repo/app/web/dist /srv
+COPY deploy/Caddyfile /etc/caddy/Caddyfile

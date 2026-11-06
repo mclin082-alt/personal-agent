@@ -26,6 +26,7 @@ services:
       APP_DATABASE_URL: postgres://pa_app:${PA_APP_PASSWORD:?set PA_APP_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
       SYSTEM_DATABASE_URL: postgres://pa_system:${PA_SYSTEM_PASSWORD:?set PA_SYSTEM_PASSWORD in deploy/.env}@postgres:5432/${POSTGRES_DB:-pa}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      PUBLIC_BASE_URL: https://${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
       MODEL_BASE_URL: ${MODEL_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       # JSON object of extra request fields; N09 found the Qwen models time out without {"enable_thinking":false}.
@@ -61,6 +62,20 @@ services:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
+  caddy:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web }
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  caddy_data:
   uploads:
