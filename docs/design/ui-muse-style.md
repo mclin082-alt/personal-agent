@@ -112,7 +112,7 @@ The agent can read the timetable as memory: warn when a deadline falls during a 
   - **Voice input (speaking).** None. Needs a decision between the browser's speech recognition (free, quality varies, may not work in China browsers) and a speech-to-text service (cost, privacy: audio is personal data), then the same understanding step on the transcript.
   - **Bar shape.** One-line field that grows, + button on the left, microphone on the right, fixed above the tab bar. Not built.
 
-  This blocks the "one main chat" idea in the Summary: until typing and voice work, Chat is a form, not a conversation. It should be sized and ordered before the Task detail page and the timetable. Not yet in the build order below; the 2026-11-08 review decides.
+  This blocks the "one main chat" idea in the Summary: until typing and voice work, Chat is a form, not a conversation. It should be sized and ordered before the Task detail page and the timetable. Not yet in the build order below; the 2026-11-08 review decides. **Design: [chat-input.md](chat-input.md).**
 - **No reminders reach the student** in the web phase (ADR 0016). Scheduled and morning brief wait for a channel.
 - **Activity log** has no data, so no avatar for now.
 - **Memory "About me"** is a placeholder until it is stored and used in prompts.
