@@ -6,7 +6,7 @@
 
 - [stage1-architecture.md](stage1-architecture.md)：**当前**。学生事务助理 v0.2 的代码架构：模块化单体、模块、状态机、数据模型、渠道适配器、目录结构与 S0–S7 构建顺序；ADR 0012 已接受，尚无代码；架构图 PNG 在 `diagrams/`。
 - [ui-muse-style.md](ui-muse-style.md): proposed web UI (4 icon tabs, Tasks with calendar, Settings with Memory and Connectors, timetable from Memory shown in the calendar). No code yet; budget set at the 2026-11-08 review.
-- [chat-input.md](chat-input.md): proposed chat input bar, intent step for typed text (notice, question, other; change and complete later), voice options and experiment VI01. No code; owner decisions open.
+- [chat-input.md](chat-input.md): proposed chat input bar and tool calling (task card, my tasks, weather as the first pilot tool), browser voice, experiment TC01. No code.
 - [open-source-reuse-plan.md](open-source-reuse-plan.md)：开源底座复用草案、LIA spike → 适配 → 微信 → 阿里云流程及工程验收；候选尚未采用。
 - [system-architecture.md](system-architecture.md)：唯一 platform System Architecture；维护 fleet-level Main Diagram、Shared Control Plane、Per-user Environment、state ownership、capacity 与 component evidence snapshot。当前为 target design，implementation status 以 delivery 为准。
 - [technical-design.md](technical-design.md)：瑞幸 v0.1 业务组件、数据流、接口、持久化与恢复，承接平台架构。

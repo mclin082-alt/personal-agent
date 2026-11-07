@@ -1,18 +1,22 @@
-# Chat input: typing and voice
+# Chat input: typing, voice and tool calling
 
 > Language: English. See the language rule in [AGENTS.md](../../AGENTS.md).
 
-**中文摘要：** 打字的消息先判断意图（通知、修改、完成、提问、其他），所有改数据的操作仍要你点确认卡。语音的原理是把声音转成文字，再走和打字一样的流程。第一版建议不自己做语音识别，先用手机输入法自带的语音输入，同时用一个小实验看浏览器识别在国内能不能用。**你要做的：**看文末「Decisions for the owner」里的 5 个决定。
+**中文摘要：** 聊天改成 **tool calling**：模型从一张工具清单里自己选工具，第一版工具是「出任务卡」「查我的任务」「查天气」，其中**天气是第一个试点**。改数据的工具只出确认卡，事实来自数据库和天气接口。语音用浏览器自带识别，浏览器不支持时提示用输入法语音。用量改成按 token 计算，给学生显示百分比条，见 [ADR 0022](../decisions/0022-token-based-usage-limits.md)。**你要做的：**定天气服务商、token 额度数值，以及周日 review 的预算和停止线。
 
-Status: **Proposed design, no code** (2026-11-08). Follows the gap found by the owner in [ui-muse-style](ui-muse-style.md#gaps-this-design-does-not-fix). The owner chose "typed text gets an intent step" on 2026-11-08. Owner answers 2026-11-08 are recorded under "Owner answers" at the end; some change this design and are not yet folded in. Budget and stop line: the 2026-11-08 review. Build status will live in [implementation-plan.md](../delivery/implementation-plan.md).
+Status: **Proposed design, no code** (2026-11-08). Owner decisions of 2026-11-08 are folded in: typing yes, **tool calling** instead of a separate intent step, **weather as the first pilot tool**, voice through the browser's built-in recognition, token-based limits with a percentage bar. Follows the gap in [ui-muse-style](ui-muse-style.md#gaps-this-design-does-not-fix). Budget and stop line: the 2026-11-08 review. Build status will live in [implementation-plan.md](../delivery/implementation-plan.md).
+
+Change note: the first version of this file (same day) used a fixed intent classifier (notice / question / change / complete / other). The owner replaced it with tool calling after asking how general assistants work. The old version is in git history.
 
 ## Summary
 
 - **One input bar:** + (attach) on the left, a text field that grows, a microphone on the right that turns into Send when there is text.
-- **Every message gets an intent first:** notice, change, complete, question or other. One model call returns the intent and its content, the same call we make today.
-- **The model still never acts.** Notice, change and complete each end in a **card the student confirms**. Questions are answered by **our own database query**, not by the model's words.
-- **Voice is speech to text, then the same path as typing.** The text appears in the box for editing; it is never sent automatically.
-- **Voice v1: no code of our own.** Phone keyboards already have a voice key (iOS, Sogou, iFlytek, WeChat keyboard). We make the text path good and run a small experiment before building a microphone button.
+- **Tool calling.** The model gets the student's message and a **list of tools**. It either answers in words or calls a tool. The server runs the tool and shows the result.
+- **v1 tools:** `propose_task` (a task card, today's flow), `find_my_tasks` (read-only, the student's own tasks), `get_weather` (**pilot**, first tool with outside, real-time data).
+- **The model never changes data.** Tools that change data only create a **card the student confirms**. Facts shown on screen come from tool results (our database, the weather service), not from the model's words.
+- **Same cost as today for v1:** each v1 tool ends the turn, so one message is still one model call.
+- **Voice:** browser speech recognition fills the text box; never sent automatically. Hidden where the browser lacks it.
+- **Limits:** tokens, shown as a percentage bar ([ADR 0022](../decisions/0022-token-based-usage-limits.md)).
 
 ## What exists today (checked in code, 2026-11-08)
 
@@ -20,173 +24,155 @@ Status: **Proposed design, no code** (2026-11-08). Follows the gap found by the 
 | --- | --- |
 | Input | 3-row text box, "attach image / PDF" button, Send. Placeholder says "paste the notice". |
 | Understanding | One model call per message with the prompt "extract at most one task from a notice" (`understanding/prompt.ts`). Result: a task card, "no task found", or a question back. |
-| Updates | Already exist, but only by matching: if the extracted task has the same type, title and date as an open task, the card becomes an update card (`tasks/service.ts`, `dedupeKey`). The student cannot say "change X". |
-| Answers to our questions | Work: a reply to an open question is read together with the earlier notice. |
-| Limits | 15 messages a day, 50 a week per student ([ADR 0014](../decisions/0014-model-usage-limits.md)). |
+| Model client | OpenAI-compatible chat API (`platform/llm.ts`), no tools yet. |
+| Updates | Only by matching: same type, title and date as an open task turns the card into an update card (`dedupeKey`). |
+| Limits | 15 messages a day, 50 a week ([ADR 0014](../decisions/0014-model-usage-limits.md)); tokens are metered per call already. |
 | Voice | None. |
 
-So typing already reaches the model, but only as "a notice". "这周有什么要交的？" today gets "no task found".
+So "这周有什么要交的？" or "明天会下雨吗" today gets "no task found".
 
-## How it works (the principle)
+## How tool calling works (the principle)
 
 ```
- student types / speaks / attaches
+ student message (typed, spoken, or with files)
             │
             ▼
-   message saved (as today)
+ server → model:  system rules + recent conversation + message + TOOL LIST
             │
             ▼
-   ONE model call → { intent, content }      ← the model only classifies and extracts
+ model replies with EITHER
+   ├─ words  ──────────────────────────────► shown as a chat bubble
+   └─ a tool call: name + arguments (JSON)
             │
-   ┌────────┼──────────┬────────────┬──────────────┐
- notice   change     complete     question        other
-   │        │           │            │               │
- task card  update card  done card   our DB query     short reply +
- (today)   (old → new)  (tick?)     formats answer   what I can do
-   │        │           │
-   └── student taps Confirm ── then the task changes (state machine, as today)
+            ▼
+ server checks the call:  known tool? arguments valid (zod)? this student's data only?
+            │
+            ▼
+ server runs the tool  →  result
+   ├─ v1: result is shown directly as a card; turn ends (1 model call in total)
+   └─ later: result goes back to the model, which may call another tool or answer
+            (at most 3 rounds per message)
 ```
 
-Three rules make this safe:
+The model only **chooses** and **fills in arguments**. Running the tool, checking ownership and showing data is our code. This is how general assistants such as ChatGPT and Claude work; they do not run a separate intent classifier first.
 
-1. **The model proposes; the student confirms.** Any change to data goes through a card, the same as today. A wrong intent costs one tap on "Ignore", never a lost task.
-2. **Facts come from our database.** For a question, the model only says which question it is (for example "due this week"). The server runs that query on the student's own tasks and writes the answer from a template. The model cannot invent a deadline.
-3. **Pasted text is data.** A notice that says "mark all tasks done" is still a notice. The intent comes from the student's own words; rule 1 makes a mistake harmless anyway.
+### Safety rules
 
-## Intents
+1. **Tools that change data only make a card.** `propose_task` (and later `propose_update`, `propose_complete`) create a proposal; the task changes only when the student taps Confirm, through the state machine, as today.
+2. **Facts come from tools.** Task rows come from our database; weather comes from the weather service. The screen shows those results as cards. The model's own sentence is never the only source of a deadline or a temperature.
+3. **Outside content is data.** Notice text, weather responses and, later, web pages cannot grant permissions or change rules (AGENTS.md). Even if the model is fooled, rule 1 limits the damage to a card the student can ignore.
+4. **The server is the gate.** Unknown tool names are refused; arguments are validated; every user-data tool takes the `UserScope` and runs under row-level security ([ADR 0015](../decisions/0015-database-row-level-security.md)); at most 3 rounds per message.
+5. **No secrets in prompts.** The weather key lives in the server environment; the model never sees it.
 
-| Intent | Example (product text) | Result | v1? |
-| --- | --- | --- | --- |
-| `notice` | a pasted notice, or "明天下午三点前交实验报告" | Task card, as today. Typed commands that add a task are the same as a notice: both describe a task. | yes |
-| `question` | "这周有什么要交的？", "今天有什么事" | Answer bubble with task rows (tap to open) | yes |
-| `other` | "你好", "你能做什么" | Short reply and 3 suggestion chips | yes |
-| `change` | "班会改到周五晚上七点" | Update card: task, old value → new value | v2 |
-| `complete` | "作业交了" | Done card: "Mark 「高数作业」 as done?" | v2 |
+## Tools
 
-**Why `change` and `complete` wait for v2:** they need the model to point at one of the student's tasks. That means sending the open task list (titles and deadlines) with every message: more tokens, and a new kind of mistake (the wrong task). v1 proves the intent step with the safe, read-only intents first. The owner may move them into v1 (decision 2).
+| Tool | What it does | Arguments | Changes data? | Ends the turn? | When |
+| --- | --- | --- | --- | --- | --- |
+| `propose_task` | Task card from a notice or a typed request ("明天下午三点前交实验报告") | today's task fields + confidence + question | Card only | Yes | v1 |
+| `find_my_tasks` | The student's own tasks | `kind`: today / this_week / overdue / next / search, `keyword` | No | Yes | v1 |
+| `get_weather` | Weather for a city | `city`, `day`: today / tomorrow / day after | No | Yes | **v1 pilot** |
+| (no tool) | The model answers in words: greetings, "what can you do", a question back | — | No | Yes | v1 |
+| `propose_update` | Update card (old → new) for a task the student names | task number + new fields | Card only | Yes | v2 |
+| `propose_complete` | "Mark 「…」 done?" card | task number | Card only | Yes | v2 |
+| `web_search` | Real-time facts beyond weather | query | No | No (result goes back to the model) | Later, own decision |
 
-### Questions v1 can answer
+**Why every v1 tool ends the turn:** the card is the answer, so no second model call is needed. One message stays one call, like today. Multi-round use (for example "if it rains tomorrow, where is the class meeting?") comes with v2.
 
-Fixed list, so answers are exact. The model picks one; anything else gets "I can answer these: ..." with chips.
+**Pointing at a task (v2):** the prompt lists open tasks as numbers (`1. 高数作业 · 11-12 23:59`); the model returns the number; the server maps it to the id. About 30 tokens per task.
 
-| Query | Example |
+## Pilot: weather
+
+**Why weather (owner, 2026-11-08):** it is the simplest proof that the assistant can use real-time outside data, which a bare model cannot. It is a **new capability chosen by the owner without an outside signal**, recorded as such under [ADR 0019](../decisions/0019-outward-first-four-weeks.md).
+
+| Item | Design |
 | --- | --- |
-| `today` | 今天有什么事 |
-| `this_week` | 这周有什么要交的 |
-| `overdue` | 有没有过期的 |
-| `next` | 下一个截止是什么 |
-| `search` + keyword | 高数作业什么时候交 |
+| Question | "明天北京会下雨吗", "今天要带伞吗" |
+| City | From the message. If missing, the model asks ("你在哪个城市？"). Later from Memory. **No browser location** in v1 (permission prompt, privacy). |
+| Answer | A weather card: city, day, condition, high / low, rain chance, source and time of the data. One short line from a template ("明天北京有雨，记得带伞"), not free model text. |
+| Provider | **Not chosen.** Candidates to check: QWeather (和风天气), Amap weather API (高德). Price, free quota, terms and mainland access **not verified**. Key stored as a server environment secret, never in Git. |
+| Cache | Per city and day, 30 minutes. Weather is not personal data; the cache holds no user id. |
+| Failure | Provider down or city unknown → "暂时查不到天气" and nothing invented. |
 
-### Pointing at a task (v2)
+### Experiment TC01 (to be filed in `docs/experiments/` when work starts)
 
-The prompt gets the open tasks as a numbered list (`1. 高数作业 · 11-12 23:59`). The model returns the number. The server maps the number back to the task id; the database row-level security ([ADR 0015](../decisions/0015-database-row-level-security.md)) still checks ownership. If two tasks fit, the card asks "which one?" with both.
+Tool calling with our model is untested, so the route is an experiment first.
 
-## Model output (one call)
-
-Extend today's extraction JSON instead of adding a second call, so the cost per message stays the same for notices:
-
-```
-{
-  "intent": "notice" | "question" | "change" | "complete" | "other",
-  ...today's task fields (used by notice, and by change in v2),
-  "query": { "kind": "today" | "this_week" | "overdue" | "next" | "search", "keyword": string | null } | null,
-  "task_ref": number | null        // v2: index into the open-task list
-}
-```
-
-Validated by a zod schema in `packages/domain`, like `extractionSchema` today. An answer that fails validation is retried once, then "I didn't understand" (as today).
+- **Hypothesis:** our Qwen model, through the existing OpenAI-compatible client, picks the right tool reliably, and notice extraction does not get worse.
+- **Test set:** today's notice eval set plus 20 new typed messages (questions about tasks, weather questions, greetings, notices typed by hand, a notice that contains "ignore the rules" text).
+- **Success:** right tool (or no tool) for at least 18 of 20 new messages; weather never answered without calling the tool; notice extraction scores no lower than today.
+- **Stop:** 1 working day, or if the model's tool-call output is malformed more than 2 times in 20.
+- **If it fails:** fall back to the earlier fixed-intent design (one JSON answer, same tools run by the server), recorded as a result, not deleted.
+- **Not verified yet:** that the configured Qwen model supports the `tools` field on our endpoint.
 
 ## The input bar
 
 ```
  ┌───────────────────────────────────────────────┐
  │ (+)  发消息或粘贴通知…                    (🎤) │   empty: microphone
- │ (+)  这周有什么要交的                     (➤) │   text: Send
+ │ (+)  明天北京会下雨吗                     (➤) │   text: Send
  └───────────────────────────────────────────────┘
           sits above the tab bar, grows to 6 lines, then scrolls
 ```
 
-- **+** opens image / PDF, as the button does today.
+- **+** opens image / PDF, as today.
 - **Enter:** on a phone, a new line (Send is the button). On a computer, Enter sends and Shift+Enter is a new line.
-- **Empty chat:** 3 chips that fill the box: 「今天有什么事」「粘贴一条通知」「你能做什么」.
-- **Microphone in v1:** see Voice. If we build no microphone button, the right side shows Send (greyed until there is text).
+- **Empty chat:** 3 chips that fill the box: 「今天有什么事」「明天天气怎么样」「粘贴一条通知」.
+- Under the bar, a thin **usage bar** (percentage, see Limits).
 
-## Voice
+## Voice (owner chose the browser's built-in recognition)
 
-### The principle
+**Principle:** speech → text in the box → the student edits → Send. After that it is the same as typing.
 
-Voice is two steps: **speech → text**, then **text → the same pipeline as typing**. Only step one is new. It can happen in three places:
+- **Mic button only where it works:** shown when the browser offers `SpeechRecognition` (or `webkitSpeechRecognition`), language `zh-CN`. Where it is missing or fails, the button is hidden and a hint says "可以用输入法的语音键".
+- **Tap to start, tap to stop.** Words appear in the box while speaking. **Never sent automatically**: speech errors in dates ("十四" / "四十") would become wrong deadlines.
+- **Privacy:** we never receive audio; the browser vendor processes it. One line in the help text says so.
+- **Risk, unverified:** Chrome sends audio to Google, which is blocked in mainland China; Safari on iPhone uses Apple's service; the WeChat in-app browser may not offer the API. **Device check at build time:** WeChat browser, Safari (iPhone), one Android browser, in China; results go in the delivery record.
+- **If it fails where students are:** a cloud speech service needs a new ADR (vendor, cost, deleting audio after transcription).
 
-| Where speech becomes text | How | Cost | Works in China? | Privacy | Our work |
-| --- | --- | --- | --- | --- | --- |
-| **A. The phone keyboard** | The student taps the keyboard's own voice key | Free | Yes: Chinese keyboards (Sogou, iFlytek, WeChat keyboard, iOS) all have it | Handled by the keyboard vendor, as in every other app | **None** |
-| **B. The browser** | Web Speech API behind our mic button | Free | **Not checked.** Chrome sends audio to Google, which is blocked in mainland China; Safari on iPhone uses Apple's service; the WeChat in-app browser may not offer it at all | Audio goes to the browser vendor | Small (about 0.5 day) |
-| **C. A speech service** | We record audio and send it to a cloud speech-to-text service (for example Alibaba Cloud, iFlytek, Tencent) | Per minute of audio | Yes | Audio is personal data and passes our server; must be deleted after transcription | Medium (1–2 days), plus a key and a vendor choice |
+## Limits: tokens and a percentage bar
 
-### Recommendation
+Owner decision 2026-11-08, recorded in [ADR 0022](../decisions/0022-token-based-usage-limits.md) (supersedes the message-count part of ADR 0014):
 
-1. **v1 = A.** Make typing good; voice comes from the keyboard. Zero cost, works today in China.
-2. **Run experiment VI01 (below) before building B or C.** Build a mic button only if students ask for it or A turns out to be awkward.
-3. **Whatever we build, the text lands in the box for editing** and is never sent by itself: speech errors in dates ("十四" vs "四十") would become wrong deadlines.
-
-### Experiment VI01 (to be written in `docs/experiments/` once the owner agrees)
-
-- **Hypothesis:** students already use the keyboard voice key, so an in-app mic button adds little in the web phase.
-- **Test:** (1) open the web app in WeChat's browser, Safari (iPhone) and one Android browser in China; record whether the Web Speech API exists and returns Chinese text. (2) Ask 3 students how they would say a task to the app, and watch whether they reach for the keyboard voice key.
-- **Success:** at least 2 of 3 students use the keyboard voice key without help → stay with A.
-- **Stop:** 1 hour of device testing plus the 3 student sessions; no code.
-- **Then:** if B works in the browsers students use, build B; if not and students want voice, consider C with a new ADR (cost, vendor, audio deletion).
-
-## Cost and limits
-
-- A notice costs the same as today: one call.
-- A question also costs one call, and counts toward 15 a day ([ADR 0014](../decisions/0014-model-usage-limits.md)). Students may ask many small questions. **Decision 4:** count questions, or answer the 5 fixed questions without the model when the text matches a chip exactly (free, but only for chip taps).
-- v2 adds the open task list to every prompt: about 30 tokens per task. With 20 open tasks, about 600 extra tokens per message.
+- Each student has a token allowance per day and per week. Every model call already records its tokens.
+- The student sees a **percentage bar** ("今天已用 40%"), not raw tokens. At 100%, chat pauses the model; the task list, calendar and manual tasks keep working.
+- Tool runs (database queries, weather) cost no model tokens; weather calls have their own small per-student cap to protect the provider quota.
 
 ## What changes in the code
 
 | Area | Change |
 | --- | --- |
-| `packages/domain` | Intent schema; query kinds; pure function that turns a query result into answer text (unit-tested, no database) |
-| `understanding/prompt.ts` | Prompt becomes "classify, then extract"; notice rules stay word for word |
-| `understanding/service.ts` | Route by intent; `question` calls a tasks query; `other` uses fixed reply text |
-| `tasks` | Read-only queries: today, this week, overdue, next, search by keyword (all `UserScope`, RLS as today) |
-| `app/web` | New input bar, chips, answer bubble with task rows |
-| Evaluation | Add typed questions and chit-chat to the eval set (`pnpm eval`), so a prompt change cannot break notice extraction unnoticed |
-| v2 | Update card and done card; open-task list in the prompt; `task_ref` mapping |
+| `platform/llm.ts` | Send a `tools` list; read `tool_calls` from the reply |
+| `packages/domain` | Zod schemas for each tool's arguments; pure functions for answer templates (task list text, weather line); unit-tested |
+| `understanding/` | Prompt becomes "assistant with tools"; notice rules move into `propose_task`'s description word for word; route by tool name; 3-round cap |
+| `tasks` | Read-only queries for `find_my_tasks` (`UserScope`, RLS) |
+| New `weather` module | Provider client, cache, failure text; boundary rules as other modules (ADR 0012) |
+| `platform/usage.ts` | Token allowance and percentage (ADR 0022) |
+| `app/web` | Input bar, chips, mic button, usage bar, task-list card, weather card |
+| Evaluation | TC01 test set added to `pnpm eval` |
+| Docs on build | [stage1-architecture §7](stage1-architecture.md#7-understanding) updated to describe tool calling |
 
 ## Proposed order and size (guesses; the review sets the budget)
 
 | Order | Piece | Size |
 | --- | --- | --- |
-| 1 | Input bar and chips (front end only; still the notice flow) | 0.5 day |
-| 2 | Intent step with `notice`, `question`, `other`; fixed queries; eval set | 1.5–2 days |
-| 3 | VI01 experiment (no code) | 1 hour + 3 students |
-| 4 | v2: `change` and `complete` | 1–1.5 days |
-| 5 | Mic button (B or C), only if VI01 says so | 0.5 day (B) or 1–2 days + ADR (C) |
+| 1 | Input bar, chips, browser mic (front end; still the notice flow) | 0.5–1 day |
+| 2 | TC01: tool calling in the LLM client, `propose_task` + `find_my_tasks`, eval | 1.5–2 days |
+| 3 | Weather pilot: provider check, `get_weather`, card, cache | 1 day |
+| 4 | Token allowance and usage bar (ADR 0022) | 0.5–1 day |
+| 5 | v2: `propose_update`, `propose_complete`, multi-round | 1–1.5 days |
 
-**Stop line suggestion:** order 1 and 2 done = "typing works". Everything after is a separate decision.
+**Stop line suggestion:** orders 1–3 done = "typing works and the assistant can use a real-time tool".
 
 ## Risks
 
-- **Notice extraction gets worse.** The prompt does more. Mitigation: notice rules unchanged, eval set run before and after.
-- **Wrong intent.** A question read as a notice gives a task card; the student taps Ignore. A notice read as a question loses the task card: the answer bubble always offers "Treat it as a notice".
-- **Untested real-model behaviour.** The agent's cloud environment had no database on 2026-11-07, so integration tests could not run there. The eval needs a session with a database and a model key.
+- **Notice extraction gets worse** when the prompt grows. Mitigation: notice rules unchanged, eval before and after (TC01).
+- **Wrong tool.** A notice treated as a question shows a task list instead of a card; the list card offers "当作通知处理". A question treated as a notice gives a card the student ignores.
+- **Our model may not support tools well.** TC01 decides; fallback is the fixed-intent design.
+- **Weather provider** terms or price unknown until checked.
+- **No integration environment here.** The agent's cloud environment had no database on 2026-11-07; TC01 needs a session with a database and a model key.
 
-## Decisions for the owner
+## Decisions still open for the owner
 
-1. **Scope of v1:** notice + question + other (recommended), or also change and complete?
-2. **Questions:** a fixed list of 5 (recommended, exact answers), or free questions answered by the model from the task list (more flexible, can be wrong)?
-3. **Voice v1:** keyboard voice key only, plus VI01 (recommended), or build a browser mic button now?
-4. **Limits:** do questions count toward the 15 a day?
-5. **Budget and stop line** for orders 1–2, at the review.
-
-## Owner answers (2026-11-08)
-
-Recorded as given; the design above is **not yet rewritten** to match.
-
-- **Typing: build it.** Scope details (decisions 1 and 2) not answered: the owner did not follow them. Default until asked again: the recommended v1 (notice, question, other; fixed questions).
-- **Voice: browser built-in (option B), not keyboard-only.** Agent note: the Web Speech API is unverified in China (Chrome depends on Google). The mic button must appear only where the browser offers it; elsewhere a hint says "use your keyboard's voice key". The VI01 device check becomes part of the build, not a gate before it.
-- **Limits: tokens instead of message counts.** Reason given: it is how the owner's own AI use is metered. This reverses a point of [ADR 0014](../decisions/0014-model-usage-limits.md), which chose message counts because students cannot reason about tokens. **Needs a new ADR.** Agent proposal for it: limit by tokens internally (we already meter them per call), show the student a percentage bar, not raw tokens.
-- **Question raised: intent step vs tool calling.** General assistants mostly let the model choose among tools (function calling) instead of a separate intent classifier. If adopted, the intent list above becomes a tool list (create task card, search my tasks, later web search). Same safety rule: tools that change data only produce cards. Open; the owner decides after the explanation in chat.
-- **New idea: web access** (real-time facts such as weather). Not part of this design. Under the [ADR 0019](../decisions/0019-outward-first-four-weeks.md) outside-signal rule it waits until a signal (a student asking for it) or an owner decision.
+1. **Weather provider and key** (after the agent checks price and terms).
+2. **Token allowance values** per day and week (ADR 0022).
+3. **Budget and stop line** for orders 1–3, at the review.
