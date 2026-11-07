@@ -6,11 +6,11 @@ Status: **Proposed design; build-order pieces 1 and 2 are coded (2026-11-07, not
 
 ## Summary
 
-- **Four icon-only tabs: Chat, Tasks, Ideas, Library.** No avatar.
+- **Four icon-only tabs: Chat, Tasks, Ideas, Libraries.** No avatar.
 - **Tasks holds everything with a time**: Today section, To-do list, Calendar, and a Scheduled placeholder.
-- **Settings holds Memory, Connections, Notifications and Account.** Memory includes the course timetable.
+- **Settings holds Memory, Connectors, Notifications and Account.** Memory includes the course timetable.
 - **The calendar shows the timetable from Memory.** One copy of the data; the calendar only reads it.
-- What we cannot build yet is still visible: **sample cards** where a list would be empty (Ideas, Library), "Coming soon" rows where it is a setting.
+- What we cannot build yet is still visible: **sample cards** where a list would be empty (Ideas, Libraries), "Coming soon" rows where it is a setting.
 
 ## Why this shape
 
@@ -22,8 +22,8 @@ We studied two products: Meta's Muse (App Store screenshots) and [Today](https:/
 | Results | Artifact cards (DOCX, tracker) in chat | Project and task cards | **Task cards** in chat |
 | Work list | Goals tab (Tracking, Goals) | Today (morning brief) + Tasks | **Tasks tab** (Today is a filter, not new data) |
 | Proactive offers | Ideas tab | Yes / no offers | **Ideas tab, sample cards** |
-| Outputs store | Libraries tab (inferred: where artifacts live) | Memories cards | **Library tab, sample cards** |
-| Connectors | Sub-page, reached from Settings (inferred from the back arrow) | Settings → Capabilities & connections | **Settings → Connections** |
+| Outputs store | Libraries tab (inferred: where artifacts live) | Memories cards | **Libraries tab, sample cards** |
+| Connectors | Sub-page, reached from Settings (inferred from the back arrow) | Settings → Capabilities & connections | **Settings → Connectors** |
 | Memory | Readable, editable memory files | Memories tab | **Settings → Memory** |
 | Activity | Tap avatar → activity log | — | **Not now** (no data yet) |
 
@@ -44,11 +44,11 @@ Tab bar (icons only, aria-label in English)
   Chat     paste or forward a notice → task card → confirm / edit / ignore
   Tasks    Today section, then [To-do | Scheduled (Coming soon)], calendar toggle top right
   Ideas    3–4 sample idea cards, labelled "Example"
-  Library  2–3 sample artifact cards, labelled "Example"
+  Libraries  2–3 sample artifact cards, labelled "Example"
 
 Settings (gear, top right)
   Memory          About me (free text), Timetable
-  Connections     WeChat (Coming soon), Luckin (Coming soon)
+  Connectors       WeChat (Coming soon), Luckin (Coming soon)
   Notifications   Coming soon
   Account         name, sign out
 
@@ -115,7 +115,7 @@ The agent can read the timetable as memory: warn when a deadline falls during a 
 
 | Order | Piece | Size |
 | --- | --- | --- |
-| 1 | Icon tab bar, Settings page with Coming-soon rows, sample Ideas and Library cards | small |
+| 1 | Icon tab bar, Settings page with Coming-soon rows, sample Ideas and Libraries cards | small |
 | 2 | Chat results as task cards; Tasks tab with Today section and calendar toggle | medium |
 | 3 | Task detail page | medium |
 | 4 | Timetable: table + RLS, manual form, expansion, calendar display | medium–large |

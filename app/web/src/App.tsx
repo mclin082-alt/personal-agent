@@ -2,11 +2,11 @@ import type { DashboardResponse, MeResponse, UsageResponse } from '@pa/domain';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { fetchMe, logout } from './api/auth.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
-import { ChatIcon, IdeasIcon, LibraryIcon, SettingsIcon, TasksIcon } from './Icons.tsx';
+import { ChatIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } from './Icons.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
 import { ChatPage } from './pages/ChatPage.tsx';
 import { ResetPage } from './pages/ResetPage.tsx';
-import { IdeasPage, LibraryPage } from './pages/SamplePages.tsx';
+import { IdeasPage, LibrariesPage } from './pages/SamplePages.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 
@@ -69,7 +69,7 @@ export function App() {
   );
 }
 
-type Tab = 'chat' | 'tasks' | 'ideas' | 'library';
+type Tab = 'chat' | 'tasks' | 'ideas' | 'libraries';
 
 function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('chat');
@@ -103,7 +103,7 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
     { key: 'chat', label: 'Chat', icon: <ChatIcon />, badge: pending },
     { key: 'tasks', label: 'Tasks', icon: <TasksIcon /> },
     { key: 'ideas', label: 'Ideas', icon: <IdeasIcon /> },
-    { key: 'library', label: 'Library', icon: <LibraryIcon /> },
+    { key: 'libraries', label: 'Libraries', icon: <LibrariesIcon /> },
   ];
 
   if (settings) {
@@ -114,7 +114,7 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
     <>
       <header className="header">
         <button type="button" className="icon-btn" aria-label="Settings" onClick={() => setSettings(true)}>
-          <SettingsIcon />
+          <MenuIcon />
         </button>
       </header>
       <div className="tab-content">
@@ -128,7 +128,7 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
           />
         )}
         {tab === 'ideas' && <IdeasPage />}
-        {tab === 'library' && <LibraryPage />}
+        {tab === 'libraries' && <LibrariesPage />}
         {tab === 'chat' && <ChatPage onChanged={reload} />}
       </div>
       <div className="tabbar" role="tablist">

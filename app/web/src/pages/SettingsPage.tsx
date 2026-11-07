@@ -13,7 +13,7 @@ function Row({ label, hint, soon }: { label: string; hint?: string; soon?: boole
   );
 }
 
-/** Settings (docs/design/ui-muse-style.md): Memory, Connections, Notifications, Account. */
+/** Settings (docs/design/ui-muse-style.md): Memory, Connectors, Notifications, Account. */
 export function SettingsPage({
   me,
   onBack,
@@ -38,7 +38,7 @@ export function SettingsPage({
         <Row label="Timetable" hint="课表，日历会从这里读取" soon />
       </ul>
 
-      <h3 className="group-title">Connections</h3>
+      <h3 className="group-title">Connectors</h3>
       <ul className="list-plain settings-group">
         <Row label="WeChat" soon />
         <Row label="Luckin" soon />

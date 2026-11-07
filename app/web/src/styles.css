@@ -130,7 +130,7 @@ button:disabled {
 }
 .header {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
   margin-bottom: 12px;
 }
@@ -613,4 +613,92 @@ button.add {
 .signout {
   margin-top: 16px;
   width: 100%;
+}
+
+/* Day view: 0:00 to 24:00, Apple Calendar style. */
+.day-wd {
+  font-size: 1rem;
+  font-weight: 400;
+}
+.day-note {
+  margin: 0 0 12px;
+}
+.timeline {
+  position: relative;
+  margin-bottom: 20px;
+}
+.tl-hour {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--line);
+}
+.tl-label {
+  position: absolute;
+  top: -9px;
+  left: 0;
+  width: 44px;
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+}
+.tl-hour:first-child .tl-label {
+  top: 2px;
+}
+.tl-anchor {
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  scroll-margin-top: 8px;
+}
+.tl-now {
+  position: absolute;
+  left: 48px;
+  right: 0;
+  border-top: 2px solid var(--red);
+  z-index: 2;
+}
+.tl-now-dot {
+  position: absolute;
+  left: -5px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.tl-event {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  overflow: hidden;
+  z-index: 1;
+}
+.tl-event.late {
+  background: color-mix(in srgb, var(--red) 18%, var(--surface));
+  color: var(--red);
+}
+.tl-event.done {
+  background: var(--card);
+  color: var(--muted);
+}
+.tl-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tl-time {
+  font-size: 0.7rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

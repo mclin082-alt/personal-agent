@@ -1,5 +1,5 @@
 /**
- * Ideas and Library tabs (docs/design/ui-muse-style.md). Nothing is generated yet, so each
+ * Ideas and Libraries tabs (docs/design/ui-muse-style.md). Nothing is generated yet, so each
  * tab shows labelled sample cards that explain what it is for. They are examples, never agent output.
  */
 function Sample({ title, body, meta }: { title: string; body: string; meta?: string }) {
@@ -30,10 +30,10 @@ export function IdeasPage() {
   );
 }
 
-export function LibraryPage() {
+export function LibrariesPage() {
   return (
     <section>
-      <h2 className="page-title">Library</h2>
+      <h2 className="page-title">Libraries</h2>
       <p className="muted small">助理整理好的成果会存放在这里。下面是示例。</p>
       <ul className="list-plain">
         <Sample title="本学期截止时间汇总" body="把所有通知里的截止时间排成一张表。" meta="DOCX" />

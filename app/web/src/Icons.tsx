@@ -35,7 +35,7 @@ export const IdeasIcon = () => (
     <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z" />
   </Svg>
 );
-export const LibraryIcon = () => (
+export const LibrariesIcon = () => (
   <Svg>
     <rect x="4" y="4" width="7" height="7" rx="2" />
     <rect x="13" y="4" width="7" height="7" rx="2" />
@@ -63,5 +63,10 @@ export const ListIcon = () => (
 export const BackIcon = () => (
   <Svg>
     <path d="m15 5-7 7 7 7" />
+  </Svg>
+);
+export const MenuIcon = () => (
+  <Svg>
+    <path d="M6 9.5h12M6 14.5h12" />
   </Svg>
 );

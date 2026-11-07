@@ -1,7 +1,6 @@
 import {
   type CalendarResponse,
   currentMonth,
-  formatShanghai,
   monthGrid,
   shanghaiDate,
   shiftMonth,
@@ -9,7 +8,7 @@ import {
 } from '@pa/domain';
 import { useCallback, useEffect, useState } from 'react';
 import { fetchCalendar, taskErrorText } from '../api/tasks.ts';
-import { TaskRow } from './TaskRow.tsx';
+import { DayView } from './DayView.tsx';
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
 
@@ -24,6 +23,7 @@ export function CalendarPage({ version, onChanged }: { version: number; onChange
   const today = shanghaiDate(new Date());
   const [month, setMonth] = useState(currentMonth(new Date()));
   const [selected, setSelected] = useState(today);
+  const [dayOpen, setDayOpen] = useState(false);
   const [data, setData] = useState<CalendarResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -59,8 +59,29 @@ export function CalendarPage({ version, onChanged }: { version: number; onChange
     setSelected(m === currentMonth(new Date()) ? today : `${m}-01`);
   }
 
+  function shiftDay(delta: number) {
+    const next = shanghaiDate(
+      new Date(new Date(`${selected}T12:00:00+08:00`).getTime() + delta * 86_400_000),
+    );
+    setSelected(next);
+    if (next.slice(0, 7) !== month) setMonth(next.slice(0, 7));
+  }
+
   const [y, mo] = month.split('-').map(Number);
   const dayTasks: TaskView[] = data?.days[selected] ?? [];
+
+  if (dayOpen) {
+    return (
+      <DayView
+        date={selected}
+        today={today}
+        tasks={dayTasks}
+        onShift={shiftDay}
+        onBack={() => setDayOpen(false)}
+        act={act}
+      />
+    );
+  }
 
   return (
     <section>
@@ -106,7 +127,10 @@ export function CalendarPage({ version, onChanged }: { version: number; onChange
                 className={`cal-cell${date === today ? ' today' : ''}${date === selected ? ' selected' : ''}`}
                 aria-pressed={date === selected}
                 aria-label={`${Number(date.slice(8))}日${data?.days[date] ? `，${data.days[date].length} 项` : ''}`}
-                onClick={() => setSelected(date)}
+                onClick={() => {
+                  setSelected(date);
+                  setDayOpen(true);
+                }}
               >
                 <span className="cal-num">{Number(date.slice(8))}</span>
                 <span className="cal-dots" aria-hidden="true">
@@ -123,18 +147,7 @@ export function CalendarPage({ version, onChanged }: { version: number; onChange
           {error}
         </p>
       )}
-      <h3 className="cal-day-title">
-        {formatShanghai(new Date(`${selected}T12:00:00+08:00`)).replace(/ \d\d:\d\d$/, '')}
-      </h3>
-      {dayTasks.length === 0 ? (
-        <p className="muted small">这一天没有任务。</p>
-      ) : (
-        <ul className="list">
-          {dayTasks.map((t) => (
-            <TaskRow key={t.id} task={t} now={new Date()} act={act} />
-          ))}
-        </ul>
-      )}
+      <p className="muted small">点一天，查看从 0 点到 24 点的安排。</p>
     </section>
   );
 }
