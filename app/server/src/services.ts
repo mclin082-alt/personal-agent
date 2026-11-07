@@ -8,6 +8,7 @@ import {
 import { createInbox, type Inbox } from './modules/inbox/index.ts';
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import { createUnderstanding, type Understanding } from './modules/understanding/index.ts';
+import { createWeather, type Weather } from './modules/weather/index.ts';
 import type { Config } from './platform/config.ts';
 import type { AppDb } from './platform/db.ts';
 import type { SystemDb } from './platform/db-system.ts';
@@ -49,6 +50,8 @@ export interface ServiceDeps {
   /** Vision model; defaults to `llm` in tests when only one is given. */
   readonly visionLlm?: LlmClient | null;
   readonly storage?: Storage;
+  /** Tests pass a scripted weather service; production uses the Open-Meteo pilot. */
+  readonly weather?: Weather | null;
   readonly budget?: BudgetGuard;
   readonly now?: () => Date;
   readonly rateLimits?: IdentityRateLimits;
@@ -101,6 +104,7 @@ export function createServices(deps: ServiceDeps): Services {
     appDb: deps.appDb,
     inbox,
     tasks,
+    weather: deps.weather !== undefined ? deps.weather : createWeather(),
     llm,
     visionLlm,
     budget: deps.budget ?? createBudgetGuard(deps.systemDb, config.LLM_MONTHLY_BUDGET_FEN, deps.log),

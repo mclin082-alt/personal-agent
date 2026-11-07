@@ -1,13 +1,30 @@
-import { buildProposalDraft, type Extraction, extractionSchema } from '@pa/domain';
+import {
+  buildProposalDraft,
+  type Extraction,
+  extractionSchema,
+  findTasksReply,
+  shanghaiIso,
+  WEATHER_CITY_UNKNOWN_REPLY,
+  WEATHER_UNAVAILABLE_REPLY,
+  weatherReply,
+} from '@pa/domain';
 import type { Logger } from 'pino';
 import type { AppDb } from '../../platform/db.ts';
-import { estimateCostFen, type LlmClient, LlmError, type ModelPricing } from '../../platform/llm.ts';
+import {
+  estimateCostFen,
+  type LlmClient,
+  LlmError,
+  type LlmRequest,
+  type LlmResponse,
+  type ModelPricing,
+} from '../../platform/llm.ts';
 import type { BudgetGuard } from '../../platform/llm-budget.ts';
 import { MediaError } from '../../platform/media.ts';
 import type { UserScope } from '../../platform/scope.ts';
 import { finishModelCall, reserveModelCall, type UsageLimits } from '../../platform/usage.ts';
 import type { Inbox } from '../inbox/index.ts';
 import type { Tasks } from '../tasks/index.ts';
+import type { Weather } from '../weather/index.ts';
 import { buildModelInput, type ModelInput } from './input.ts';
 import { EXTRACTION_SYSTEM_PROMPT, parseJsonReply } from './prompt.ts';
 import {
@@ -19,11 +36,20 @@ import {
   skippedPagesNote,
   UNAVAILABLE_REPLY,
 } from './replies.ts';
+import {
+  CHAT_TOOLS,
+  parseToolsReply,
+  TOOLS_SYSTEM_PROMPT,
+  type ToolsOutcome,
+  toolsUserPrompt,
+} from './tools.ts';
 
 export interface UnderstandingOptions {
   readonly appDb: AppDb;
   readonly inbox: Inbox;
   readonly tasks: Tasks;
+  /** Real-time weather for the `get_weather` tool; null disables the tool's answer. */
+  readonly weather: Weather | null;
   /** null when no model key is configured. */
   readonly llm: LlmClient | null;
   /** Vision model for messages with images or scanned PDF pages. */
@@ -43,7 +69,10 @@ export type ProcessOutcome =
   | 'limited'
   | 'failed'
   | 'not_task'
+  | 'answer'
   | 'proposal';
+
+type Limited = { readonly limited: 'daily' | 'weekly'; readonly resetsAt: Date };
 
 export interface Understanding {
   /** Idempotent: only a message in `received` is processed. */
@@ -57,14 +86,17 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   const now = opts.now ?? (() => new Date());
   const { inbox, log } = opts;
 
-  type Limited = { readonly limited: 'daily' | 'weekly'; readonly resetsAt: Date };
-
-  async function extract(
+  /**
+   * One metered model call with at most one retry (ADR 0014). `parse` returns null for a reply
+   * that cannot be used, which counts as a failed attempt.
+   */
+  async function callModel<T>(
     scope: UserScope,
     llm: LlmClient,
     messageId: string,
-    input: ModelInput,
-  ): Promise<Extraction | Limited | null> {
+    req: Omit<LlmRequest, 'maxOutputTokens'>,
+    parse: (res: LlmResponse) => T | null,
+  ): Promise<T | Limited | null> {
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const r = await reserveModelCall(scope, opts.appDb, {
         messageId,
@@ -74,25 +106,20 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       });
       if (!r.ok) return { limited: r.limit, resetsAt: r.resetsAt };
       try {
-        const res = await llm.complete({
-          system: EXTRACTION_SYSTEM_PROMPT,
-          user: input.user,
-          images: input.images,
-          maxOutputTokens: opts.maxOutputTokens,
-        });
+        const res = await llm.complete({ ...req, maxOutputTokens: opts.maxOutputTokens });
         await finishModelCall(scope, opts.appDb, r.usageId, {
-          images: input.images.length,
+          images: req.images?.length ?? 0,
           status: 'ok',
           inputTokens: res.inputTokens,
           outputTokens: res.outputTokens,
           costFen: estimateCostFen(opts.pricing, res.inputTokens, res.outputTokens),
         });
-        const parsed = extractionSchema.safeParse(parseJsonReply(res.text));
-        if (parsed.success) return parsed.data;
-        log.warn({ messageId, attempt }, 'model reply did not match the extraction schema');
+        const parsed = parse(res);
+        if (parsed) return parsed;
+        log.warn({ messageId, attempt }, 'model reply was not usable');
       } catch (err) {
         await finishModelCall(scope, opts.appDb, r.usageId, {
-          images: input.images.length,
+          images: req.images?.length ?? 0,
           status: 'error',
           inputTokens: 0,
           outputTokens: 0,
@@ -106,6 +133,81 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       }
     }
     return null;
+  }
+
+  const extract = (scope: UserScope, llm: LlmClient, messageId: string, input: ModelInput) =>
+    callModel<Extraction>(
+      scope,
+      llm,
+      messageId,
+      { system: EXTRACTION_SYSTEM_PROMPT, user: input.user, images: input.images },
+      (res) => {
+        const parsed = extractionSchema.safeParse(parseJsonReply(res.text));
+        return parsed.success ? parsed.data : null;
+      },
+    );
+
+  /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
+  const chooseTool = (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) =>
+    callModel<ToolsOutcome>(
+      scope,
+      llm,
+      messageId,
+      {
+        system: TOOLS_SYSTEM_PROMPT,
+        user: toolsUserPrompt({ text, timeIso: shanghaiIso(at) }),
+        tools: CHAT_TOOLS,
+      },
+      parseToolsReply,
+    );
+
+  async function limitedOutcome(scope: UserScope, messageId: string, l: Limited): Promise<ProcessOutcome> {
+    const max = l.limited === 'daily' ? opts.limits.daily : opts.limits.weekly;
+    await inbox.reply(scope, limitReply(l.limited, max, l.resetsAt), null);
+    await inbox.finish(scope, messageId, 'limited');
+    return 'limited';
+  }
+
+  async function processTyped(
+    scope: UserScope,
+    llm: LlmClient,
+    messageId: string,
+    text: string,
+    at: Date,
+  ): Promise<ProcessOutcome> {
+    const chosen = await chooseTool(scope, llm, messageId, text, at);
+    if (chosen && 'limited' in chosen) return limitedOutcome(scope, messageId, chosen);
+    if (!chosen) {
+      await inbox.reply(scope, FAILED_REPLY, null);
+      await inbox.finish(scope, messageId, 'failed');
+      return 'failed';
+    }
+    const answer = async (reply: string): Promise<ProcessOutcome> => {
+      await inbox.reply(scope, reply, null);
+      await inbox.finish(scope, messageId, 'processed');
+      return 'answer';
+    };
+    switch (chosen.kind) {
+      case 'words':
+        return answer(chosen.text);
+      case 'find_my_tasks':
+        // Read-only, the student's own tasks; the text comes from our data, not from the model.
+        return answer(findTasksReply(chosen.args, await opts.tasks.list(scope, true), now()));
+      case 'get_weather': {
+        if (!opts.weather) return answer(WEATHER_UNAVAILABLE_REPLY);
+        const w = await opts.weather.forecast(chosen.args.city, chosen.args.day, now());
+        if (w.ok) return answer(weatherReply(w.value, chosen.args.day));
+        return answer(w.error === 'city_unknown' ? WEATHER_CITY_UNKNOWN_REPLY : WEATHER_UNAVAILABLE_REPLY);
+      }
+      case 'propose_task': {
+        const draft = buildProposalDraft(chosen.extraction, at);
+        if (draft.kind === 'not_task') return answer(NOT_TASK_REPLY);
+        const proposal = await opts.tasks.createProposal(scope, { messageId, draft, supersedes: null });
+        await inbox.reply(scope, proposalReply(proposal), proposal.id);
+        await inbox.finish(scope, messageId, 'processed');
+        return 'proposal';
+      }
+    }
   }
 
   async function processClaimed(scope: UserScope, messageId: string): Promise<ProcessOutcome> {
@@ -123,8 +225,10 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       : null;
 
     let input: ModelInput;
+    let hasFiles = false;
     try {
       const files = await inbox.messageAttachments(scope, messageId);
+      hasFiles = files.length > 0;
       input = await buildModelInput({
         text: message.text,
         receivedAt: message.createdAt,
@@ -155,14 +259,15 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       return 'budget';
     }
 
+    // Typed text on its own may be a question, a weather lookup or a task: let the model pick a tool.
+    // Files and answers to an open question keep the notice-extraction path.
+    if (!hasFiles && !question) {
+      return processTyped(scope, llm, messageId, message.text, message.createdAt);
+    }
+
     const extraction = await extract(scope, llm, messageId, input);
     const note = input.skippedPages > 0 ? skippedPagesNote(input.skippedPages) : '';
-    if (extraction && 'limited' in extraction) {
-      const max = extraction.limited === 'daily' ? opts.limits.daily : opts.limits.weekly;
-      await inbox.reply(scope, limitReply(extraction.limited, max, extraction.resetsAt), null);
-      await inbox.finish(scope, messageId, 'limited');
-      return 'limited';
-    }
+    if (extraction && 'limited' in extraction) return limitedOutcome(scope, messageId, extraction);
     if (!extraction) {
       await inbox.reply(scope, FAILED_REPLY, null);
       await inbox.finish(scope, messageId, 'failed');

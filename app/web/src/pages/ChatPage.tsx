@@ -1,12 +1,11 @@
 import {
-  ACCEPT_ATTRIBUTE,
   type AttachmentView,
   type MessageView,
   type ProposalView,
   precheckFiles,
   UPLOAD_ERROR_TEXT,
 } from '@pa/domain';
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   confirmProposal,
   fetchConversation,
@@ -16,6 +15,7 @@ import {
   taskErrorText,
   uploadMessage,
 } from '../api/tasks.ts';
+import { ChatComposer } from './ChatComposer.tsx';
 import { formatDue, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
 
 const PENDING = new Set(['received', 'processing']);
@@ -26,7 +26,6 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
-  const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
@@ -63,10 +62,7 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
     onChanged();
   }
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const text = String(new FormData(form).get('text') ?? '').trim();
+  async function submit(text: string) {
     if (!text && files.length === 0) return;
     const problem = precheckFiles(files);
     if (problem) {
@@ -77,18 +73,19 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
     setNotice(null);
     await act(async () => {
       const r = files.length > 0 ? await uploadMessage(text, files) : await sendMessage(text);
-      form.reset();
       setFiles([]);
-      if (r.duplicate) setNotice('这条通知之前已经收到过，没有重复添加。');
+      if (r.duplicate) setNotice('这条消息之前已经收到过，没有重复处理。');
     });
     setBusy(false);
   }
 
   return (
-    <section>
+    <section className="chat-page">
       <div className="conversation" aria-live="polite">
         {messages.length === 0 && (
-          <p className="muted">把收到的通知粘贴或转发到这里，我会整理成任务，确认后加入列表。</p>
+          <p className="muted">
+            把收到的通知粘贴到这里，我会整理成任务。也可以直接问我：今天有什么事、明天天气怎么样。
+          </p>
         )}
         {messages.map((m) => (
           <Bubble key={m.id} m={m} act={act} />
@@ -102,50 +99,14 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
           {error}
         </p>
       )}
-      <form className="composer" onSubmit={submit}>
-        <textarea name="text" rows={3} maxLength={4000} placeholder="粘贴通知内容，或添加截图 / PDF" />
-        {files.length > 0 && (
-          <ul className="chosen">
-            {files.map((f, i) => (
-              <li key={`${f.name}-${f.size}-${f.lastModified}`}>
-                <span>{f.name}</span>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))}
-                  aria-label={`移除 ${f.name}`}
-                >
-                  移除
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <input
-          ref={fileRef}
-          type="file"
-          name="files"
-          accept={ACCEPT_ATTRIBUTE}
-          multiple
-          hidden
-          onChange={(e) => {
-            const picked = [...files, ...Array.from(e.currentTarget.files ?? [])];
-            e.currentTarget.value = '';
-            setError(null);
-            const problem = precheckFiles(picked);
-            if (problem) setError(UPLOAD_ERROR_TEXT[problem]);
-            else setFiles(picked);
-          }}
-        />
-        <div className="row">
-          <button type="button" className="secondary" onClick={() => fileRef.current?.click()}>
-            添加图片 / PDF
-          </button>
-          <button type="submit" disabled={busy}>
-            {busy ? '发送中…' : '发送'}
-          </button>
-        </div>
-      </form>
+      <ChatComposer
+        busy={busy}
+        files={files}
+        setFiles={setFiles}
+        setError={setError}
+        empty={messages.length === 0}
+        onSend={submit}
+      />
     </section>
   );
 }

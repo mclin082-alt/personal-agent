@@ -12,6 +12,56 @@ function recorder(response: () => Response | Promise<Response>) {
 
 const ok = (body: object) => new Response(JSON.stringify(body), { status: 200 });
 
+describe('OpenAI-compatible client tools', () => {
+  const tool = {
+    name: 'get_weather',
+    description: 'weather',
+    parameters: { type: 'object', properties: {} },
+  };
+  const mk = (r: ReturnType<typeof recorder>) =>
+    createOpenAiCompatibleClient({
+      baseUrl: 'https://example.test/v1',
+      apiKey: 'k',
+      model: 'm',
+      timeoutMs: 1_000,
+      fetch: r.fetchFn,
+    });
+
+  it('sends tools without JSON mode and reads tool calls', async () => {
+    const r = recorder(() =>
+      ok({
+        choices: [
+          {
+            message: {
+              content: null,
+              tool_calls: [{ function: { name: 'get_weather', arguments: '{"city":"北京"}' } }],
+            },
+          },
+        ],
+        usage: { prompt_tokens: 20, completion_tokens: 8 },
+      }),
+    );
+    const res = await mk(r).complete({ system: 's', user: 'u', maxOutputTokens: 100, tools: [tool] });
+    expect(res.toolCalls).toEqual([{ name: 'get_weather', arguments: '{"city":"北京"}' }]);
+    expect(res.text).toBe('');
+    const body = JSON.parse(String(r.calls[0]?.init.body));
+    expect(body.tools[0]).toEqual({
+      type: 'function',
+      function: { name: 'get_weather', description: 'weather', parameters: tool.parameters },
+    });
+    expect(body.tool_choice).toBe('auto');
+    expect(body.response_format).toBeUndefined();
+  });
+
+  it('without tools it still asks for JSON output', async () => {
+    const r = recorder(() => ok({ choices: [{ message: { content: '{}' } }] }));
+    await mk(r).complete({ system: 's', user: 'u', maxOutputTokens: 100 });
+    const body = JSON.parse(String(r.calls[0]?.init.body));
+    expect(body.response_format).toEqual({ type: 'json_object' });
+    expect(body.tools).toBeUndefined();
+  });
+});
+
 describe('OpenAI-compatible client', () => {
   it('sends a JSON-mode chat completion with the key in the header and reads usage', async () => {
     const r = recorder(() =>

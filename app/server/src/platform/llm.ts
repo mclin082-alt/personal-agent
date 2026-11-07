@@ -11,10 +11,29 @@ export interface LlmRequest {
   /** JPEG images (already downscaled), sent as data URLs after the text. */
   readonly images?: readonly Buffer[];
   readonly maxOutputTokens: number;
+  /**
+   * Tools the model may call (tool calling, docs/design/chat-input.md). With tools the reply is
+   * either words or `toolCalls`, so JSON-only output is not requested.
+   */
+  readonly tools?: readonly ToolDefinition[];
+}
+
+export interface ToolDefinition {
+  readonly name: string;
+  readonly description: string;
+  /** JSON Schema of the arguments. */
+  readonly parameters: Record<string, unknown>;
+}
+
+export interface ToolCall {
+  readonly name: string;
+  /** Raw JSON text as the model wrote it; the caller validates it. */
+  readonly arguments: string;
 }
 
 export interface LlmResponse {
   readonly text: string;
+  readonly toolCalls?: readonly ToolCall[];
   readonly inputTokens: number;
   readonly outputTokens: number;
 }
@@ -48,7 +67,18 @@ export interface OpenAiCompatibleOptions {
 }
 
 const completionSchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).min(1),
+  choices: z
+    .array(
+      z.object({
+        message: z.object({
+          content: z.string().nullish(),
+          tool_calls: z
+            .array(z.object({ function: z.object({ name: z.string(), arguments: z.string() }) }))
+            .nullish(),
+        }),
+      }),
+    )
+    .min(1),
   usage: z
     .object({
       prompt_tokens: z.number().int().nonnegative(),
@@ -89,7 +119,15 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions): Llm
             ],
             max_tokens: req.maxOutputTokens,
             temperature: 0,
-            response_format: { type: 'json_object' },
+            ...(req.tools?.length
+              ? {
+                  tools: req.tools.map((t) => ({
+                    type: 'function',
+                    function: { name: t.name, description: t.description, parameters: t.parameters },
+                  })),
+                  tool_choice: 'auto',
+                }
+              : { response_format: { type: 'json_object' } }),
           }),
           signal: AbortSignal.timeout(opts.timeoutMs),
         });
@@ -99,8 +137,14 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions): Llm
       if (!res.ok) throw new LlmError('http', res.status);
       const parsed = completionSchema.safeParse(await res.json().catch(() => null));
       if (!parsed.success) throw new LlmError('bad_response');
+      const message = parsed.data.choices[0]?.message;
+      const toolCalls = message?.tool_calls?.map((c) => ({
+        name: c.function.name,
+        arguments: c.function.arguments,
+      }));
       return {
-        text: parsed.data.choices[0]?.message.content ?? '',
+        text: message?.content ?? '',
+        ...(toolCalls?.length ? { toolCalls } : {}),
         inputTokens: parsed.data.usage?.prompt_tokens ?? 0,
         outputTokens: parsed.data.usage?.completion_tokens ?? 0,
       };

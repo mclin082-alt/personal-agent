@@ -96,6 +96,7 @@ describe('S3 uploads', () => {
     expect(text.calls).toHaveLength(0);
     expect(vision.calls).toHaveLength(1);
     expect(vision.calls[0]?.images).toHaveLength(1);
+    expect(vision.calls[0]?.tools).toBeUndefined(); // files keep the notice-extraction path
     expect(vision.calls[0]?.user).toContain('帮我看看这个');
     expect(vision.calls[0]?.user).toContain('1 image(s) of the notice are attached');
     expect((await lastReply(a)).proposal.fields.title).toBe('数据结构实验三');
@@ -115,6 +116,7 @@ describe('S3 uploads', () => {
     await stack.drain();
     expect(vision.calls).toHaveLength(0);
     expect(text.calls[0]?.images).toEqual([]);
+    expect(text.calls[0]?.tools).toBeUndefined();
     expect(text.calls[0]?.user).toContain('<pdf_text name="期中论文通知.pdf">');
     expect(text.calls[0]?.user).toContain('11月10日（周一）17:00');
     const own = await get(a, `/api/attachments/${res.json().message.attachments[0].id}`);

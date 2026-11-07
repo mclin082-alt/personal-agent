@@ -4,6 +4,9 @@ import { LlmError } from '../src/platform/llm.ts';
 /** Scripted model: each call takes the next step; a string is the reply text, an Error is thrown. */
 export type Step = string | object | Error;
 
+/** A scripted tool call (used when the request carries `tools`). */
+export const toolCall = (name: string, args: object) => ({ __toolCall: { name, args } });
+
 export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
   const calls: LlmRequest[] = [];
   const queue = [...steps];
@@ -14,8 +17,18 @@ export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
       const step = queue.shift();
       if (step === undefined) throw new Error('fake model: no scripted step left');
       if (step instanceof Error) throw step;
+      const usage = { inputTokens: 3000, outputTokens: 400 };
+      if (typeof step === 'object' && '__toolCall' in step) {
+        const { name, args } = (step as ReturnType<typeof toolCall>).__toolCall;
+        return { text: '', toolCalls: [{ name, arguments: JSON.stringify(args) }], ...usage };
+      }
+      // With tools, a scripted extraction means "the model called propose_task".
+      if (req.tools && typeof step === 'object' && (step as { is_task?: unknown }).is_task === true) {
+        const { is_task: _t, answers_previous: _a, ...args } = step as Record<string, unknown>;
+        return { text: '', toolCalls: [{ name: 'propose_task', arguments: JSON.stringify(args) }], ...usage };
+      }
       const text = typeof step === 'string' ? step : JSON.stringify(step);
-      return { text, inputTokens: 3000, outputTokens: 400 };
+      return { text, ...usage };
     },
   };
   return { client, calls, push: (...s: Step[]) => queue.push(...s), remaining: () => queue.length };

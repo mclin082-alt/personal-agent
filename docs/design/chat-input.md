@@ -4,7 +4,7 @@
 
 **中文摘要：** 聊天改成 **tool calling**：模型从一张工具清单里自己选工具，第一版工具是「出任务卡」「查我的任务」「查天气」，其中**天气是第一个试点**。改数据的工具只出确认卡，事实来自数据库和天气接口。语音用浏览器自带识别，浏览器不支持时提示用输入法语音。用量改成按 token 计算，给学生显示百分比条，见 [ADR 0022](../decisions/0022-token-based-usage-limits.md)。**你要做的：**定天气服务商、token 额度数值，以及周日 review 的预算和停止线。
 
-Status: **Proposed design, no code** (2026-11-08). Owner decisions of 2026-11-08 are folded in: typing yes, **tool calling** instead of a separate intent step, **weather as the first pilot tool**, voice through the browser's built-in recognition, token-based limits with a percentage bar. Follows the gap in [ui-muse-style](ui-muse-style.md#gaps-this-design-does-not-fix). Budget and stop line: the 2026-11-08 review. Build status will live in [implementation-plan.md](../delivery/implementation-plan.md).
+Status: **Orders 1–3 built 2026-11-08 (input bar, browser mic, tool calling with `propose_task` and `find_my_tasks`, weather pilot); tests pass; not run against the real model. Order 4 (token limits, ADR 0022) and v2 tools not built.** Design below as proposed, with the notes under "Build notes". Owner decisions of 2026-11-08 are folded in: typing yes, **tool calling** instead of a separate intent step, **weather as the first pilot tool**, voice through the browser's built-in recognition, token-based limits with a percentage bar. Follows the gap in [ui-muse-style](ui-muse-style.md#gaps-this-design-does-not-fix). Budget and stop line: the 2026-11-08 review. Build status will live in [implementation-plan.md](../delivery/implementation-plan.md).
 
 Change note: the first version of this file (same day) used a fixed intent classifier (notice / question / change / complete / other). The owner replaced it with tool calling after asking how general assistants work. The old version is in git history.
 
@@ -169,10 +169,24 @@ Owner decision 2026-11-08, recorded in [ADR 0022](../decisions/0022-token-based-
 - **Wrong tool.** A notice treated as a question shows a task list instead of a card; the list card offers "当作通知处理". A question treated as a notice gives a card the student ignores.
 - **Our model may not support tools well.** TC01 decides; fallback is the fixed-intent design.
 - **Weather provider** terms or price unknown until checked.
-- **No integration environment here.** The agent's cloud environment had no database on 2026-11-07; TC01 needs a session with a database and a model key.
+- **No real-model run yet.** Integration tests now run (a local Postgres 16 was started in the agent's cloud session on 2026-11-08), but they use a scripted model. TC01 needs a model key.
 
 ## Decisions still open for the owner
 
 1. **Weather provider and key** (after the agent checks price and terms).
 2. **Token allowance values** per day and week (ADR 0022).
 3. **Budget and stop line** for orders 1–3, at the review.
+
+## Build notes (2026-11-08)
+
+What was built, and where it differs from the design above.
+
+- **Tool path only for typed text.** A message with attachments, or an answer to an open question, keeps the old notice-extraction path (JSON output, vision model). Reason: image models and tool calling are untested together, and the old path is proven.
+- **Replies are plain text bubbles, not new card types.** Task lists and weather are formatted by `packages/domain/src/chat-tools.ts`, so no database migration. The weather "card" is a text bubble for now.
+- **Words from the model are shown as is** when it calls no tool (greetings, "which city?"). The system prompt tells it never to state deadlines, tasks or weather itself. This is a prompt rule, not enforced by code; TC01 should test it.
+- **Weather provider: Open-Meteo (no key)**, chosen only so the pilot runs today. Its free tier is for non-commercial use and mainland-China reachability is unverified. It sits behind the `Weather` interface (`modules/weather`). The cache is in memory (30 min forecast, 24 h place). Place lookup takes the first match, so an odd name such as 火星 resolves to a small place of that name instead of "unknown city".
+- **No per-student weather cap yet** (design said a small cap). Add before opening to many students.
+- **Counting:** a typed message still counts as one model call against the 15 / 50 limits. Token-based limits and the percentage bar (ADR 0022) are **not built**.
+- **Input bar:** + attach, growing field, mic (only if the browser has `SpeechRecognition`; `zh-CN`), Send when there is text; chips on an empty chat; Enter sends on computers, new line on touch screens. Speech fills the field and is never sent by itself. Not tested on real devices (WeChat browser, Safari, Android).
+- **Tests:** domain unit tests (task list text, weather text), weather service tests with a scripted fetch, LLM client tests for `tools`, and an integration test file `test/chat-tools.test.ts` (own-tasks-only answers, weather success and failure, unknown tool refused, typed request makes a card that needs Confirm). Real weather lookup checked once by hand: Beijing, Shanghai returned data.
+- **Not done:** TC01 with a real model, the 20-message eval set, `propose_update`, `propose_complete`, token limits, usage bar, weather cap.

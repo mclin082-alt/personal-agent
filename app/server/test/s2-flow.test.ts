@@ -5,7 +5,7 @@ import { createAppDatabase, withUserScope } from '../src/platform/db.ts';
 import { unsafeCreateUserScope } from '../src/platform/scope.ts';
 import { reserveModelCall } from '../src/platform/usage.ts';
 import { openTestDatabases, resetUserData, type TestDatabases, testConfig } from './db.ts';
-import { extraction, fakeLlm, httpError } from './fake-llm.ts';
+import { extraction, fakeLlm, httpError, toolCall } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 
 /** S2: text → understanding → proposal → confirm → task list, with metering and limits (F02, F04–F06, F13). */
@@ -227,22 +227,22 @@ describe('S2 notice to task', () => {
     expect(new Set((await usageRows(a.id)).map((r) => r.message_id)).size).toBe(2);
   });
 
-  it('not a task: a reply, no proposal', async () => {
-    llm.push(extraction({ is_task: false }));
+  it('not a task: the model answers in words, no proposal', async () => {
+    llm.push('不客气！需要我帮你整理通知吗？');
     await send(a, '谢谢老师！');
     await stack.drain();
     const reply = await lastReply(a);
     expect(reply.proposal).toBeNull();
-    expect(reply.text).toContain('没有找到需要处理的事务');
+    expect(reply.text).toBe('不客气！需要我帮你整理通知吗？');
   });
 
   it('retries once on a bad reply or a model error, counts the message once, then fails and can be reprocessed', async () => {
-    llm.push('not json', extraction());
+    llm.push(toolCall('find_my_tasks', { kind: 'nope' }), extraction());
     await send(a, NOTICE);
     await stack.drain();
     expect((await lastReply(a)).proposal.status).toBe('pending');
 
-    llm.push(httpError(), '{"is_task": "maybe"}');
+    llm.push(httpError(), toolCall('propose_task', { type: 'maybe' }));
     const m2 = (await send(a, '另一条通知：周四下午班会')).json().message.id;
     await stack.drain();
     expect(llm.calls).toHaveLength(4);
