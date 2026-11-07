@@ -4,7 +4,7 @@
 
 **中文摘要：** 打字的消息先判断意图（通知、修改、完成、提问、其他），所有改数据的操作仍要你点确认卡。语音的原理是把声音转成文字，再走和打字一样的流程。第一版建议不自己做语音识别，先用手机输入法自带的语音输入，同时用一个小实验看浏览器识别在国内能不能用。**你要做的：**看文末「Decisions for the owner」里的 5 个决定。
 
-Status: **Proposed design, no code** (2026-11-08). Follows the gap found by the owner in [ui-muse-style](ui-muse-style.md#gaps-this-design-does-not-fix). The owner chose "typed text gets an intent step" on 2026-11-08. Voice is open. Budget and stop line: the 2026-11-08 review. Build status will live in [implementation-plan.md](../delivery/implementation-plan.md).
+Status: **Proposed design, no code** (2026-11-08). Follows the gap found by the owner in [ui-muse-style](ui-muse-style.md#gaps-this-design-does-not-fix). The owner chose "typed text gets an intent step" on 2026-11-08. Owner answers 2026-11-08 are recorded under "Owner answers" at the end; some change this design and are not yet folded in. Budget and stop line: the 2026-11-08 review. Build status will live in [implementation-plan.md](../delivery/implementation-plan.md).
 
 ## Summary
 
@@ -180,3 +180,13 @@ Voice is two steps: **speech → text**, then **text → the same pipeline as ty
 3. **Voice v1:** keyboard voice key only, plus VI01 (recommended), or build a browser mic button now?
 4. **Limits:** do questions count toward the 15 a day?
 5. **Budget and stop line** for orders 1–2, at the review.
+
+## Owner answers (2026-11-08)
+
+Recorded as given; the design above is **not yet rewritten** to match.
+
+- **Typing: build it.** Scope details (decisions 1 and 2) not answered: the owner did not follow them. Default until asked again: the recommended v1 (notice, question, other; fixed questions).
+- **Voice: browser built-in (option B), not keyboard-only.** Agent note: the Web Speech API is unverified in China (Chrome depends on Google). The mic button must appear only where the browser offers it; elsewhere a hint says "use your keyboard's voice key". The VI01 device check becomes part of the build, not a gate before it.
+- **Limits: tokens instead of message counts.** Reason given: it is how the owner's own AI use is metered. This reverses a point of [ADR 0014](../decisions/0014-model-usage-limits.md), which chose message counts because students cannot reason about tokens. **Needs a new ADR.** Agent proposal for it: limit by tokens internally (we already meter them per call), show the student a percentage bar, not raw tokens.
+- **Question raised: intent step vs tool calling.** General assistants mostly let the model choose among tools (function calling) instead of a separate intent classifier. If adopted, the intent list above becomes a tool list (create task card, search my tasks, later web search). Same safety rule: tools that change data only produce cards. Open; the owner decides after the explanation in chat.
+- **New idea: web access** (real-time facts such as weather). Not part of this design. Under the [ADR 0019](../decisions/0019-outward-first-four-weeks.md) outside-signal rule it waits until a signal (a student asking for it) or an owner decision.
