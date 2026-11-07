@@ -1,12 +1,14 @@
 import type { DashboardResponse, MeResponse, UsageResponse } from '@pa/domain';
-import { useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { fetchMe, logout } from './api/auth.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
+import { ChatIcon, IdeasIcon, LibraryIcon, SettingsIcon, TasksIcon } from './Icons.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
-import { CalendarPage } from './pages/CalendarPage.tsx';
 import { ChatPage } from './pages/ChatPage.tsx';
-import { DashboardPage } from './pages/DashboardPage.tsx';
 import { ResetPage } from './pages/ResetPage.tsx';
+import { IdeasPage, LibraryPage } from './pages/SamplePages.tsx';
+import { SettingsPage } from './pages/SettingsPage.tsx';
+import { TasksPage } from './pages/TasksPage.tsx';
 
 type Session =
   | { kind: 'loading' }
@@ -45,7 +47,7 @@ export function App() {
 
   return (
     <main className="page">
-      <h1>学生事务助理</h1>
+      {session.kind !== 'user' && <h1>学生事务助理</h1>}
       {resetToken ? (
         <ResetPage token={resetToken} onDone={leaveReset} />
       ) : (
@@ -67,10 +69,11 @@ export function App() {
   );
 }
 
-type Tab = 'home' | 'calendar' | 'chat';
+type Tab = 'chat' | 'tasks' | 'ideas' | 'library';
 
 function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>('chat');
+  const [settings, setSettings] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [version, setVersion] = useState(0);
@@ -95,42 +98,57 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
     };
   }, [reload]);
 
-  const waiting = (dashboard?.pending.length ?? 0) + (dashboard?.followUps.length ?? 0);
-  const tabs: { key: Tab; label: string }[] = [
-    { key: 'home', label: '待办' },
-    { key: 'calendar', label: '日历' },
-    { key: 'chat', label: waiting > 0 ? `对话 · ${dashboard?.pending.length ?? 0}` : '对话' },
+  const pending = dashboard?.pending.length ?? 0;
+  const tabs: { key: Tab; label: string; icon: ReactNode; badge?: number }[] = [
+    { key: 'chat', label: 'Chat', icon: <ChatIcon />, badge: pending },
+    { key: 'tasks', label: 'Tasks', icon: <TasksIcon /> },
+    { key: 'ideas', label: 'Ideas', icon: <IdeasIcon /> },
+    { key: 'library', label: 'Library', icon: <LibraryIcon /> },
   ];
+
+  if (settings) {
+    return <SettingsPage me={me} onBack={() => setSettings(false)} onLogout={onLogout} />;
+  }
 
   return (
     <>
       <header className="header">
-        <span>{me.displayName ?? me.loginIdentifier}</span>
-        <button type="button" className="link" onClick={onLogout}>
-          退出登录
+        <button type="button" className="icon-btn" aria-label="Settings" onClick={() => setSettings(true)}>
+          <SettingsIcon />
         </button>
       </header>
-      <div className="tabs" role="tablist">
+      <div className="tab-content">
+        {tab === 'tasks' && (
+          <TasksPage
+            dashboard={dashboard}
+            usage={usage}
+            version={version}
+            onChanged={reload}
+            openChat={() => setTab('chat')}
+          />
+        )}
+        {tab === 'ideas' && <IdeasPage />}
+        {tab === 'library' && <LibraryPage />}
+        {tab === 'chat' && <ChatPage onChanged={reload} />}
+      </div>
+      <div className="tabbar" role="tablist">
         {tabs.map((t) => (
           <button
             key={t.key}
             type="button"
             role="tab"
+            aria-label={t.label}
             aria-selected={tab === t.key}
             onClick={() => {
               setTab(t.key);
               reload();
             }}
           >
-            {t.label}
+            {t.icon}
+            {t.badge ? <span className="tab-badge">{t.badge}</span> : null}
           </button>
         ))}
       </div>
-      {tab === 'home' && (
-        <DashboardPage data={dashboard} usage={usage} onChanged={reload} openChat={() => setTab('chat')} />
-      )}
-      {tab === 'calendar' && <CalendarPage version={version} onChanged={reload} />}
-      {tab === 'chat' && <ChatPage onChanged={reload} />}
     </>
   );
 }

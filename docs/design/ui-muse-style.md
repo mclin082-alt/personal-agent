@@ -2,7 +2,7 @@
 
 > Language: English. See the language rule in [AGENTS.md](../../AGENTS.md).
 
-Status: **Proposed design, no code yet** (owner and agent in discussion, 2026-11-07, see the [daily file](../delivery/daily/2026-11-07.md)). Exempted from the [ADR 0019](../decisions/0019-outward-first-four-weeks.md) freeze by the owner on 2026-11-07. **Budget and stop line are not set; the 2026-11-08 review sets them.** Build status will be tracked in [implementation-plan.md](../delivery/implementation-plan.md), not here.
+Status: **Proposed design; build-order pieces 1 and 2 are coded (2026-11-07, not yet reviewed in a browser)** (owner and agent in discussion, 2026-11-07, see the [daily file](../delivery/daily/2026-11-07.md)). Exempted from the [ADR 0019](../decisions/0019-outward-first-four-weeks.md) freeze by the owner on 2026-11-07. **Budget and stop line are not set; the 2026-11-08 review sets them.** Build status will be tracked in [implementation-plan.md](../delivery/implementation-plan.md), not here.
 
 ## Summary
 
