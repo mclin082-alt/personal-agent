@@ -107,6 +107,12 @@ The agent can read the timetable as memory: warn when a deadline falls during a 
 
 ## Gaps this design does not fix
 
+- **Chat input is a paste box, not a chat bar (found by the owner, 2026-11-07; the biggest gap so far).** Muse's bar has **+ (attach), a text field and a microphone**. Ours is a 3-row box whose placeholder and empty-state text say "paste the notice", plus attach image / PDF. What is missing:
+  - **Typing as a conversation.** The field accepts typed text, but the only flow built and tested is "notice in, task card out". A typed request such as "remind me to hand in the report on Friday", a question, or a reply to the agent's question is not designed. Open decision: does typed text go through the same notice-understanding step, or does it need its own intent step (command, question, notice)?
+  - **Voice input (speaking).** None. Needs a decision between the browser's speech recognition (free, quality varies, may not work in China browsers) and a speech-to-text service (cost, privacy: audio is personal data), then the same understanding step on the transcript.
+  - **Bar shape.** One-line field that grows, + button on the left, microphone on the right, fixed above the tab bar. Not built.
+
+  This blocks the "one main chat" idea in the Summary: until typing and voice work, Chat is a form, not a conversation. It should be sized and ordered before the Task detail page and the timetable. Not yet in the build order below; the 2026-11-08 review decides.
 - **No reminders reach the student** in the web phase (ADR 0016). Scheduled and morning brief wait for a channel.
 - **Activity log** has no data, so no avatar for now.
 - **Memory "About me"** is a placeholder until it is stored and used in prompts.
