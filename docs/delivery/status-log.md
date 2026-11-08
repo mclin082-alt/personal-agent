@@ -6,6 +6,12 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-07 · Freeze lifted for the Muse-style UI; chat input paused
+**Done:** Second freeze exemption (owner decision, no outside signal, no budget): Muse-style web UI (icon tab bar, Settings, Tasks with list, month and day views, sample Ideas and Library), designs [ui-muse-style](../design/ui-muse-style.md) and [chat-input](../design/chat-input.md), tool calling for typed chat with a weather pilot, [ADR 0022](../decisions/0022-token-based-usage-limits.md) token-based limits. Paused by the owner. 11-06 addendum: first real end-to-end use on the Hong Kong host ([ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md)). Day: [daily/2026-11-07.md](daily/2026-11-07.md).
+**Evidence:** Lint and typecheck pass; 111 server tests pass with a local Postgres. No real model, no real-browser check on the server.
+**Not done / blocked:** One-page README and public cleanup (the packaging items); S7a backup and restore, model key rotation; UI budget and stop line.
+**Next:** [daily/2026-11-08.md](daily/2026-11-08.md): weekly review sets the UI budget or closes it.
+
 ## 2026-11-06 · Repository frozen to packaging; three homes for notes
 **Done:** [ADR 0019](../decisions/0019-outward-first-four-weeks.md): four weeks (to 2026-12-06) with the repository frozen except for packaging; only outside signals change the plan. [ADR 0020](../decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md) (Accepted, supersedes ADR 0008): Feishu Planning, Feishu Personal Agent and the repository each have one job; personal content stays out of this public repository. Feishu access now works through app credentials held as environment variables (read and write tested). Day: [daily/2026-11-06.md](daily/2026-11-06.md).
 **Evidence:** Feishu API read and write calls on 2026-11-06; no code run.
