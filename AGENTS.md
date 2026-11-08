@@ -5,6 +5,7 @@
 **Language (updated 2026-11-06):** The owner reads English technical terms faster than any Chinese translation (for example `memory`, not 记忆), but scans Chinese prose faster when tired. The owner's energy is the variable, and the language of the owner's message shows it.
 
 - **Chat.** If the owner writes in English, they are fresh: reply in English, fully structured. If they write in Chinese, they are tired: reply in Chinese, conclusion first, short sentences, key points in bold, technical terms kept in English. "展开" asks for more detail; "累" or "tired" switches to the short mode even when the message is English.
+- **Links.** Whenever a reply says a document was written, changed or is relevant, give its title and the full address, both written out (do not rely on an embedded link alone). Feishu pages: the wiki URL. Repository files: `https://github.com/mclin082-alt/personal-agent/blob/main/<path>`, noting that it opens only once the change is on `origin/main`.
 - **Code, identifiers, comments, commit messages:** English.
 - **Documents:** English body, written so a tired reader can scan it: conclusion first, headings that state the content, short sentences, bold for the key point. Technical terms stay in English.
 - **Owner-facing documents** (daily file Review, `status-log.md` entries, the decision section of an ADR): add a Chinese summary of 1 to 3 sentences at the top, covering the result and what the owner must do. It is a summary, not a translation. Other documents need none.
