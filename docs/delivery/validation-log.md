@@ -1,5 +1,9 @@
 # Validation Log · v0.1
 
+## Pilot host acceptance: web search, Goals, Luckin (2026-11-09)
+
+Owner tested on the phone against the Hong Kong host (`main` at `ac84705`). Web search (N15) passed 3 of 3; Goals and calendar (N14) passed, except changing a proposed plan (not tested); Luckin (N13) not accepted yet, as stores were closed. Full table and 12 screenshots: [acceptance 2026-11-09](acceptance/2026-11-09/README.md).
+
 ## Hermes E07 · Local portal acceptance (recorded 2026-10-31)
 
 Checks performed 2026-10-30. Eleven automated cases passed, with synthetic credentials and no Google/model traffic from the test suite. Two additional real browser chats routed to isolated E05 A/B environments and returned distinct expected markers; runtime SQLite checks found each marker only in its intended environment. Login, reload and controlled portal restart retained the correct conversation. Local model counter: 48/50.
