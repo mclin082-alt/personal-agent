@@ -20,6 +20,19 @@
 4. Create an invite code with the admin CLI, register on a phone, run the happy path.
 5. Add `deploy/backup.sh` to cron; restore one backup into a scratch database once.
 
+## Updating the running host (added 2026-11-09)
+
+**The cloud agent cannot do this step:** SSH on the host is open only to the owner's IP and Alibaba's console range, and the repository is private, so the host cannot `git pull`. The owner runs it, from Alibaba Cloud Workbench (browser) or from the Mac.
+
+1. **Back up first.** In the deploy folder (the one holding `deploy/.env`; find it with `ls -d ~/*/deploy/.env`): `./deploy/backup.sh`, then `ls -la ~/backups`.
+2. **Upload the code.** Make an archive of `main` (`git archive --format=tar.gz -o pa.tar.gz origin/main`), upload it, and extract it over the deploy folder: `tar xzf pa.tar.gz -C <deploy folder>`. The archive has no `deploy/.env`, so the secrets stay.
+3. **Fill new settings** in `deploy/.env` (`nano deploy/.env`); empty means the feature is off:
+   - `WEB_SEARCH_API_KEY`: a DeepSeek key (web search, ADR 0025).
+   - `LUCKIN_MCP_TOKEN`, `LUCKIN_LOCATION`, `LUCKIN_USER_IDS`: see [LK01, "How the owner turns it on"](../experiments/LK01-luckin-mcp-order.md). The user id: `docker compose -f deploy/compose.yaml --env-file deploy/.env exec postgres psql -U pa -c "select id, login_identifier from users"`.
+   - Replace `MODEL_API_KEY` (the old one was shown in a screenshot, plan item A1).
+4. **Restart:** `./deploy/deploy.sh`. The `migrate` service applies new migrations on start (0004 Luckin orders, 0005 goals and events, 0006 memories).
+5. **Check:** `docker compose -f deploy/compose.yaml --env-file deploy/.env ps` shows `migrate` exited 0 and the other four up; `... logs migrate | tail` ends with "migrations applied".
+
 ## Still open
 
 Encrypted volume for uploads (ADR 0017), budget-breaker alert visibility, one-container limit for the in-memory rate limits (run exactly one `api`), model price check, DR01 phone measurements, ICP/registration questions (N05).
