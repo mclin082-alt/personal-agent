@@ -11,9 +11,17 @@ import {
   luckinPreviewReply,
   normalizeGoalPlan,
   shanghaiIso,
+  shanghaiWindows,
   WEATHER_CITY_UNKNOWN_REPLY,
   WEATHER_UNAVAILABLE_REPLY,
+  WEB_ANSWER_FAILED_REPLY,
+  WEB_SEARCH_NO_RESULT_REPLY,
+  WEB_SEARCH_UNAVAILABLE_REPLY,
+  type WebAnswer,
   weatherReply,
+  webAnswerSchema,
+  webSearchCapReply,
+  webSearchReply,
 } from '@pa/domain';
 import type { Logger } from 'pino';
 import type { AppDb } from '../../platform/db.ts';
@@ -28,11 +36,18 @@ import {
 import type { BudgetGuard } from '../../platform/llm-budget.ts';
 import { MediaError } from '../../platform/media.ts';
 import type { UserScope } from '../../platform/scope.ts';
-import { finishModelCall, reserveModelCall, type UsageLimits } from '../../platform/usage.ts';
+import {
+  finishModelCall,
+  recordToolCall,
+  reserveModelCall,
+  toolCallsSince,
+  type UsageLimits,
+} from '../../platform/usage.ts';
 import type { Inbox } from '../inbox/index.ts';
 import type { Luckin } from '../luckin/index.ts';
 import type { Tasks } from '../tasks/index.ts';
 import type { Weather } from '../weather/index.ts';
+import type { WebSearch } from '../websearch/index.ts';
 import { buildModelInput, type ModelInput } from './input.ts';
 import { EXTRACTION_SYSTEM_PROMPT, parseJsonReply } from './prompt.ts';
 import {
@@ -51,6 +66,8 @@ import {
   type RecentTurn,
   type ToolsOutcome,
   toolsUserPrompt,
+  WEB_ANSWER_SYSTEM_PROMPT,
+  webAnswerUserPrompt,
 } from './tools.ts';
 
 /** Context for typed messages: the last few turns of the last two hours (goal questions and answers). */
@@ -63,6 +80,11 @@ export interface UnderstandingOptions {
   readonly tasks: Tasks;
   /** Real-time weather for the `get_weather` tool; null disables the tool's answer. */
   readonly weather: Weather | null;
+  /** Live web search for the `web_search` tool (N15); null means the tool is not offered. */
+  readonly webSearch: WebSearch | null;
+  /** Searches per student per day (Asia/Shanghai) and the estimated fee per search. */
+  readonly webSearchDailyLimit: number;
+  readonly webSearchCostFen: number;
   /** Luckin ordering (LK01); offered only to the students it is enabled for. */
   readonly luckin: Luckin | null;
   /** null when no model key is configured. */
@@ -164,7 +186,10 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
 
   /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
   const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
-    const { tools, system } = chatToolsFor(opts.luckin?.enabledFor(scope) ?? false);
+    const { tools, system } = chatToolsFor({
+      luckin: opts.luckin?.enabledFor(scope) ?? false,
+      webSearch: opts.webSearch !== null,
+    });
     const recent: RecentTurn[] = (await inbox.conversation(scope, RECENT_TURNS + 1))
       .filter(
         (m) => m.id !== messageId && m.text && at.getTime() - Date.parse(m.createdAt) < RECENT_WINDOW_MS,
@@ -218,6 +243,49 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         const w = await opts.weather.forecast(chosen.args.city, chosen.args.day, now());
         if (w.ok) return answer(weatherReply(w.value, chosen.args.day));
         return answer(w.error === 'city_unknown' ? WEATHER_CITY_UNKNOWN_REPLY : WEATHER_UNAVAILABLE_REPLY);
+      }
+      case 'web_search': {
+        // Read-only. The answer is written by the model from the results; the sources under it
+        // come from the results themselves.
+        const search = opts.webSearch;
+        if (!search) return answer(WEB_SEARCH_UNAVAILABLE_REPLY);
+        const t = now();
+        const used = await toolCallsSince(scope, opts.appDb, search.provider, shanghaiWindows(t).dayStart);
+        if (used >= opts.webSearchDailyLimit) return answer(webSearchCapReply(opts.webSearchDailyLimit));
+        const found = await search.search(chosen.args.query);
+        await recordToolCall(scope, opts.appDb, {
+          messageId,
+          provider: search.provider,
+          ok: found.ok && found.results.length > 0,
+          costFen: opts.webSearchCostFen,
+          now: t,
+        });
+        if (!found.ok) {
+          log.warn({ messageId }, 'web search failed');
+          return answer(WEB_SEARCH_UNAVAILABLE_REPLY);
+        }
+        if (found.results.length === 0) return answer(WEB_SEARCH_NO_RESULT_REPLY);
+        const written = await callModel<WebAnswer>(
+          scope,
+          llm,
+          messageId,
+          {
+            system: WEB_ANSWER_SYSTEM_PROMPT,
+            user: webAnswerUserPrompt({
+              question: text,
+              query: chosen.args.query,
+              timeIso: shanghaiIso(at),
+              results: found.results,
+            }),
+          },
+          (res) => {
+            const parsed = webAnswerSchema.safeParse(parseJsonReply(res.text));
+            return parsed.success ? parsed.data : null;
+          },
+        );
+        if (written && 'limited' in written) return limitedOutcome(scope, messageId, written);
+        if (!written) return answer(WEB_ANSWER_FAILED_REPLY);
+        return answer(webSearchReply(written, found.results));
       }
       case 'order_luckin': {
         // Creates no order: saves Luckin's preview as a card the student confirms with one tap.

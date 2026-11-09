@@ -74,7 +74,7 @@ The model only **chooses** and **fills in arguments**. Running the tool, checkin
 | (no tool) | The model answers in words: greetings, "what can you do", a question back | — | No | Yes | v1 |
 | `propose_update` | Update card (old → new) for a task the student names | task number + new fields | Card only | Yes | v2 |
 | `propose_complete` | "Mark 「…」 done?" card | task number | Card only | Yes | v2 |
-| `web_search` | Real-time facts beyond weather | query | No | No (result goes back to the model) | **Owner decided 2026-11-09 to build it**; provider chosen by experiment [WS01](../experiments/WS01-web-search-provider.md) |
+| `web_search` | Real-time facts beyond weather | query | No | No (result goes back to the model) | **Built 2026-11-09** with DeepSeek Search ([ADR 0025](../decisions/0025-web-search-via-deepseek.md)); see build notes below |
 
 **Why every v1 tool ends the turn:** the card is the answer, so no second model call is needed. One message stays one call, like today. Multi-round use (for example "if it rains tomorrow, where is the class meeting?") comes with v2.
 
@@ -190,6 +190,14 @@ What was built, and where it differs from the design above.
 - **Input bar:** + attach, growing field, mic (only if the browser has `SpeechRecognition`; `zh-CN`), Send when there is text; chips on an empty chat; Enter sends on computers, new line on touch screens. Speech fills the field and is never sent by itself. Not tested on real devices (WeChat browser, Safari, Android).
 - **Tests:** domain unit tests (task list text, weather text), weather service tests with a scripted fetch, LLM client tests for `tools`, and an integration test file `test/chat-tools.test.ts` (own-tasks-only answers, weather success and failure, unknown tool refused, typed request makes a card that needs Confirm). Real weather lookup checked once by hand: Beijing, Shanghai returned data.
 - **Not done:** TC01 with a real model, the 20-message eval set, `propose_update`, `propose_complete`, token limits, usage bar, weather cap.
+
+## Build notes: web_search (2026-11-09)
+
+- **Two model calls per search question.** Call 1 picks `web_search` and writes the query. The server searches (DeepSeek, 6 results, summaries cut to 500 characters). Call 2 gets the question, the time and the numbered results in `<search_results>`, has no tools, and returns JSON `{answer, sources}`. This replaces the "every tool ends the turn" rule for this one tool.
+- **Sources** are appended by `webSearchReply` in `packages/domain/src/chat-tools.ts`: at most 3, only numbers that exist, from the result data.
+- **Code:** `app/server/src/modules/websearch/` (client), `understanding/tools.ts` (tool, prompts), `understanding/service.ts` (flow, cap), `platform/usage.ts` (search rows in `llm_usage`). Config: `WEB_SEARCH_API_KEY`, `WEB_SEARCH_BASE_URL`, `WEB_SEARCH_DAILY_LIMIT` (10), `WEB_SEARCH_COST_FEN` (0.55). No migration.
+- **Checked:** unit and integration tests (sources from results, injected text stays in the data block, failures invent nothing, per-student cap, other student unaffected). Real run with DeepSeek's own model and search on 5 questions: right tool on all 5 (weather still went to `get_weather`), answers with sources, 4–5 seconds.
+- **Not done:** deploy and a run with the production model on DashScope; a second search round when the first finds nothing.
 
 ## Where this stands (paused, 2026-11-08)
 

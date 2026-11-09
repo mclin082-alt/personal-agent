@@ -77,6 +77,18 @@ const configSchema = z.object({
   /** Global monthly breaker in fen (¥3,000 for the pilot). */
   LLM_MONTHLY_BUDGET_FEN: z.coerce.number().int().positive().default(300_000),
 
+  // Web search for the `web_search` chat tool (N15). Without a key the tool is not offered.
+  /** DeepSeek API key (platform.deepseek.com). Secret: only in .env or the deployment. */
+  WEB_SEARCH_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  WEB_SEARCH_BASE_URL: z.url().default('https://api.deepseek.com'),
+  /** Searches per student per day. */
+  WEB_SEARCH_DAILY_LIMIT: z.coerce.number().int().nonnegative().default(10),
+  /** Estimated fee per search in fen ($0.75 per 1,000 ≈ 0.55 fen), counted in the monthly budget. */
+  WEB_SEARCH_COST_FEN: z.coerce.number().nonnegative().default(0.55),
+
   // Luckin ordering (experiment LK01). Without a token or users the tool is not offered.
   LUCKIN_MCP_URL: z.url().default('https://gwmcp.lkcoffee.com/order/user/mcp'),
   /** The owner's personal Luckin token (about 30 days). Secret: only in .env or the deployment. */

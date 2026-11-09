@@ -145,3 +145,67 @@ export function weatherReply(w: WeatherResult, day: WeatherDay): string {
 
 export const WEATHER_UNAVAILABLE_REPLY = '暂时查不到天气，请稍后再试。';
 export const WEATHER_CITY_UNKNOWN_REPLY = '没找到这个城市，换个说法试试，比如「北京」。';
+
+/**
+ * `web_search` (docs/design/chat-input.md, N15). The model writes the search query; the server
+ * runs the search, a second model call answers from the numbered results only, and the source
+ * list under the answer is built here from the results, never from the model's words.
+ */
+export const webSearchArgsSchema = z.object({
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((s) => s.slice(0, 128)),
+});
+export type WebSearchArgs = z.infer<typeof webSearchArgsSchema>;
+
+/** One search result as the search service returns it. */
+export interface WebSearchResult {
+  readonly title: string;
+  readonly url: string;
+  readonly site: string | null;
+  /** Text for the model to read (summary or snippet), already shortened. */
+  readonly text: string;
+  /** Publication date `YYYY-MM-DD` (Asia/Shanghai), or null. */
+  readonly date: string | null;
+}
+
+/** The answering call returns this JSON. `sources` are the 1-based result numbers it used. */
+export const webAnswerSchema = z.object({
+  answer: z.string().trim().min(1),
+  sources: z.array(z.number().int()).default([]),
+});
+export type WebAnswer = z.infer<typeof webAnswerSchema>;
+
+const MAX_SOURCES_SHOWN = 3;
+
+/**
+ * Answer text plus the sources it cites. Citation marks that point to no result are removed, so
+ * every [n] left in the text has a matching line in the source list.
+ */
+export function webSearchReply(answer: WebAnswer, results: readonly WebSearchResult[]): string {
+  const valid = (n: number) => n >= 1 && n <= results.length;
+  const cited = new Set<number>();
+  for (const m of answer.answer.matchAll(/\[(\d{1,2})\]/g)) {
+    const n = Number(m[1]);
+    if (valid(n)) cited.add(n);
+  }
+  for (const n of answer.sources) if (valid(n)) cited.add(n);
+  const text = answer.answer
+    .replace(/\[(\d{1,2})\]/g, (all, d: string) => (valid(Number(d)) ? all : ''))
+    .trim();
+  const used = [...cited].sort((x, y) => x - y).slice(0, MAX_SOURCES_SHOWN);
+  if (used.length === 0) return text;
+  const lines = used.map((n) => {
+    const r = results[n - 1] as WebSearchResult;
+    const meta = [r.site, r.date].filter(Boolean).join('，');
+    return `[${n}] ${r.title.slice(0, 40)}${meta ? `（${meta}）` : ''}\n${r.url}`;
+  });
+  return `${text}\n\n来源：\n${lines.join('\n')}`;
+}
+
+export const WEB_SEARCH_UNAVAILABLE_REPLY = '暂时搜索不了，请稍后再试。';
+export const WEB_ANSWER_FAILED_REPLY = '搜到了结果，但没能整理出回答，请稍后再试。';
+export const WEB_SEARCH_NO_RESULT_REPLY = '没有搜到相关结果，换个说法试试。';
+export const webSearchCapReply = (max: number) => `今天的联网搜索次数（${max} 次）已用完，明天再试。`;

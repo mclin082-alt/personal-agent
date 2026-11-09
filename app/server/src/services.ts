@@ -10,6 +10,7 @@ import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import { createUnderstanding, type Understanding } from './modules/understanding/index.ts';
 import { createWeather, type Weather } from './modules/weather/index.ts';
+import { createDeepSeekSearch, type WebSearch } from './modules/websearch/index.ts';
 import type { Config } from './platform/config.ts';
 import type { AppDb } from './platform/db.ts';
 import type { SystemDb } from './platform/db-system.ts';
@@ -36,6 +37,10 @@ export type ServiceConfig = Pick<
   | 'LLM_WEEKLY_LIMIT'
   | 'LLM_MONTHLY_BUDGET_FEN'
 > & {
+  readonly WEB_SEARCH_API_KEY?: string | undefined;
+  readonly WEB_SEARCH_BASE_URL?: string | undefined;
+  readonly WEB_SEARCH_DAILY_LIMIT?: number | undefined;
+  readonly WEB_SEARCH_COST_FEN?: number | undefined;
   readonly MODEL_API_KEY?: string | undefined;
   readonly MODEL_EXTRA_BODY?: Readonly<Record<string, unknown>> | undefined;
   readonly LUCKIN_MCP_URL?: string | undefined;
@@ -57,6 +62,8 @@ export interface ServiceDeps {
   readonly storage?: Storage;
   /** Tests pass a scripted weather service; production uses the Open-Meteo pilot. */
   readonly weather?: Weather | null;
+  /** Tests pass a scripted search; otherwise built from WEB_SEARCH_* config (null without a key). */
+  readonly webSearch?: WebSearch | null;
   /** Tests pass a scripted Luckin client; otherwise built from LUCKIN_* config (null without a token). */
   readonly luckinClient?: LuckinClient | null;
   readonly budget?: BudgetGuard;
@@ -130,6 +137,17 @@ export function createServices(deps: ServiceDeps): Services {
     inbox,
     tasks,
     weather: deps.weather !== undefined ? deps.weather : createWeather(),
+    webSearch:
+      deps.webSearch !== undefined
+        ? deps.webSearch
+        : config.WEB_SEARCH_API_KEY
+          ? createDeepSeekSearch({
+              apiKey: config.WEB_SEARCH_API_KEY,
+              baseUrl: config.WEB_SEARCH_BASE_URL ?? 'https://api.deepseek.com',
+            })
+          : null,
+    webSearchDailyLimit: config.WEB_SEARCH_DAILY_LIMIT ?? 10,
+    webSearchCostFen: config.WEB_SEARCH_COST_FEN ?? 0.55,
     luckin,
     llm,
     visionLlm,

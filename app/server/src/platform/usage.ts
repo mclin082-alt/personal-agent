@@ -116,3 +116,46 @@ export async function usageSummary(
     week: { used: await countSince(tx, scope, w.weekStart), limit: limits.weekly, resetsAt: w.nextWeek },
   }));
 }
+
+/**
+ * Paid tool calls (web search, N15) are recorded in the same table, with `model` set to the
+ * provider, so the monthly budget breaker sees their cost. They belong to a message that has
+ * already been counted, so they never count as an extra message.
+ */
+export async function toolCallsSince(
+  scope: UserScope,
+  db: AppDb,
+  provider: string,
+  since: Date,
+): Promise<number> {
+  return withUserScope(db, scope, async (tx) => {
+    const rows = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(llmUsage)
+      .where(and(eq(llmUsage.userId, scope.userId), eq(llmUsage.model, provider), gte(llmUsage.at, since)));
+    return rows[0]?.n ?? 0;
+  });
+}
+
+export async function recordToolCall(
+  scope: UserScope,
+  db: AppDb,
+  input: {
+    readonly messageId: string;
+    readonly provider: string;
+    readonly ok: boolean;
+    readonly costFen: number;
+    readonly now: Date;
+  },
+): Promise<void> {
+  await withUserScope(db, scope, async (tx) => {
+    await tx.insert(llmUsage).values({
+      userId: scope.userId,
+      messageId: input.messageId,
+      model: input.provider,
+      status: input.ok ? 'ok' : 'error',
+      estimatedCostFen: (input.ok ? input.costFen : 0).toFixed(4),
+      at: input.now,
+    });
+  });
+}

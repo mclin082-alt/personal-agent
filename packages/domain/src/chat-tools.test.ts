@@ -3,9 +3,12 @@ import type { TaskView } from './api/tasks.ts';
 import {
   findMyTasksArgsSchema,
   findTasksReply,
+  type WebSearchResult,
   weatherArgsSchema,
   weatherCondition,
   weatherReply,
+  webSearchArgsSchema,
+  webSearchReply,
 } from './chat-tools.ts';
 
 const NOW = new Date('2026-11-04T02:00:00Z'); // Wed 10:00 Shanghai
@@ -87,5 +90,46 @@ describe('weather text', () => {
     expect(weatherReply(w(0, 10), 'today')).not.toContain('带伞');
     expect(weatherReply(w(3, 60), 'today')).toContain('带伞');
     expect(weatherReply(w(73, null), 'today')).toContain('保暖');
+  });
+});
+
+describe('web search answer', () => {
+  const r = (n: number): WebSearchResult => ({
+    title: `标题${n}`,
+    url: `https://example.com/${n}`,
+    site: `站点${n}`,
+    text: '摘要',
+    date: '2026-10-01',
+  });
+  const results = [r(1), r(2), r(3), r(4)];
+
+  it('lists only the cited sources, built from the results', () => {
+    const text = webSearchReply({ answer: '报名时间是 10 月 16 日[2]。', sources: [2] }, results);
+    expect(text).toBe(
+      '报名时间是 10 月 16 日[2]。\n\n来源：\n[2] 标题2（站点2，2026-10-01）\nhttps://example.com/2',
+    );
+  });
+
+  it('drops citation marks that point to no result', () => {
+    const text = webSearchReply({ answer: '结论[9]，另一点[1]。', sources: [9] }, results);
+    expect(text).toContain('结论，另一点[1]。');
+    expect(text).not.toContain('[9]');
+    expect(text).toContain('https://example.com/1');
+  });
+
+  it('shows no source list when nothing was used', () => {
+    expect(webSearchReply({ answer: '搜到的结果里没有答案。', sources: [] }, results)).toBe(
+      '搜到的结果里没有答案。',
+    );
+  });
+
+  it('shows at most three sources', () => {
+    const text = webSearchReply({ answer: 'a[1] b[2] c[3] d[4]', sources: [] }, results);
+    expect(text).not.toContain('example.com/4');
+  });
+
+  it('keeps the query short and non-empty', () => {
+    expect(webSearchArgsSchema.safeParse({ query: '  ' }).success).toBe(false);
+    expect(webSearchArgsSchema.parse({ query: 'x'.repeat(300) }).query).toHaveLength(128);
   });
 });

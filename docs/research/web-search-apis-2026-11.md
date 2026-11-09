@@ -4,6 +4,8 @@
 
 **Conclusion: price does not decide this.** At pilot size every candidate costs a few tens of yuan a month, and the model reading the results costs about as much as the cheapest search. **What decides is result quality for Chinese student questions**, which no public source measures. So: **test 2 to 3 candidates on our own questions** ([WS01](../experiments/WS01-web-search-provider.md)), starting with **DeepSeek Search** (cheapest, new) and **Baidu AI Search** (largest Chinese index, 100 free calls a day).
 
+**Decision (owner, same day):** no comparison; DeepSeek Search was built as the cheapest, to be replaced if answers are poor ([ADR 0025](../decisions/0025-web-search-via-deepseek.md)).
+
 Question: which search API should back the chat tool `web_search` ([chat-input](../design/chat-input.md#tools)) so a student can ask anything that needs live information? Checked 2026-11-09 by the agent. Prices change often; check the console before paying.
 
 ## Candidates
