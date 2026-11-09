@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Date: 2026-11-06. Status: **Accepted** (owner, 2026-11-06: "this design can be put into practice"). Supersedes [ADR 0008](0008-repo-lark-boundary.md) (Proposed, never accepted); [ADR 0019](0019-outward-first-four-weeks.md) was trimmed to match.
+Date: 2026-11-06. Status: **Accepted** (owner, 2026-11-06: "this design can be put into practice"). **Amended by [ADR 0027](0027-feishu-and-repo-what-and-structure.md)** (2026-11-10): what Feishu Personal Agent and the repo each hold, and the structure of each. Supersedes [ADR 0008](0008-repo-lark-boundary.md) (Proposed, never accepted); [ADR 0019](0019-outward-first-four-weeks.md) was trimmed to match.
 
 ## Context
 

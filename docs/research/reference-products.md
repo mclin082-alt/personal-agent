@@ -1,3 +1,5 @@
+> Related notes and trials (not sourced facts): Feishu Personal Agent → "01 Market & Competitors" (https://jcn6q1v5652h.feishu.cn/wiki/ETB9wTP4VirGY2kj1OdctBllnSd). This file keeps the sourced facts decisions rely on.
+
 # 参考产品调研 · Muse 与 Instinct
 
 状态：公开资料整理；未实际使用或独立审计这些产品。

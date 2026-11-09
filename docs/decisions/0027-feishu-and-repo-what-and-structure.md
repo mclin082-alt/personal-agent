@@ -2,9 +2,9 @@
 
 > Language: English.
 
-Date: 2026-11-10 (working day 11-09). Status: **Proposed** (agent, from a full read of both places at the owner's request; not accepted). Would amend [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) for the Personal Agent part; replaces the rejected [ADR 0026](0026-feishu-repo-one-writer-per-fact.md).
+Date: 2026-11-10 (working day 11-09). Status: **Accepted** (owner, 2026-11-10: "good job, do it"; section names in native English). Applied the same night, except the page moves (see §5). Would amend [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) for the Personal Agent part; replaces the rejected [ADR 0026](0026-feishu-repo-one-writer-per-fact.md).
 
-**中文摘要：** 两边都是 agent 写，你检查（飞书看得多，偶尔自己加研究）。所以只划 **what** 和 **structure**：**飞书 = 还没定的（想法、竞品、用户、对外、学习）；repo = 定了的和做出来的（决定、设计、实验、状态、证据、代码）。** 同一件事只在一边写正文，另一边一句摘要 + 链接。飞书 Personal Agent 现在 49 页平铺混放，提议整理成 **6 个分区**；repo 结构基本不动。需要你：看这个划分对不对；同意后说一声，我按第 5 节去搬飞书（搬之前会列出每一页去哪）。
+**中文摘要：** 两边都是 agent 写，你检查（飞书看得多，偶尔自己加研究）。所以只划 **what** 和 **structure**：**飞书 = 还没定的（想法、竞品、用户、对外、学习）；repo = 定了的和做出来的（决定、设计、实验、状态、证据、代码）。** 同一件事只在一边写正文，另一边一句摘要 + 链接。飞书 Personal Agent 现在 49 页平铺混放，提议整理成 **6 个分区**；repo 结构基本不动。**已采用（2026-11-10）**：分区页、首页地图、状态行、反馈表都已做好；**移页需要你把 claude-lark 设为 space 管理员**，之后 agent 按附录一次搬完。
 
 ## Context
 
@@ -58,17 +58,17 @@ Things about the owner (career, job postings, money, time) are neither: they go 
 
 ```text
 Personal Agent  (home: project card, map of this space, links to the two tables)
-├── 00 Repo 入口       one page of links with one Chinese line each: current plan, latest daily file,
+├── 00 Repo       one page of links with one Chinese line each: current plan, latest daily file,
 │                      ADR list, acceptance records, how to open the app. Links, no restated status.
-├── 01 市场与竞品       Product Landscape, Muse (+ its sub-pages), Dots, Instinct, Cue, Today
+├── 01 Market & Competitors       Product Landscape, Muse (+ its sub-pages), Dots, Instinct, Cue, Today
 │                      (trials and team interview), China players, 非独立 app 类, WeChat as interface
-├── 02 用户            Use Cases, Use Cases Research, 学生场景; links to 对外联系 and user feedback
-├── 03 想法与停车场     idea list (学生版), Goals idea, 停车场; every item carries a status
-├── 04 方向与商业       Opportunity Assessment (+ thinking), Product Scope, 中国版 Muse 有多远,
+├── 02 Users            Use Cases, Use Cases Research, 学生场景; links to 对外联系 and user feedback
+├── 03 Ideas & Parking Lot     idea list (学生版), Goals idea, 停车场; every item carries a status
+├── 04 Direction & Business       Opportunity Assessment (+ thinking), Product Scope, 中国版 Muse 有多远,
 │                      用户需求决定产品 (+ ❌ page), Business Model, Why mini Muse
-├── 05 技术阅读         架构阅读清单 (renamed from "system-architecture"), 3 level version, VM per user,
+├── 05 Tech Reading         Architecture Reading List (renamed from "system-architecture"), 3 level version, VM per user,
 │                      Persistent Storage, Set Alarm (Today), Model Selection
-└── 99 归档            Discovery Brief V0.1, Task Catalog V0.1 (→ PRD v0.2), 形态 & 技术方案 设想,
+└── 99 Archive            Discovery Brief V0.1, Task Catalog V0.1 (→ PRD v0.2), 形态 & 技术方案 设想,
                        Cloud + runtime 试验 (→ R01 / LK01), Aha Moment, Roadmap stub
 ```
 
@@ -99,9 +99,48 @@ Both stay in the owner's Base; the Personal Agent home links them.
 The six directories stay. Changes:
 
 - `docs/product/discovery/` and the Strategy Brief: add a status line "historical input, superseded by PRD v0.2 / ADR 0009 to 0011; thinking lives in Feishu" (files stay).
-- `research/meta-muse-architecture.md`, `reference-products.md`, `personal-agent-landscape-2026-11.md`: one top line linking Feishu 01.
-- `project-map.md` stays the single map of the repository; Feishu "00 Repo 入口" is its one-screen Chinese summary.
+- `research/meta-muse-architecture.md`, `reference-products.md`, `personal-agent-landscape-2026-11.md`: one top line linking Feishu "01 Market & Competitors".
+- `project-map.md` stays the single map of the repository; Feishu "00 Repo" is its one-screen Chinese summary.
 - AGENTS.md: replace the content test with §1 and §2 of this ADR when accepted.
+
+## Applied on 2026-11-10
+
+| Item | Result |
+| --- | --- |
+| Seven section pages under Personal Agent, each saying what goes there, with the rule and repo links | Done |
+| Personal Agent home: project card (status and plan now link to the repo) and a space map with the rule | Done |
+| Status line at the top of settled pages: Discovery Brief, Task Catalog V0.1, 形态 & 技术方案 设想, Cloud + runtime 试验, Goals, idea list, Roadmap, Aha Moment; Architecture Reading List renamed with a note | Done |
+| `user feedback`: fields `Repo` and `日期`; B01 to B09 backfilled | Done |
+| Page moves | **Blocked:** the Feishu API refuses to move pages the owner created ("no source parent node permission", code 131006); only pages the app created can move. Needs the owner to make `claude-lark` an administrator of the space "the road to freedom" (space Settings → Members), or to drag the pages by hand using the appendix |
+| "Some" (looks like a Luckin token) | Left in place: the owner rotates the token at Luckin, then deletes the page |
+
+## Appendix · page moves still to do
+
+Wiki space `7632852360653442000`. API: `POST /open-apis/wiki/v2/spaces/{space}/nodes/{node}/move` with `{"target_parent_token": <section>, "target_space_id": <space>}`. Children move with their parent; move the children of Product Scope first.
+
+| Page (node token) | Target section (node token) |
+| --- | --- |
+| Use Cases `Fr7XwYdKNieD2okKySscWqX2nKg` | 02 Users `QWjUwMKoYigpvKkwvTxcoeQnnPh` |
+| 形态 & 技术方案 设想 `VNwVwvnN6iNlGakYcY6cpCgPnjg` | 99 Archive `WTi7wyUZZiaEekkoBTPcdWQKnZd` |
+| Cloud + runtime 试验 `KH3JwKh5li2zS4kAvlgcGwqnn0g` | 99 Archive |
+| Product Landscape `GXNNwuvEpiJEzDkqyoOcR06XnKh` (with all competitor sub-pages) | 01 Market & Competitors `ETB9wTP4VirGY2kj1OdctBllnSd` |
+| 中国版Muse有多远？ `Poe7w77TJiyaHxkpoBSckAbInod` | 01 Market & Competitors |
+| Use Cases Research `GVBpw5Xvvi5n7Xk0osocarFinxb` | 02 Users |
+| 停车场 `QAbQwpyUki5AG2kyiFMcZRn9nBd` | 03 Ideas & Parking Lot `VsqiwWivoiKp8ek99D4c9QwtnRf` (the idea list is already there) |
+| Opportunity Assessment `L4yAw76NSiTwQtkrmbAcEC3ank4` | 04 Direction & Business `OOYKwautXiYgekkFp4ucsu3anDb` |
+| Product Scope `JBMOwJngxicry6kUJC6cLzpvn68` | 04 Direction & Business |
+| 用户需求决定产品 `AXjMwPT8BiXAEDkDXKZcO7uzngf` | 04 Direction & Business |
+| Business Model & Monetization `KKFqwTLuui7klVkUQHic7JGMnpf` | 04 Direction & Business |
+| Architecture Reading List `B5dnwHdyriIUdAkhOUccDkvIntc` | 05 Tech Reading `T4DbwoTbdis5oIkDofucbSwZnee` |
+| Model Selection `DFUPwDNvri7v8FkMo0vcjFHQnlf` | 05 Tech Reading |
+| Personal Agent — Product Discovery Brief `AQXJw4NXZipO5QksAJtcpzJMn2e` (with Task Catalog) | 99 Archive |
+| Aha Moment `MhQbwYdXUiF9ZtkNk2UcfSSEn1f` | 99 Archive |
+| Roadmap `U2amwEG2hiiZ3WkeohccxgB9n5e` | 99 Archive |
+| 软件产品开发流程 `QpUpwHMBfiyHblks9Rnctbvxnjs` (under Discovery Brief) | Learn · meta `C6FewAasZiJx3dkmqwXceCfbnpb` |
+| Positioning & Exit · Dual Track `WVYkwEFqxiei8Jk5D7ccGPPCnTc` | Direction · Strategy & Positioning `BtYbwkuIgi6VCJkhzJocEthFnmd` |
+| Today 岗位 `LEKQwszqTiF8VUkRD9wcAJjnn1c` (under Today) | 职业定位与能力积累 `LD3qw4R6hiL7bskxdXDcrQYynbh` |
+
+When every row is done, change the "Page moves" row above to Done and delete this appendix's rows.
 
 ## Alternatives
 

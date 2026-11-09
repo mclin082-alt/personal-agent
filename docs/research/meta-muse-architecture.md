@@ -1,3 +1,5 @@
+> Related notes and trials (not sourced facts): Feishu Personal Agent → "01 Market & Competitors" (https://jcn6q1v5652h.feishu.cn/wiki/ETB9wTP4VirGY2kj1OdctBllnSd). This file keeps the sourced facts decisions rely on.
+
 # Meta Muse 整体系统架构研究
 
 状态：公开资料研究与工程推断；未独立审计 Meta 内部系统。

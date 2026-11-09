@@ -1,3 +1,5 @@
+> Status (2026-11-10, ADR 0027): historical input, superseded by [PRD v0.2](../prd-v0.2.md). Product thinking lives in Feishu Personal Agent; this file is not updated.
+
 # Personal Agent — Task Catalog & Success Criteria
 
 **Version:** V0.2  

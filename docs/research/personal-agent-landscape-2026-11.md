@@ -1,3 +1,5 @@
+> Related notes and trials (not sourced facts): Feishu Personal Agent → "01 Market & Competitors" (https://jcn6q1v5652h.feishu.cn/wiki/ETB9wTP4VirGY2kj1OdctBllnSd). This file keeps the sourced facts decisions rely on.
+
 # Personal agent products and their open-source copies (2026-11)
 
 > Language: English. See the language rule in [AGENTS.md](../../AGENTS.md).
