@@ -74,7 +74,7 @@ The model only **chooses** and **fills in arguments**. Running the tool, checkin
 | (no tool) | The model answers in words: greetings, "what can you do", a question back | — | No | Yes | v1 |
 | `propose_update` | Update card (old → new) for a task the student names | task number + new fields | Card only | Yes | v2 |
 | `propose_complete` | "Mark 「…」 done?" card | task number | Card only | Yes | v2 |
-| `web_search` | Real-time facts beyond weather | query | No | No (result goes back to the model) | Later, own decision |
+| `web_search` | Real-time facts beyond weather | query | No | No (result goes back to the model) | **Owner decided 2026-11-09 to build it**; provider chosen by experiment [WS01](../experiments/WS01-web-search-provider.md) |
 
 **Why every v1 tool ends the turn:** the card is the answer, so no second model call is needed. One message stays one call, like today. Multi-round use (for example "if it rains tomorrow, where is the class meeting?") comes with v2.
 
