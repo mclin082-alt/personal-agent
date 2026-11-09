@@ -3,6 +3,11 @@ import {
   type Extraction,
   extractionSchema,
   findTasksReply,
+  LUCKIN_NO_PRODUCT_REPLY,
+  LUCKIN_NO_STORE_REPLY,
+  LUCKIN_NOT_ENABLED_REPLY,
+  LUCKIN_UNAVAILABLE_REPLY,
+  luckinPreviewReply,
   shanghaiIso,
   WEATHER_CITY_UNKNOWN_REPLY,
   WEATHER_UNAVAILABLE_REPLY,
@@ -23,6 +28,7 @@ import { MediaError } from '../../platform/media.ts';
 import type { UserScope } from '../../platform/scope.ts';
 import { finishModelCall, reserveModelCall, type UsageLimits } from '../../platform/usage.ts';
 import type { Inbox } from '../inbox/index.ts';
+import type { Luckin } from '../luckin/index.ts';
 import type { Tasks } from '../tasks/index.ts';
 import type { Weather } from '../weather/index.ts';
 import { buildModelInput, type ModelInput } from './input.ts';
@@ -36,13 +42,7 @@ import {
   skippedPagesNote,
   UNAVAILABLE_REPLY,
 } from './replies.ts';
-import {
-  CHAT_TOOLS,
-  parseToolsReply,
-  TOOLS_SYSTEM_PROMPT,
-  type ToolsOutcome,
-  toolsUserPrompt,
-} from './tools.ts';
+import { chatToolsFor, parseToolsReply, type ToolsOutcome, toolsUserPrompt } from './tools.ts';
 
 export interface UnderstandingOptions {
   readonly appDb: AppDb;
@@ -50,6 +50,8 @@ export interface UnderstandingOptions {
   readonly tasks: Tasks;
   /** Real-time weather for the `get_weather` tool; null disables the tool's answer. */
   readonly weather: Weather | null;
+  /** Luckin ordering (LK01); offered only to the students it is enabled for. */
+  readonly luckin: Luckin | null;
   /** null when no model key is configured. */
   readonly llm: LlmClient | null;
   /** Vision model for messages with images or scanned PDF pages. */
@@ -148,18 +150,16 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     );
 
   /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
-  const chooseTool = (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) =>
-    callModel<ToolsOutcome>(
+  const chooseTool = (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
+    const { tools, system } = chatToolsFor(opts.luckin?.enabledFor(scope) ?? false);
+    return callModel<ToolsOutcome>(
       scope,
       llm,
       messageId,
-      {
-        system: TOOLS_SYSTEM_PROMPT,
-        user: toolsUserPrompt({ text, timeIso: shanghaiIso(at) }),
-        tools: CHAT_TOOLS,
-      },
+      { system, user: toolsUserPrompt({ text, timeIso: shanghaiIso(at) }), tools },
       parseToolsReply,
     );
+  };
 
   async function limitedOutcome(scope: UserScope, messageId: string, l: Limited): Promise<ProcessOutcome> {
     const max = l.limited === 'daily' ? opts.limits.daily : opts.limits.weekly;
@@ -198,6 +198,21 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         const w = await opts.weather.forecast(chosen.args.city, chosen.args.day, now());
         if (w.ok) return answer(weatherReply(w.value, chosen.args.day));
         return answer(w.error === 'city_unknown' ? WEATHER_CITY_UNKNOWN_REPLY : WEATHER_UNAVAILABLE_REPLY);
+      }
+      case 'order_luckin': {
+        // Creates no order: saves Luckin's preview as a card the student confirms with one tap.
+        if (!opts.luckin) return answer(LUCKIN_NOT_ENABLED_REPLY);
+        const r = await opts.luckin.start(scope, messageId, chosen.args);
+        if (r.kind === 'preview') return answer(luckinPreviewReply(r.order.preview));
+        return answer(
+          r.kind === 'no_store'
+            ? LUCKIN_NO_STORE_REPLY
+            : r.kind === 'no_product'
+              ? LUCKIN_NO_PRODUCT_REPLY
+              : r.kind === 'not_enabled'
+                ? LUCKIN_NOT_ENABLED_REPLY
+                : LUCKIN_UNAVAILABLE_REPLY,
+        );
       }
       case 'propose_task': {
         const draft = buildProposalDraft(chosen.extraction, at);

@@ -35,6 +35,10 @@ services:
       MODEL_EXTRA_BODY: ${MODEL_EXTRA_BODY:-{"enable_thinking":false}}
       MODEL_NAME: ${MODEL_NAME:-deepseek-v4.1-flash}
       MODEL_VISION_NAME: ${MODEL_VISION_NAME:-qwen3.8-omni-flash}
+      # Luckin ordering (experiment LK01): owner only. Empty token or user list = tool not offered.
+      LUCKIN_MCP_TOKEN: ${LUCKIN_MCP_TOKEN:-}
+      LUCKIN_USER_IDS: ${LUCKIN_USER_IDS:-}
+      LUCKIN_LOCATION: ${LUCKIN_LOCATION:-}
       # Uploaded files (ADR 0016): the api writes, the worker reads, so both mount the same volume.
       STORAGE_DIR: /data/uploads
     depends_on:

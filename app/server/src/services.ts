@@ -6,6 +6,7 @@ import {
   type IdentityRateLimits,
 } from './modules/identity/index.ts';
 import { createInbox, type Inbox } from './modules/inbox/index.ts';
+import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from './modules/luckin/index.ts';
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import { createUnderstanding, type Understanding } from './modules/understanding/index.ts';
 import { createWeather, type Weather } from './modules/weather/index.ts';
@@ -37,6 +38,10 @@ export type ServiceConfig = Pick<
 > & {
   readonly MODEL_API_KEY?: string | undefined;
   readonly MODEL_EXTRA_BODY?: Readonly<Record<string, unknown>> | undefined;
+  readonly LUCKIN_MCP_URL?: string | undefined;
+  readonly LUCKIN_MCP_TOKEN?: string | undefined;
+  readonly LUCKIN_USER_IDS?: readonly string[] | undefined;
+  readonly LUCKIN_LOCATION?: { readonly longitude: number; readonly latitude: number } | undefined;
 };
 
 export interface ServiceDeps {
@@ -52,6 +57,8 @@ export interface ServiceDeps {
   readonly storage?: Storage;
   /** Tests pass a scripted weather service; production uses the Open-Meteo pilot. */
   readonly weather?: Weather | null;
+  /** Tests pass a scripted Luckin client; otherwise built from LUCKIN_* config (null without a token). */
+  readonly luckinClient?: LuckinClient | null;
   readonly budget?: BudgetGuard;
   readonly now?: () => Date;
   readonly rateLimits?: IdentityRateLimits;
@@ -62,6 +69,7 @@ export interface Services {
   readonly inbox: Inbox;
   readonly tasks: Tasks;
   readonly understanding: Understanding;
+  readonly luckin: Luckin;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -100,11 +108,29 @@ export function createServices(deps: ServiceDeps): Services {
   });
   const tasks = createTasks({ appDb: deps.appDb, ...timeOpt });
   const inbox = createInbox({ appDb: deps.appDb, tasks, jobs: deps.jobs, storage, ...timeOpt });
+  const luckinClient =
+    deps.luckinClient !== undefined
+      ? deps.luckinClient
+      : config.LUCKIN_MCP_TOKEN
+        ? createLuckinClient({
+            url: config.LUCKIN_MCP_URL ?? 'https://gwmcp.lkcoffee.com/order/user/mcp',
+            token: config.LUCKIN_MCP_TOKEN,
+          })
+        : null;
+  const luckin = createLuckin({
+    appDb: deps.appDb,
+    client: luckinClient,
+    userIds: new Set(config.LUCKIN_USER_IDS ?? []),
+    location: config.LUCKIN_LOCATION ?? null,
+    log: deps.log,
+    ...timeOpt,
+  });
   const understanding = createUnderstanding({
     appDb: deps.appDb,
     inbox,
     tasks,
     weather: deps.weather !== undefined ? deps.weather : createWeather(),
+    luckin,
     llm,
     visionLlm,
     budget: deps.budget ?? createBudgetGuard(deps.systemDb, config.LLM_MONTHLY_BUDGET_FEN, deps.log),
@@ -117,5 +143,5 @@ export function createServices(deps: ServiceDeps): Services {
     log: deps.log,
     ...timeOpt,
   });
-  return { identity, inbox, tasks, understanding, limits, appDb: deps.appDb, now };
+  return { identity, inbox, tasks, understanding, luckin, limits, appDb: deps.appDb, now };
 }

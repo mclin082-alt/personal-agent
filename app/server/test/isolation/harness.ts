@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { buildApp, routesOf } from '../../src/app.ts';
 import { createIdentitySystemRepo, createInviteCodes } from '../../src/modules/identity/index.ts';
 import { UNDERSTANDING_QUEUE } from '../../src/modules/inbox/index.ts';
+import type { LuckinClient } from '../../src/modules/luckin/index.ts';
 import { handleUnderstandingJob } from '../../src/modules/understanding/index.ts';
 import type { Weather } from '../../src/modules/weather/index.ts';
 import type { AppDb, Db } from '../../src/platform/db.ts';
@@ -33,6 +34,8 @@ export interface TestStackOptions {
   readonly db?: AppDb;
   /** Scripted weather service; tests default to none so they never reach the network. */
   readonly weather?: Weather | null;
+  /** Scripted Luckin client; tests default to none so they never reach the network. */
+  readonly luckinClient?: LuckinClient | null;
 }
 
 export interface SentJob {
@@ -60,6 +63,7 @@ export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {
     ...(o.visionLlm !== undefined ? { visionLlm: o.visionLlm } : {}),
     ...(o.budget ? { budget: o.budget } : {}),
     ...(o.weather !== undefined ? { weather: o.weather } : { weather: null }),
+    luckinClient: o.luckinClient ?? null,
     ...(o.now ? { now: o.now } : {}),
   });
   const app = await buildApp({ config, db: o.db ?? dbs.app.db, services, ...(o.now ? { now: o.now } : {}) });

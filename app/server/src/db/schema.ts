@@ -246,3 +246,39 @@ export const attachments = pgTable(
     index('attachments_user_idx').on(t.userId),
   ],
 );
+
+/**
+ * LK01: Luckin orders (docs/experiments/LK01-luckin-mcp-order.md). One row per chat message that
+ * asked for a drink. `request` holds the exact createOrder arguments shown on the preview card;
+ * confirming sends only these. Status moves previewed → creating → created | unknown | failed,
+ * and only one request can move it out of `previewed`.
+ */
+export const luckinOrders = pgTable(
+  'luckin_orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    messageId: uuid('message_id')
+      .notNull()
+      .references(() => messages.id, { onDelete: 'cascade' }),
+    status: text('status', { enum: ['previewed', 'creating', 'created', 'unknown', 'failed'] }).notNull(),
+    request: jsonb('request').notNull(),
+    preview: jsonb('preview').notNull(),
+    previewedAt: timestamp('previewed_at', { withTimezone: true }).notNull(),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    luckinOrderId: text('luckin_order_id'),
+    payUrl: text('pay_url'),
+    payQrUrl: text('pay_qr_url'),
+    orderStatusCode: integer('order_status_code'),
+    orderStatusName: text('order_status_name'),
+    failure: text('failure'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('luckin_orders_message_idx').on(t.messageId),
+    index('luckin_orders_user_idx').on(t.userId, t.createdAt),
+  ],
+);

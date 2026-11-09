@@ -76,6 +76,44 @@ const configSchema = z.object({
   LLM_WEEKLY_LIMIT: z.coerce.number().int().positive().default(50),
   /** Global monthly breaker in fen (¥3,000 for the pilot). */
   LLM_MONTHLY_BUDGET_FEN: z.coerce.number().int().positive().default(300_000),
+
+  // Luckin ordering (experiment LK01). Without a token or users the tool is not offered.
+  LUCKIN_MCP_URL: z.url().default('https://gwmcp.lkcoffee.com/order/user/mcp'),
+  /** The owner's personal Luckin token (about 30 days). Secret: only in .env or the deployment. */
+  LUCKIN_MCP_TOKEN: z
+    .string()
+    .optional()
+    .transform((v) => v || undefined),
+  /** Comma-separated user ids allowed to order (LK01: the owner only). */
+  LUCKIN_USER_IDS: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      const ids = (v ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const id of ids) {
+        if (!z.uuid().safeParse(id).success) {
+          ctx.addIssue({ code: 'custom', message: 'must be comma-separated user ids' });
+          return z.NEVER;
+        }
+      }
+      return ids;
+    }),
+  /** "longitude,latitude" used to find stores and required by createOrder, e.g. "116.31,39.99". */
+  LUCKIN_LOCATION: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v?.trim()) return undefined;
+      const [lng, lat, ...rest] = v.split(',').map((s) => Number(s.trim()));
+      if (rest.length > 0 || !Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lat as number) > 90) {
+        ctx.addIssue({ code: 'custom', message: 'must be "longitude,latitude"' });
+        return z.NEVER;
+      }
+      return { longitude: lng as number, latitude: lat as number };
+    }),
 });
 
 export type Config = z.infer<typeof configSchema>;

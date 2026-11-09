@@ -4,6 +4,8 @@ import {
   FIND_TASKS_KINDS,
   type FindMyTasksArgs,
   findMyTasksArgsSchema,
+  type OrderLuckinArgs,
+  orderLuckinArgsSchema,
   WEATHER_DAYS,
   type WeatherArgs,
   weatherArgsSchema,
@@ -97,10 +99,41 @@ export const CHAT_TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
+/**
+ * LK01: offered only to students listed in LUCKIN_USER_IDS. The tool only names the drink; the
+ * server looks up the store and a preview, and nothing is ordered until the student presses the card.
+ */
+export const LUCKIN_TOOL: ToolDefinition = {
+  name: 'order_luckin',
+  description:
+    'Prepare a Luckin (瑞幸) coffee order for pickup. The app shows a preview card; nothing is ordered until the student presses its button.',
+  parameters: {
+    type: 'object',
+    properties: {
+      drink: { type: 'string', description: 'the drink as the student said it, e.g. 冰美式, 生椰拿铁 大杯' },
+      store: { ...nullableString, description: 'a store name only if the student named one' },
+    },
+    required: ['drink'],
+  },
+};
+
+export const LUCKIN_PROMPT_ADDITION = `
+
+Extra tool for this student:
+- order_luckin: the student wants a Luckin (瑞幸) coffee or drink ("来杯冰美式", "帮我点瑞幸生椰拿铁"). Never state a price, store or order status in your own words; the app shows Luckin's preview card.`;
+
+/** The tool list and system prompt for one student. */
+export function chatToolsFor(luckin: boolean): { tools: readonly ToolDefinition[]; system: string } {
+  return luckin
+    ? { tools: [...CHAT_TOOLS, LUCKIN_TOOL], system: TOOLS_SYSTEM_PROMPT + LUCKIN_PROMPT_ADDITION }
+    : { tools: CHAT_TOOLS, system: TOOLS_SYSTEM_PROMPT };
+}
+
 export type ToolsOutcome =
   | { readonly kind: 'propose_task'; readonly extraction: Extraction }
   | { readonly kind: 'find_my_tasks'; readonly args: FindMyTasksArgs }
   | { readonly kind: 'get_weather'; readonly args: WeatherArgs }
+  | { readonly kind: 'order_luckin'; readonly args: OrderLuckinArgs }
   | { readonly kind: 'words'; readonly text: string };
 
 /** Validates the model's reply; null when it is unusable (unknown tool, bad arguments, empty). */
@@ -132,6 +165,10 @@ export function parseToolsReply(res: LlmResponse): ToolsOutcome | null {
     case 'get_weather': {
       const r = weatherArgsSchema.safeParse(args);
       return r.success ? { kind: 'get_weather', args: r.data } : null;
+    }
+    case 'order_luckin': {
+      const r = orderLuckinArgsSchema.safeParse(args);
+      return r.success ? { kind: 'order_luckin', args: r.data } : null;
     }
     default:
       return null;

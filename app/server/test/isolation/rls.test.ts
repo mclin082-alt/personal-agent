@@ -57,6 +57,9 @@ describe('PostgreSQL row-level security', () => {
         values (${u}, ${messageId}, 'image', 'image/jpeg', 1, 'x', ${`key-${tag}`}, 'h', 0)`);
       await dbs.owner.db.execute(sql`
         insert into llm_usage (user_id, message_id, model, status) values (${u}, ${messageId}, 'fixture', 'ok')`);
+      await dbs.owner.db.execute(sql`
+        insert into luckin_orders (user_id, message_id, status, request, preview, previewed_at)
+        values (${u}, ${messageId}, 'previewed', '{}', '{}', now())`);
     }
     tables = await userTables(dbs.owner.db);
   });
@@ -69,6 +72,7 @@ describe('PostgreSQL row-level security', () => {
       expect.arrayContaining([
         'attachments',
         'llm_usage',
+        'luckin_orders',
         'messages',
         'password_resets',
         'sessions',

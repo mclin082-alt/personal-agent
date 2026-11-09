@@ -29,6 +29,13 @@
       "when": 1793786358225,
       "tag": "0003_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794219694611,
+      "tag": "0004_luckin_orders",
+      "breakpoints": true
     }
   ]
 }

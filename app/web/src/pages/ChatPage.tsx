@@ -1,11 +1,13 @@
 import {
   type AttachmentView,
+  type LuckinOrderView,
   type MessageView,
   type ProposalView,
   precheckFiles,
   UPLOAD_ERROR_TEXT,
 } from '@pa/domain';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { fetchLuckinOrders } from '../api/luckin.ts';
 import {
   confirmProposal,
   fetchConversation,
@@ -16,12 +18,14 @@ import {
   uploadMessage,
 } from '../api/tasks.ts';
 import { ChatComposer } from './ChatComposer.tsx';
+import { LuckinCard } from './LuckinCard.tsx';
 import { formatDue, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
 
 const PENDING = new Set(['received', 'processing']);
 
 export function ChatPage({ onChanged }: { onChanged: () => void }) {
   const [messages, setMessages] = useState<MessageView[]>([]);
+  const [orders, setOrders] = useState<LuckinOrderView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,7 +34,12 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
 
   const refresh = useCallback(async () => {
     try {
-      setMessages(await fetchConversation());
+      const [conversation, luckin] = await Promise.all([
+        fetchConversation(),
+        fetchLuckinOrders().catch(() => []),
+      ]);
+      setMessages(conversation);
+      setOrders(luckin);
     } catch (err) {
       setError(taskErrorText(err));
     }
@@ -87,9 +96,23 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
             把收到的通知粘贴到这里，我会整理成任务。也可以直接问我：今天有什么事、明天天气怎么样。
           </p>
         )}
-        {messages.map((m) => (
-          <Bubble key={m.id} m={m} act={act} />
-        ))}
+        {messages.map((m, i) => {
+          // A Luckin card belongs to the reply that follows the student's request (LK01).
+          const prev = messages[i - 1];
+          const order =
+            m.direction === 'out' && prev ? orders.find((o) => o.messageId === prev.id) : undefined;
+          return (
+            <Bubble key={m.id} m={m} act={act}>
+              {order && (
+                <LuckinCard
+                  key={`${order.id}-${order.status}-${order.previewedAt}`}
+                  order={order}
+                  onChanged={onChanged}
+                />
+              )}
+            </Bubble>
+          );
+        })}
         {waiting && <p className="muted small">正在识别…</p>}
         <div ref={endRef} />
       </div>
@@ -111,7 +134,15 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
   );
 }
 
-function Bubble({ m, act }: { m: MessageView; act: (fn: () => Promise<unknown>) => Promise<void> }) {
+function Bubble({
+  m,
+  act,
+  children,
+}: {
+  m: MessageView;
+  act: (fn: () => Promise<unknown>) => Promise<void>;
+  children?: ReactNode;
+}) {
   return (
     <div className={`bubble ${m.direction}`}>
       {m.attachments.length > 0 && <Attachments items={m.attachments} />}
@@ -122,6 +153,7 @@ function Bubble({ m, act }: { m: MessageView; act: (fn: () => Promise<unknown>) 
         </button>
       )}
       {m.proposal && <ProposalCard p={m.proposal} act={act} />}
+      {children}
     </div>
   );
 }
