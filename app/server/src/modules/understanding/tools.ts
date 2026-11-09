@@ -164,7 +164,11 @@ export const LUCKIN_TOOL: ToolDefinition = {
   parameters: {
     type: 'object',
     properties: {
-      drink: { type: 'string', description: 'the drink as the student said it, e.g. 冰美式, 生椰拿铁 大杯' },
+      drink: {
+        ...nullableString,
+        description:
+          'the drink as the student said it, e.g. 冰美式, 生椰拿铁 大杯; null when they want their usual (咖啡, 老样子, 照旧)',
+      },
       store: { ...nullableString, description: 'a store name only if the student named one' },
     },
     required: ['drink'],
@@ -174,7 +178,7 @@ export const LUCKIN_TOOL: ToolDefinition = {
 export const LUCKIN_PROMPT_ADDITION = `
 
 Extra tool for this student:
-- order_luckin: the student wants a Luckin (瑞幸) coffee or drink ("来杯冰美式", "帮我点瑞幸生椰拿铁"). Never state a price, store or order status in your own words; the app shows Luckin's preview card.`;
+- order_luckin: the student wants a Luckin (瑞幸) coffee or drink ("来杯冰美式", "帮我点瑞幸生椰拿铁"). If they want coffee without naming a drink ("咖啡", "老样子", "照旧", "还是那个"), call it with drink null: the app uses their usual drink from the coffee memory file. Never state a price, store or order status in your own words; the app shows Luckin's preview card.`;
 
 /** N15: offered when a search provider is configured. */
 export const WEB_SEARCH_TOOL: ToolDefinition = {
@@ -200,7 +204,12 @@ Extra tool:
 - web_search: the student asks about something outside the app that needs current or factual information (news, exam or holiday dates, rules, events, "what is ..."). Never answer such questions from memory; search. Not for the student's own tasks (find_my_tasks) or the weather (get_weather). Do not put names, phone numbers, student numbers or other personal details into the query. When you list what you can do, also say you can search the web.`;
 
 /** The tool list and system prompt for one student. */
-export function chatToolsFor(o: { readonly luckin: boolean; readonly webSearch: boolean }): {
+export function chatToolsFor(o: {
+  readonly luckin: boolean;
+  readonly webSearch: boolean;
+  /** Text of the memory files matched to the offered tools (LK01-E03); appended as data. */
+  readonly memoryContext?: string;
+}): {
   tools: readonly ToolDefinition[];
   system: string;
 } {
@@ -214,6 +223,7 @@ export function chatToolsFor(o: { readonly luckin: boolean; readonly webSearch: 
     tools.push(LUCKIN_TOOL);
     system += LUCKIN_PROMPT_ADDITION;
   }
+  if (o.memoryContext) system += o.memoryContext;
   return { tools, system };
 }
 

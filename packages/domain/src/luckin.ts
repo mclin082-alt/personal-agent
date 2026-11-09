@@ -8,7 +8,11 @@ import { z } from 'zod';
  */
 
 export const orderLuckinArgsSchema = z.object({
-  drink: z.string().trim().min(1).max(40),
+  /** null = the student's usual drink, from the coffee memory file (LK01-E03). */
+  drink: z
+    .string()
+    .nullish()
+    .transform((s) => s?.trim().slice(0, 40) || null),
   store: z
     .string()
     .nullish()
@@ -95,4 +99,5 @@ export function luckinPreviewReply(p: LuckinPreview): string {
 export const LUCKIN_NO_STORE_REPLY = '附近没有找到正在营业的瑞幸门店。可以换个门店名再试。';
 export const LUCKIN_NO_PRODUCT_REPLY = '这家店没有找到这款饮品。可以换个说法，比如「冰美式」「生椰拿铁」。';
 export const LUCKIN_UNAVAILABLE_REPLY = '瑞幸服务暂时连不上，请稍后再试。';
+export const LUCKIN_NO_USUAL_REPLY = '我还不知道你常喝什么。告诉我饮品名，比如「冰美式」，付款后我会记住。';
 export const LUCKIN_NOT_ENABLED_REPLY = '点咖啡功能还没有为你的账号开通。';

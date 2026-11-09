@@ -6,12 +6,14 @@ import {
   goalProposalReply,
   LUCKIN_NO_PRODUCT_REPLY,
   LUCKIN_NO_STORE_REPLY,
+  LUCKIN_NO_USUAL_REPLY,
   LUCKIN_NOT_ENABLED_REPLY,
   LUCKIN_UNAVAILABLE_REPLY,
   luckinPreviewReply,
   normalizeGoalPlan,
   shanghaiIso,
   shanghaiWindows,
+  TOOL_MEMORIES,
   WEATHER_CITY_UNKNOWN_REPLY,
   WEATHER_UNAVAILABLE_REPLY,
   WEB_ANSWER_FAILED_REPLY,
@@ -45,6 +47,7 @@ import {
 } from '../../platform/usage.ts';
 import type { Inbox } from '../inbox/index.ts';
 import type { Luckin } from '../luckin/index.ts';
+import type { Memory } from '../memory/index.ts';
 import type { Tasks } from '../tasks/index.ts';
 import type { Weather } from '../weather/index.ts';
 import type { WebSearch } from '../websearch/index.ts';
@@ -87,6 +90,8 @@ export interface UnderstandingOptions {
   readonly webSearchCostFen: number;
   /** Luckin ordering (LK01); offered only to the students it is enabled for. */
   readonly luckin: Luckin | null;
+  /** Memory files; the ones matched to the offered tools are added to the prompt (LK01-E03). */
+  readonly memory: Memory | null;
   /** null when no model key is configured. */
   readonly llm: LlmClient | null;
   /** Vision model for messages with images or scanned PDF pages. */
@@ -186,10 +191,11 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
 
   /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
   const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
-    const { tools, system } = chatToolsFor({
-      luckin: opts.luckin?.enabledFor(scope) ?? false,
-      webSearch: opts.webSearch !== null,
-    });
+    const luckin = opts.luckin?.enabledFor(scope) ?? false;
+    // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
+    const memoryNames = luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [];
+    const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
+    const { tools, system } = chatToolsFor({ luckin, webSearch: opts.webSearch !== null, memoryContext });
     const recent: RecentTurn[] = (await inbox.conversation(scope, RECENT_TURNS + 1))
       .filter(
         (m) => m.id !== messageId && m.text && at.getTime() - Date.parse(m.createdAt) < RECENT_WINDOW_MS,
@@ -291,7 +297,8 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         // Creates no order: saves Luckin's preview as a card the student confirms with one tap.
         if (!opts.luckin) return answer(LUCKIN_NOT_ENABLED_REPLY);
         const r = await opts.luckin.start(scope, messageId, chosen.args);
-        if (r.kind === 'preview') return answer(luckinPreviewReply(r.order.preview));
+        if (r.kind === 'preview') return answer((r.note ?? '') + luckinPreviewReply(r.order.preview));
+        if (r.kind === 'no_usual') return answer(LUCKIN_NO_USUAL_REPLY);
         return answer(
           r.kind === 'no_store'
             ? LUCKIN_NO_STORE_REPLY

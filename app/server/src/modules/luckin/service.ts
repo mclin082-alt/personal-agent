@@ -1,14 +1,19 @@
 import {
+  addCoffeeOrder,
+  coffeeMemoryBody,
+  coffeeMemorySchema,
   LUCKIN_PREVIEW_TTL_MS,
   type LuckinErrorCode,
   type LuckinOrderView,
   type LuckinPreview,
   luckinPreviewSchema,
   type OrderLuckinArgs,
+  usualCoffee,
 } from '@pa/domain';
 import type { Logger } from 'pino';
 import { type AppDb, withUserScope } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
+import type { Memory } from '../memory/index.ts';
 import {
   type LuckinClient,
   type LuckinOrderRequest,
@@ -31,8 +36,8 @@ export type LuckinResult<T> =
   | { readonly ok: false; readonly error: LuckinErrorCode };
 
 export type StartOutcome =
-  | { readonly kind: 'preview'; readonly order: LuckinOrderView }
-  | { readonly kind: 'no_store' | 'no_product' | 'unavailable' | 'not_enabled' };
+  | { readonly kind: 'preview'; readonly order: LuckinOrderView; readonly note: string | null }
+  | { readonly kind: 'no_store' | 'no_product' | 'no_usual' | 'unavailable' | 'not_enabled' };
 
 export interface Luckin {
   /** Whether the `order_luckin` chat tool is offered to this student. */
@@ -53,6 +58,8 @@ export interface LuckinOptions {
   readonly userIds: ReadonlySet<string>;
   /** Position used to find stores and required by createOrder. */
   readonly location: { readonly longitude: number; readonly latitude: number } | null;
+  /** Coffee memory file (LK01-E03): written from paid orders, read for "the usual". */
+  readonly memory: Memory | null;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
   readonly now?: () => Date;
 }
@@ -104,19 +111,93 @@ export function createLuckin(opts: LuckinOptions): Luckin {
     return withUserScope(db, scope, (tx) => repo.getOrder(scope, tx, id));
   }
 
+  async function coffee(scope: UserScope) {
+    const data = opts.memory ? await opts.memory.data(scope, 'coffee') : null;
+    const parsed = coffeeMemorySchema.safeParse(data);
+    return parsed.success ? parsed.data : null;
+  }
+
+  /**
+   * Adds a paid order to the coffee memory file, once per order (LK01-E03). Paid = Luckin reports
+   * ordered, making, ready or done; an unpaid or cancelled order writes nothing.
+   */
+  async function rememberIfPaid(scope: UserScope, row: repo.LuckinOrderRow): Promise<void> {
+    const code = row.orderStatusCode;
+    if (!opts.memory || row.status !== 'created' || row.rememberedAt || code === null) return;
+    if (code < 20 || code >= 100) return;
+    const at = now();
+    const claimed = await withUserScope(db, scope, (tx) => repo.claimRemember(scope, tx, row.id, at));
+    if (!claimed) return;
+    const req = claimed.request as LuckinOrderRequest;
+    const preview = luckinPreviewSchema.parse(claimed.preview);
+    const item = req.productList[0];
+    const shown = preview.items[0];
+    if (!item || !shown) return;
+    await opts.memory.update(scope, 'coffee', (data) => {
+      const parsed = coffeeMemorySchema.safeParse(data);
+      const next = addCoffeeOrder(
+        parsed.success ? parsed.data : null,
+        {
+          deptId: req.deptId,
+          storeName: preview.storeName,
+          productId: item.productId,
+          skuCode: item.skuCode,
+          name: shown.name,
+          options: shown.options,
+        },
+        at,
+      );
+      return { data: next, body: coffeeMemoryBody(next) };
+    });
+  }
+
   return {
     enabledFor,
 
     async start(scope, messageId, args) {
       if (!client || !location || !enabledFor(scope)) return { kind: 'not_enabled' };
       try {
+        const usual = usualCoffee(await coffee(scope));
         const shops = await client.shops(location.longitude, location.latitude, args.store);
-        const shop = shops.find((s) => s.open);
+        let shop = shops.find((s) => s.open);
+        let note: string | null = null;
+        if (!args.store && usual) {
+          // The usual store first, if it is open now; otherwise the nearest open one, and say so.
+          const usualShop =
+            shops.find((s) => s.deptId === usual.deptId) ??
+            (await client.shops(location.longitude, location.latitude, usual.storeName)).find(
+              (s) => s.deptId === usual.deptId,
+            );
+          if (usualShop?.open) shop = usualShop;
+          else if (shop) note = `你常去的${usual.storeName}现在不营业，换成了${shop.deptName}。`;
+        }
         if (!shop) return { kind: 'no_store' };
-        const product = (await client.searchProducts(shop.deptId, args.drink))[0];
-        if (!product) return { kind: 'no_product' };
-        const productList = [{ productId: product.productId, skuCode: product.skuCode, amount: 1 }];
-        const data = await client.preview(shop.deptId, productList);
+        let product: { productId: number; skuCode: string };
+        if (args.drink === null) {
+          if (!usual) return { kind: 'no_usual' };
+          product = { productId: usual.productId, skuCode: usual.skuCode };
+        } else {
+          const found = (await client.searchProducts(shop.deptId, args.drink))[0];
+          if (!found) return { kind: 'no_product' };
+          // The usual drink keeps the usual options: they live in its SKU.
+          product =
+            usual && found.productId === usual.productId
+              ? { productId: usual.productId, skuCode: usual.skuCode }
+              : found;
+        }
+        let productList = [{ productId: product.productId, skuCode: product.skuCode, amount: 1 }];
+        let data: LuckinPreviewData;
+        try {
+          data = await client.preview(shop.deptId, productList);
+        } catch (err) {
+          // A remembered SKU may not exist at another store: look the drink up there by name.
+          if (!(err instanceof LuckinRejected) || !usual || product.skuCode !== usual.skuCode) throw err;
+          const found = (await client.searchProducts(shop.deptId, usual.name))[0];
+          if (!found) return { kind: 'no_product' };
+          productList = [{ productId: found.productId, skuCode: found.skuCode, amount: 1 }];
+          data = await client.preview(shop.deptId, productList);
+          note = `${note ?? ''}这家店的规格可能和你平时不同，请看清卡片。`;
+        }
         const request: LuckinOrderRequest = {
           deptId: shop.deptId,
           productList,
@@ -141,7 +222,7 @@ export function createLuckin(opts: LuckinOptions): Luckin {
           );
         });
         if (!row) return { kind: 'unavailable' };
-        return { kind: 'preview', order: view(row, at) };
+        return { kind: 'preview', order: view(row, at), note };
       } catch (err) {
         if (err instanceof LuckinRejected || err instanceof LuckinUnavailable) {
           log.warn({ messageId, err: err.name }, 'luckin preview failed');
@@ -229,6 +310,7 @@ export function createLuckin(opts: LuckinOptions): Luckin {
         repo.updateOrder(scope, tx, id, { ...set, updatedAt: now() }, 'creating'),
       );
       log.info({ orderRowId: id, status: set.status }, 'luckin order confirmed');
+      if (done) await rememberIfPaid(scope, done);
       return ok(view(done ?? claimed, now()));
     },
 
@@ -246,6 +328,7 @@ export function createLuckin(opts: LuckinOptions): Luckin {
             updatedAt: now(),
           }),
         );
+        if (updated) await rememberIfPaid(scope, updated);
         return ok(view(updated ?? row, now(), d.takeMealCodeInfo?.code ?? null));
       } catch (err) {
         if (err instanceof LuckinRejected || err instanceof LuckinUnavailable) return fail('unavailable');

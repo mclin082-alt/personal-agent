@@ -22,15 +22,20 @@ describe('luckin ordering', () => {
   let creates: LuckinOrderRequest[];
   let createResult: () => Promise<Awaited<ReturnType<LuckinClient['createOrder']>>>;
   let clock: Date;
+  let campusOpen: boolean;
+  let detailCode: number;
+  let searches: string[];
 
   const client: LuckinClient = {
     async shops() {
       return [
         { deptId: 1, deptName: '已打烊店', address: 'x', open: false },
-        { deptId: 2, deptName: '校园店', address: '图书馆一层', open: true },
+        { deptId: 2, deptName: '校园店', address: '图书馆一层', open: campusOpen },
+        { deptId: 3, deptName: '东门店', address: '东门', open: true },
       ];
     },
     async searchProducts(deptId, query) {
+      searches.push(query);
       return query.includes('不存在')
         ? []
         : [{ productId: 2500, skuCode: `SKU-${deptId}`, name: '标准美式' }];
@@ -40,7 +45,7 @@ describe('luckin ordering', () => {
         aboutTime: Date.UTC(2026, 10, 9, 10, 30),
         discountPrice: 10.79,
         totalInitialPrice: 13,
-        shopInfo: { deptName: deptId === 2 ? '校园店' : '?', address: '图书馆一层' },
+        shopInfo: { deptName: deptId === 2 ? '校园店' : '东门店', address: '图书馆一层' },
         productInfoList: products.map((p) => ({
           productId: p.productId,
           skuCode: p.skuCode,
@@ -57,7 +62,12 @@ describe('luckin ordering', () => {
       return createResult();
     },
     async orderDetail() {
-      return { orderStatus: 30, orderStatusName: '制作中', takeMealCodeInfo: { code: 'A123' } };
+      const names: Record<number, string> = { 10: '待付款', 30: '制作中', 100: '已取消' };
+      return {
+        orderStatus: detailCode,
+        orderStatusName: names[detailCode] ?? '?',
+        takeMealCodeInfo: { code: 'A123' },
+      };
     },
   };
 
@@ -77,6 +87,9 @@ describe('luckin ordering', () => {
   beforeEach(async () => {
     await resetUserData(dbs.owner);
     creates = [];
+    searches = [];
+    campusOpen = true;
+    detailCode = 30;
     clock = new Date('2026-11-09T10:00:00Z');
     createResult = async () => ({
       orderIdStr: '9001',
@@ -226,6 +239,70 @@ describe('luckin ordering', () => {
     const reply = await ask(a, '来杯不存在的饮品', { drink: '不存在的饮品' });
     expect(reply.text).toContain('没有找到这款饮品');
     expect(await orders(a)).toEqual([]);
+  });
+  // LK01-E03: coffee memory.
+  async function orderAndPay(user: TestUser, text: string, args: object) {
+    await ask(user, text, args);
+    const [o] = await orders(user);
+    await req(user, 'POST', `/api/luckin/orders/${o.id}/confirm`);
+    return (await req(user, 'GET', `/api/luckin/orders/${o.id}/status`)).json();
+  }
+  const memories = async (user: TestUser) => (await req(user, 'GET', '/api/memories')).json().memories;
+
+  it('a paid order is written to the coffee memory file once', async () => {
+    await orderAndPay(a, '来杯冰美式', { drink: '冰美式' });
+    const [o] = await orders(a);
+    await req(a, 'GET', `/api/luckin/orders/${o.id}/status`); // a second status check adds nothing
+    const [m] = await memories(a);
+    expect(m).toMatchObject({ name: 'coffee', title: '咖啡' });
+    expect(m.body).toContain('常点：标准美式（大杯/冰），瑞幸校园店，1 次');
+    expect(await memories(b)).toEqual([]);
+  });
+
+  it('an unpaid or cancelled order writes nothing', async () => {
+    detailCode = 10;
+    await orderAndPay(a, '来杯冰美式', { drink: '冰美式' });
+    detailCode = 100;
+    const [o] = await orders(a);
+    await req(a, 'GET', `/api/luckin/orders/${o.id}/status`);
+    expect(await memories(a)).toEqual([]);
+  });
+
+  it('"老样子" uses the remembered store and SKU without a search, and still needs the button', async () => {
+    await orderAndPay(a, '来杯冰美式', { drink: '冰美式' });
+    searches = [];
+    const before = creates.length;
+    const reply = await ask(a, '老样子', { drink: null });
+    expect(reply.text).toContain('瑞幸校园店：标准美式（大杯/冰）');
+    expect(searches).toEqual([]);
+    const [latest] = await orders(a);
+    expect(latest.status).toBe('previewed');
+    expect(creates.length).toBe(before);
+    // The memory file is in the prompt, marked as data.
+    expect(llm.calls.at(-1)?.system).toContain('<memory name="coffee">');
+  });
+
+  it('"老样子" with no memory asks for a drink; the usual store closed falls back and says so', async () => {
+    expect((await ask(a, '老样子', { drink: null })).text).toContain('还不知道你常喝什么');
+    await orderAndPay(a, '来杯冰美式', { drink: '冰美式' });
+    campusOpen = false;
+    const reply = await ask(a, '咖啡', { drink: null });
+    expect(reply.text).toContain('你常去的校园店现在不营业，换成了东门店。');
+  });
+
+  it('memory files can be deleted, and another student cannot delete them', async () => {
+    await orderAndPay(a, '来杯冰美式', { drink: '冰美式' });
+    expect(
+      (await app.inject({ method: 'DELETE', url: '/api/memories/coffee', headers: { cookie: b.cookie } }))
+        .statusCode,
+    ).toBe(404);
+    expect(await memories(a)).toHaveLength(1);
+    expect(
+      (await app.inject({ method: 'DELETE', url: '/api/memories/coffee', headers: { cookie: a.cookie } }))
+        .statusCode,
+    ).toBe(204);
+    expect(await memories(a)).toEqual([]);
+    expect((await ask(a, '老样子', { drink: null })).text).toContain('还不知道你常喝什么');
   });
 });
 

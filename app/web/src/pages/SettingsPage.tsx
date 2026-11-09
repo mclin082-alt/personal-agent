@@ -1,4 +1,6 @@
-import type { MeResponse } from '@pa/domain';
+import type { MemoryView, MeResponse } from '@pa/domain';
+import { useCallback, useEffect, useState } from 'react';
+import { deleteMemory, fetchMemories } from '../api/memory.ts';
 import { BackIcon } from '../Icons.tsx';
 
 function Row({ label, hint, soon }: { label: string; hint?: string; soon?: boolean }) {
@@ -10,6 +12,46 @@ function Row({ label, hint, soon }: { label: string; hint?: string; soon?: boole
       </span>
       {soon && <span className="badge">Coming soon</span>}
     </li>
+  );
+}
+
+/** Memory files written from the student's own actions (LK01-E03): readable and deletable. */
+function MemoryFiles() {
+  const [files, setFiles] = useState<MemoryView[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(
+    () =>
+      fetchMemories()
+        .then(setFiles)
+        .catch(() => setError('读取失败，请稍后再试。')),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <>
+      {files.map((f) => (
+        <li key={f.name} className="settings-row memory-file">
+          <span>
+            {f.title}
+            <span className="muted small settings-hint pre">{f.body}</span>
+          </span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={async () => {
+              if (!window.confirm(`删除「${f.title}」记忆？下次需要重新告诉我。`)) return;
+              await deleteMemory(f.name).catch(() => setError('删除失败，请稍后再试。'));
+              await load();
+            }}
+          >
+            删除
+          </button>
+        </li>
+      ))}
+      {error && <li className="error small">{error}</li>}
+    </>
   );
 }
 
@@ -34,6 +76,7 @@ export function SettingsPage({
 
       <h3 className="group-title">Memory</h3>
       <ul className="list-plain settings-group">
+        <MemoryFiles />
         <Row label="About me" hint="自我介绍，帮助助理理解你" soon />
         <Row label="Timetable" hint="课表，日历会从这里读取" soon />
       </ul>

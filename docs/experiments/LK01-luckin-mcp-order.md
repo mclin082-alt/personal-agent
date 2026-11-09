@@ -65,3 +65,25 @@ A student-facing chat app can turn one sentence ("来杯冰美式") into a real,
 2. Pull, then rebuild and restart as in [stage1-s7a.md](../delivery/stage1-s7a.md). The migration `0004_luckin_orders` runs on start.
 3. In the chat, type "来杯冰美式". Check the card. Press "下单并去付款" only if you want the order: **this creates a real order**, and you pay it in WeChat.
 4. Tell the agent what happened (card right? payment page opened? status updated?). That result closes E02.
+
+### LK01-E03 · Coffee memory: "老样子" gives the usual card
+
+- **Status:** built and tested with a scripted Luckin and a scripted model (2026-11-09); not yet seen with a real paid order (that comes with E02's real order)
+- **Idea (owner):** memory is a set of files by topic; before acting, the agent loads the files that match the task and works with that context. After a paid order the agent knows the store and the drink with its options, so next time "咖啡" or "老样子" is enough.
+- **Design:**
+  - A `memories` table, one row per user and topic (`name`, e.g. `coffee`), RLS in the same migration. Each memory has a **text body** (what the user and the model read) and **data** (exact ids the server uses). The server orders from the data, never from the model's reading of the text: the drink options live in the `skuCode`.
+  - **Matching is fixed by tool:** `order_luckin` loads `coffee`. No semantic search in this version.
+  - **Written only from evidence:** when Luckin reports an order as paid (status 20 or later, not cancelled), once per order. A preview or an unpaid order writes nothing. No model writes memory.
+  - **Used to fill the card, not to skip it:** with no drink named, the card shows the usual drink at the usual store; if that store is not open, the nearest open store is used and the reply says so. The one-tap confirm stays.
+  - **Visible and deletable:** Settings lists the memories with their text; each can be deleted.
+- **Success:** after one paid order, "老样子" gives a card with the same store and the same `skuCode`, with no search; the memory is shown in Settings and deleting it removes it; another user cannot read it; an unpaid or cancelled order writes nothing.
+- **Budget:** about 2 to 3 hours of agent coding, inside LK01.
+- **What was built:**
+  - Module `memory` (table `memories` with RLS, migration `0006_memories`): read data, locked read-modify-write, list, delete, and `contextFor(names)` which gives the text of the matched files for the prompt, marked as data.
+  - Domain `memory.ts`: `TOOL_MEMORIES` (`order_luckin` → `coffee`), the coffee data (up to 5 drinks, each with store, product, SKU, options, count, last date; the usual drink is the most ordered, then the most recent), and the text generated from it.
+  - Luckin: when a status check (or a no-payment order) shows the order as paid, it is added to the coffee file once (`luckin_orders.remembered_at`). `order_luckin` now accepts `drink: null` for "the usual": it uses the remembered store and SKU directly, with no search. If the usual store is closed, the nearest open store is used and the reply says so; if the SKU is not sold there, the drink is looked up by name and the reply warns about the options. Naming the usual drink keeps the usual options.
+  - Prompt: the model is told to call `order_luckin` with `drink: null` for "咖啡", "老样子", "照旧"; the coffee file is added to the prompt for enabled users.
+  - Settings → Memory lists the files with their text and a delete button.
+- **Checks run:** `pnpm check` passes (lint, typecheck, boundaries, domain 71 tests, server 142 tests). New tests: a paid order writes the file once (a second status check adds nothing); unpaid and cancelled orders write nothing; "老样子" uses the remembered store and SKU with no search, creates no order, and the file is in the prompt; no memory gives "tell me a drink"; a closed usual store falls back with a note; delete works, another user cannot delete; the RLS test covers `memories`. Domain tests for counting, ordering, the cap and the text.
+- **Not checked:** the real model choosing `drink: null` for "老样子" (no model key here); a real paid order writing the file; the Settings page in a real browser.
+- **Known limits:** only orders made in this app are remembered (Luckin offers no order history); a status check is needed to see payment (the card's "刷新状态" button), so the file is written when the user or the app checks status; memory can be deleted but not edited yet; if writing the file fails after an order is marked remembered, that order is skipped.

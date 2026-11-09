@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { registerIdentityRoutes } from './modules/identity/index.ts';
 import { registerInboxRoutes } from './modules/inbox/index.ts';
 import { registerLuckinRoutes } from './modules/luckin/index.ts';
+import { registerMemoryRoutes } from './modules/memory/index.ts';
 import { registerSystemRoutes } from './modules/system/index.ts';
 import { registerTaskRoutes } from './modules/tasks/index.ts';
 import { registerUsageRoutes } from './modules/understanding/index.ts';
@@ -62,6 +63,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       registerIdentityRoutes(api, { identity, cookieSecure: deps.config.COOKIE_SECURE });
       registerInboxRoutes(api, { inbox, identity });
       registerLuckinRoutes(api, { luckin, identity });
+      registerMemoryRoutes(api, { memory: deps.services.memory, identity });
       registerTaskRoutes(api, { tasks, identity, appDb: deps.services.appDb, now });
       registerUsageRoutes(api, { identity, appDb: deps.services.appDb, limits, now });
     },

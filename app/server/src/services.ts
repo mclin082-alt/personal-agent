@@ -7,6 +7,7 @@ import {
 } from './modules/identity/index.ts';
 import { createInbox, type Inbox } from './modules/inbox/index.ts';
 import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from './modules/luckin/index.ts';
+import { createMemory, type Memory } from './modules/memory/index.ts';
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import { createUnderstanding, type Understanding } from './modules/understanding/index.ts';
 import { createWeather, type Weather } from './modules/weather/index.ts';
@@ -77,6 +78,7 @@ export interface Services {
   readonly tasks: Tasks;
   readonly understanding: Understanding;
   readonly luckin: Luckin;
+  readonly memory: Memory;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -124,8 +126,10 @@ export function createServices(deps: ServiceDeps): Services {
             token: config.LUCKIN_MCP_TOKEN,
           })
         : null;
+  const memory = createMemory({ appDb: deps.appDb, ...timeOpt });
   const luckin = createLuckin({
     appDb: deps.appDb,
+    memory,
     client: luckinClient,
     userIds: new Set(config.LUCKIN_USER_IDS ?? []),
     location: config.LUCKIN_LOCATION ?? null,
@@ -149,6 +153,7 @@ export function createServices(deps: ServiceDeps): Services {
     webSearchDailyLimit: config.WEB_SEARCH_DAILY_LIMIT ?? 10,
     webSearchCostFen: config.WEB_SEARCH_COST_FEN ?? 0.55,
     luckin,
+    memory,
     llm,
     visionLlm,
     budget: deps.budget ?? createBudgetGuard(deps.systemDb, config.LLM_MONTHLY_BUDGET_FEN, deps.log),
@@ -161,5 +166,5 @@ export function createServices(deps: ServiceDeps): Services {
     log: deps.log,
     ...timeOpt,
   });
-  return { identity, inbox, tasks, understanding, luckin, limits, appDb: deps.appDb, now };
+  return { identity, inbox, tasks, understanding, luckin, memory, limits, appDb: deps.appDb, now };
 }

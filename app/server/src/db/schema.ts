@@ -307,6 +307,8 @@ export const luckinOrders = pgTable(
     orderStatusCode: integer('order_status_code'),
     orderStatusName: text('order_status_name'),
     failure: text('failure'),
+    /** Set once when this paid order was added to the coffee memory file (LK01-E03). */
+    rememberedAt: timestamp('remembered_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -314,4 +316,24 @@ export const luckinOrders = pgTable(
     uniqueIndex('luckin_orders_message_idx').on(t.messageId),
     index('luckin_orders_user_idx').on(t.userId, t.createdAt),
   ],
+);
+
+/**
+ * LK01-E03: memory files, one per user and topic (`name`, e.g. `coffee`). `body` is the text the
+ * user and the model read; `data` holds the exact ids the server uses. Written only from evidence.
+ */
+export const memories = pgTable(
+  'memories',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    body: text('body').notNull(),
+    data: jsonb('data').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('memories_user_name_idx').on(t.userId, t.name)],
 );

@@ -6,6 +6,7 @@ export * from './chat-tools.ts';
 export * from './dashboard.ts';
 export * from './goals.ts';
 export * from './luckin.ts';
+export * from './memory.ts';
 export * from './task-state.ts';
 export * from './time.ts';
 export * from './understanding.ts';

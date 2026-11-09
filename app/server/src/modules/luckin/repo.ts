@@ -1,4 +1,4 @@
-import { and, desc, eq, gt } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { luckinOrders } from '../../db/schema.ts';
 import type { Tx } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
@@ -77,6 +77,23 @@ export async function updateOrder(
         eq(luckinOrders.id, id),
         ...(onlyIfStatus ? [eq(luckinOrders.status, onlyIfStatus)] : []),
       ),
+    )
+    .returning();
+  return rows[0] ?? null;
+}
+
+/** Marks the order as added to memory; only the first caller gets the row back. */
+export async function claimRemember(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+  at: Date,
+): Promise<LuckinOrderRow | null> {
+  const rows = await tx
+    .update(luckinOrders)
+    .set({ rememberedAt: at })
+    .where(
+      and(eq(luckinOrders.userId, scope.userId), eq(luckinOrders.id, id), isNull(luckinOrders.rememberedAt)),
     )
     .returning();
   return rows[0] ?? null;
