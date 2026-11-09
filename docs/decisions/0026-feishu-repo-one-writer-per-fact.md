@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Date: 2026-11-09. Status: **Proposed** (written by the agent at the owner's request; not accepted). Would amend [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md): its three homes and its content test stay; this adds who writes each fact, the hand-offs between the two places, and the feedback flow. Relates to [ADR 0023](0023-outward-first-daily-quota.md).
+Date: 2026-11-09. Status: **Rejected** (owner, 2026-11-10: the agent writes both places and the owner checks, so "who writes" is not the problem; the questions are what each place holds and how each is organized. Replaced by [ADR 0027](0027-feishu-and-repo-what-and-structure.md)). Original status: Proposed. Would amend [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md): its three homes and its content test stay; this adds who writes each fact, the hand-offs between the two places, and the feedback flow. Relates to [ADR 0023](0023-outward-first-daily-quota.md).
 
 **中文摘要：** 问题不在"东西放哪"，而在**同一件事有两个人写**：状态、计划、反馈在飞书和 repo 各有一份，agent 又不能主动写飞书，所以飞书总是过期。提议：**每条信息只有一个写的人**（飞书 = 你写，repo = agent 写），两边之间只走**三条固定通道**（预算 ↓、摘要 ↑、沉淀 →），并给 agent **两个很窄的长期写权限**（记反馈、在飞书当天页写一行 repo 摘要）。需要你：决定是否采用、何时采用（START HERE 规定 12/6 前不改系统结构，是否破例由你定）。
 
