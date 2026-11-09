@@ -3,11 +3,13 @@ import {
   type Extraction,
   extractionSchema,
   findTasksReply,
+  goalProposalReply,
   LUCKIN_NO_PRODUCT_REPLY,
   LUCKIN_NO_STORE_REPLY,
   LUCKIN_NOT_ENABLED_REPLY,
   LUCKIN_UNAVAILABLE_REPLY,
   luckinPreviewReply,
+  normalizeGoalPlan,
   shanghaiIso,
   WEATHER_CITY_UNKNOWN_REPLY,
   WEATHER_UNAVAILABLE_REPLY,
@@ -36,13 +38,24 @@ import { EXTRACTION_SYSTEM_PROMPT, parseJsonReply } from './prompt.ts';
 import {
   BUDGET_REPLY,
   FAILED_REPLY,
+  GOAL_UNUSABLE_REPLY,
   limitReply,
   NOT_TASK_REPLY,
   proposalReply,
   skippedPagesNote,
   UNAVAILABLE_REPLY,
 } from './replies.ts';
-import { chatToolsFor, parseToolsReply, type ToolsOutcome, toolsUserPrompt } from './tools.ts';
+import {
+  chatToolsFor,
+  parseToolsReply,
+  type RecentTurn,
+  type ToolsOutcome,
+  toolsUserPrompt,
+} from './tools.ts';
+
+/** Context for typed messages: the last few turns of the last two hours (goal questions and answers). */
+const RECENT_TURNS = 6;
+const RECENT_WINDOW_MS = 2 * 3_600_000;
 
 export interface UnderstandingOptions {
   readonly appDb: AppDb;
@@ -150,13 +163,20 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     );
 
   /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
-  const chooseTool = (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
+  const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
     const { tools, system } = chatToolsFor(opts.luckin?.enabledFor(scope) ?? false);
+    const recent: RecentTurn[] = (await inbox.conversation(scope, RECENT_TURNS + 1))
+      .filter(
+        (m) => m.id !== messageId && m.text && at.getTime() - Date.parse(m.createdAt) < RECENT_WINDOW_MS,
+      )
+      .filter((m) => Date.parse(m.createdAt) <= at.getTime())
+      .slice(-RECENT_TURNS)
+      .map((m) => ({ from: m.direction === 'in' ? 'student' : 'assistant', text: m.text }));
     return callModel<ToolsOutcome>(
       scope,
       llm,
       messageId,
-      { system, user: toolsUserPrompt({ text, timeIso: shanghaiIso(at) }), tools },
+      { system, user: toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent }), tools },
       parseToolsReply,
     );
   };
@@ -213,6 +233,13 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
                 ? LUCKIN_NOT_ENABLED_REPLY
                 : LUCKIN_UNAVAILABLE_REPLY,
         );
+      }
+      case 'propose_goal': {
+        // Creates no task: saves the plan as a card the student confirms (ADR 0024).
+        const plan = normalizeGoalPlan(chosen.args, at);
+        if (!plan) return answer(GOAL_UNUSABLE_REPLY);
+        await opts.tasks.createGoalProposal(scope, { messageId, plan });
+        return answer(goalProposalReply(plan));
       }
       case 'propose_task': {
         const draft = buildProposalDraft(chosen.extraction, at);

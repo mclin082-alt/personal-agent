@@ -4,6 +4,7 @@ export * from './api/tasks.ts';
 export * from './attachments.ts';
 export * from './chat-tools.ts';
 export * from './dashboard.ts';
+export * from './goals.ts';
 export * from './luckin.ts';
 export * from './task-state.ts';
 export * from './time.ts';

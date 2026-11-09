@@ -1,4 +1,5 @@
 import {
+  confirmGoalRequestSchema,
   confirmProposalRequestSchema,
   createTaskRequestSchema,
   currentMonth,
@@ -95,4 +96,40 @@ export function registerTaskRoutes(app: FastifyInstance, deps: TaskRouteDeps): v
     if (!params.success) return bad(reply);
     return sendTaskResult(reply, await tasks.apply(scopeOf(req), params.data.id, 'mark_done'));
   });
+
+  // Goals (ADR 0024).
+  app.get('/goals', auth, async (req, reply) => {
+    return reply.send({ goals: await tasks.listGoals(scopeOf(req)) });
+  });
+
+  app.get('/goals/:id/tasks', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    if (!params.success) return bad(reply);
+    const r = await tasks.goalTasks(scopeOf(req), params.data.id);
+    return sendTaskResult(reply, r.ok ? { ok: true, value: { tasks: r.value } } : r);
+  });
+
+  app.post('/goals/:id/confirm', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    const body = confirmGoalRequestSchema.safeParse(req.body ?? {});
+    if (!params.success || !body.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.confirmGoal(scopeOf(req), params.data.id, body.data.plan));
+  });
+
+  app.post('/goals/:id/reject', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    if (!params.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.rejectGoal(scopeOf(req), params.data.id));
+  });
+
+  for (const [path, status] of [
+    ['done', 'done'],
+    ['drop', 'dropped'],
+  ] as const) {
+    app.post(`/goals/:id/${path}`, auth, async (req, reply) => {
+      const params = idParams.safeParse(req.params);
+      if (!params.success) return bad(reply);
+      return sendTaskResult(reply, await tasks.closeGoal(scopeOf(req), params.data.id, status));
+    });
+  }
 }

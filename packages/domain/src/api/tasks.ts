@@ -77,8 +77,14 @@ export const taskViewSchema = z.object({
   type: z.enum(TASK_TYPES),
   title: z.string(),
   dueAt: z.iso.datetime().nullable(),
+  /** Appointment start; the block runs from startAt to dueAt. */
+  startAt: z.iso.datetime().nullable(),
   location: z.string().nullable(),
   requirements: z.string().nullable(),
+  /** The goal this task belongs to, if any. */
+  goalId: z.uuid().nullable(),
+  /** Display label of the goal plan item's repeat rule, e.g. "每天". */
+  repeat: z.string().nullable(),
   state: z.enum(TASK_STATES),
   evidenceLevel: z.enum(EVIDENCE_LEVELS).nullable(),
   createdAt: z.iso.datetime(),

@@ -25,14 +25,20 @@ const OPEN = new Set(['planned', 'in_progress']);
 const byDue = (a: TaskView, b: TaskView) =>
   (a.dueAt ?? '').localeCompare(b.dueAt ?? '') || a.createdAt.localeCompare(b.createdAt);
 
+/**
+ * Goal tasks repeat (every day, say), so they would flood the lists: they show only on the day
+ * they are due. A missed one from an earlier day stays missed in the goal's progress and the
+ * calendar, but is not an overdue to-do.
+ */
 export function groupTasks(tasks: readonly TaskView[], now: Date): GroupedTasks {
-  const { nextDay } = shanghaiWindows(now);
+  const { dayStart, nextDay } = shanghaiWindows(now);
   const g: GroupedTasks = { overdue: [], today: [], upcoming: [], noDue: [], followUps: [] };
   for (const t of tasks) {
     if (t.state === 'follow_up') g.followUps.push(t);
     else if (!OPEN.has(t.state))
       continue; // terminal states are not to-dos (F14)
     else if (!t.dueAt) g.noDue.push(t);
+    else if (t.goalId && (new Date(t.dueAt) < dayStart || new Date(t.dueAt) >= nextDay)) continue;
     else if (new Date(t.dueAt) < now) g.overdue.push(t);
     else if (new Date(t.dueAt) < nextDay) g.today.push(t);
     else g.upcoming.push(t);

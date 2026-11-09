@@ -5,7 +5,14 @@ import { completeTask, createTask, taskErrorText } from '../api/tasks.ts';
 import { TaskForm } from './TaskForm.tsx';
 import { TaskRow } from './TaskRow.tsx';
 
-const EMPTY = { type: 'submit', title: '', dueAt: null, location: null, requirements: null } as const;
+const EMPTY = {
+  type: 'submit',
+  title: '',
+  dueAt: null,
+  startAt: null,
+  location: null,
+  requirements: null,
+} as const;
 
 type SectionKey = 'overdue' | 'today' | 'upcoming' | 'noDue';
 const SECTIONS: { key: SectionKey; label: string; tone: string }[] = [

@@ -36,6 +36,7 @@ export function ChatComposer({
   setFiles,
   setError,
   empty,
+  draft,
   onSend,
 }: {
   busy: boolean;
@@ -44,6 +45,8 @@ export function ChatComposer({
   setError: (e: string | null) => void;
   /** No messages yet: show suggestion chips. */
   empty: boolean;
+  /** Put this text into the field (a new `at` each time) and focus it. */
+  draft?: { text: string; at: number } | null;
   onSend: (text: string) => Promise<void>;
 }) {
   const [text, setText] = useState('');
@@ -51,6 +54,11 @@ export function ChatComposer({
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const recRef = useRef<Recognition | null>(null);
+  useEffect(() => {
+    if (!draft) return;
+    setText(draft.text);
+    fieldRef.current?.focus();
+  }, [draft]);
   const Speech = speechCtor();
 
   // Grow with the text, up to about six lines.

@@ -1,7 +1,13 @@
 import {
   dedupeKey,
+  expandGoalPlan,
   type FieldConfidence,
+  type GoalPlan,
+  type GoalView,
+  goalPlanSchema,
+  goalProgress,
   initialStateOnConfirm,
+  nextGoalTask,
   type ProposalDraft,
   type ProposalView,
   sameTaskFields,
@@ -10,9 +16,11 @@ import {
   type TaskFields,
   type TaskView,
   transition,
+  withStart,
 } from '@pa/domain';
 import { type AppDb, type Tx, withUserScope } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
+import * as goalsRepo from './goals-repo.ts';
 import * as repo from './repo.ts';
 
 /**
@@ -47,6 +55,17 @@ export interface Tasks {
     taskId: string,
     event: Extract<TaskEvent, 'cancel' | 'mark_done'>,
   ): Promise<TaskResult<TaskView>>;
+
+  // Goals (ADR 0024). A goal's tasks are created only when the student confirms its plan.
+  /** Idempotent per message. */
+  createGoalProposal(scope: UserScope, p: { messageId: string; plan: GoalPlan }): Promise<GoalView>;
+  listGoals(scope: UserScope): Promise<GoalView[]>;
+  goalTasks(scope: UserScope, goalId: string): Promise<TaskResult<TaskView[]>>;
+  /** Proposed → active; creates the plan's tasks. An edited plan replaces the proposed one. */
+  confirmGoal(scope: UserScope, goalId: string, edited?: GoalPlan): Promise<TaskResult<GoalView>>;
+  rejectGoal(scope: UserScope, goalId: string): Promise<TaskResult<null>>;
+  /** Active → done or dropped; open tasks still ahead are cancelled. */
+  closeGoal(scope: UserScope, goalId: string, status: 'done' | 'dropped'): Promise<TaskResult<GoalView>>;
 }
 
 export function taskView(t: repo.TaskRow): TaskView {
@@ -55,8 +74,11 @@ export function taskView(t: repo.TaskRow): TaskView {
     type: t.type,
     title: t.title,
     dueAt: t.dueAt ? t.dueAt.toISOString() : null,
+    startAt: t.startAt ? t.startAt.toISOString() : null,
     location: t.location,
     requirements: t.requirements,
+    goalId: t.goalId,
+    repeat: t.repeatLabel,
     state: t.state,
     evidenceLevel: t.evidenceLevel,
     createdAt: t.createdAt.toISOString(),
@@ -64,11 +86,27 @@ export function taskView(t: repo.TaskRow): TaskView {
   };
 }
 
+export function goalView(g: goalsRepo.GoalRow, tasks: readonly TaskView[], now: Date): GoalView {
+  const done = tasks
+    .filter((t) => t.state === 'completed')
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return {
+    id: g.id,
+    status: g.status,
+    plan: goalPlanSchema.parse(g.plan),
+    messageId: g.messageId,
+    createdAt: g.createdAt.toISOString(),
+    progress: goalProgress(tasks, now),
+    next: nextGoalTask(tasks, now),
+    lastDone: done[0] ?? null,
+  };
+}
+
 export function proposalView(p: repo.ProposalRow): ProposalView {
   return {
     id: p.id,
     status: p.status,
-    fields: p.extracted as TaskFields,
+    fields: withStart(p.extracted as TaskFields),
     confidence: p.fieldConfidence as FieldConfidence,
     needsInfo: p.needsInfo === 'yes',
     question: p.question,
@@ -86,6 +124,8 @@ function mergeUpdate(existing: TaskFields, incoming: TaskFields): TaskFields {
     type: existing.type,
     title: existing.title,
     dueAt: incoming.dueAt ?? existing.dueAt,
+    // Start and end belong together: a new end without a start makes it a plain deadline.
+    startAt: incoming.dueAt ? incoming.startAt : existing.startAt,
     location: incoming.location ?? existing.location,
     requirements: incoming.requirements ?? existing.requirements,
   };
@@ -101,7 +141,12 @@ function isUniqueViolation(err: unknown, constraint: string): boolean {
   return false;
 }
 
-class Abort extends Error {
+/** Goal tasks dedup within their goal, so two goals may share a habit on the same day. */
+export function goalTaskKey(goalId: string, fields: Pick<TaskFields, 'type' | 'title' | 'dueAt'>): string {
+  return `goal:${goalId}|${dedupeKey(fields)}`;
+}
+
+export class Abort extends Error {
   constructor(readonly code: TaskErrorCode) {
     super(code);
   }
@@ -210,7 +255,7 @@ export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
         const p = await repo.getProposal(scope, tx, proposalId, true);
         if (!p) throw new Abort('not_found');
         if (p.status !== 'pending') throw new Abort('already_decided');
-        const fields = edited ?? (p.extracted as TaskFields);
+        const fields = edited ?? withStart(p.extracted as TaskFields);
         const at = now();
         // The target may have closed since the proposal was made; then a new task is created.
         let target = p.targetTaskId ? await repo.getTask(scope, tx, p.targetTaskId, true) : null;
@@ -269,11 +314,12 @@ export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
       return run(scope, async (tx) => {
         const task = await repo.getTask(scope, tx, taskId, true);
         if (!task) throw new Abort('not_found');
-        const other = await repo.findOpenTaskByKey(scope, tx, dedupeKey(fields));
+        const key = task.goalId ? goalTaskKey(task.goalId, fields) : dedupeKey(fields);
+        const other = await repo.findOpenTaskByKey(scope, tx, key);
         if (other && other.id !== task.id) throw new Abort('duplicate_task');
         const updated = await applyTransition(scope, tx, task, 'edit', {
           ...repo.fieldColumns(fields),
-          dedupeKey: dedupeKey(fields),
+          dedupeKey: key,
         });
         return taskView(updated);
       });
@@ -284,6 +330,129 @@ export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
         const task = await repo.getTask(scope, tx, taskId, true);
         if (!task) throw new Abort('not_found');
         return taskView(await applyTransition(scope, tx, task, event));
+      });
+    },
+
+    async createGoalProposal(scope, p) {
+      return withUserScope(db, scope, async (tx) => {
+        const existing = await goalsRepo.getGoalByMessage(scope, tx, p.messageId);
+        if (existing) return goalView(existing, [], now());
+        // A new plan replaces any plan still waiting (the student asked for changes in chat).
+        for (const g of await goalsRepo.listGoals(scope, tx)) {
+          if (g.status === 'proposed') {
+            await goalsRepo.updateGoal(scope, tx, g.id, { status: 'rejected', updatedAt: now() });
+          }
+        }
+        const row = await goalsRepo.insertGoal(scope, tx, {
+          messageId: p.messageId,
+          plan: p.plan,
+          status: 'proposed',
+          now: now(),
+        });
+        return goalView(row, [], now());
+      });
+    },
+
+    async listGoals(scope) {
+      return withUserScope(db, scope, async (tx) => {
+        const rows = await goalsRepo.listGoals(scope, tx);
+        const tasks = (
+          await repo.tasksOfGoals(
+            scope,
+            tx,
+            rows.map((g) => g.id),
+          )
+        ).map(taskView);
+        const at = now();
+        return rows.map((g) =>
+          goalView(
+            g,
+            tasks.filter((t) => t.goalId === g.id),
+            at,
+          ),
+        );
+      });
+    },
+
+    async goalTasks(scope, goalId) {
+      return run(scope, async (tx) => {
+        if (!(await goalsRepo.getGoal(scope, tx, goalId))) throw new Abort('not_found');
+        return (await repo.tasksOfGoals(scope, tx, [goalId])).map(taskView);
+      });
+    },
+
+    async confirmGoal(scope, goalId, edited) {
+      return run(scope, async (tx) => {
+        const g = await goalsRepo.getGoal(scope, tx, goalId, true);
+        if (!g) throw new Abort('not_found');
+        if (g.status !== 'proposed') throw new Abort('already_decided');
+        const plan = edited ?? goalPlanSchema.parse(g.plan);
+        const at = now();
+        const instances = expandGoalPlan(plan, at);
+        if (instances.length === 0) throw new Abort('invalid_request');
+        const initial = initialStateOnConfirm('user');
+        if (!initial.ok) throw new Abort('invalid_transition');
+        const created: TaskView[] = [];
+        for (const i of instances) {
+          const fields: TaskFields = {
+            type: 'other',
+            title: i.title,
+            dueAt: i.dueAt,
+            startAt: i.startAt,
+            location: null,
+            requirements: null,
+          };
+          const task = await repo.insertTask(scope, tx, {
+            fields,
+            state: initial.to,
+            dedupeKey: goalTaskKey(g.id, fields),
+            sourceMessageId: g.messageId,
+            goalId: g.id,
+            repeatLabel: i.repeat,
+            now: at,
+          });
+          await repo.insertTaskEvent(scope, tx, {
+            taskId: task.id,
+            actor: 'user',
+            event: 'confirm',
+            from: null,
+            to: initial.to,
+            at,
+          });
+          created.push(taskView(task));
+        }
+        const updated = await goalsRepo.updateGoal(scope, tx, g.id, {
+          status: 'active',
+          plan,
+          updatedAt: at,
+        });
+        return goalView(updated, created, at);
+      });
+    },
+
+    async rejectGoal(scope, goalId) {
+      return run(scope, async (tx) => {
+        const g = await goalsRepo.getGoal(scope, tx, goalId, true);
+        if (!g) throw new Abort('not_found');
+        if (g.status !== 'proposed') throw new Abort('already_decided');
+        await goalsRepo.updateGoal(scope, tx, g.id, { status: 'rejected', updatedAt: now() });
+        return null;
+      });
+    },
+
+    async closeGoal(scope, goalId, status) {
+      return run(scope, async (tx) => {
+        const g = await goalsRepo.getGoal(scope, tx, goalId, true);
+        if (!g) throw new Abort('not_found');
+        if (g.status !== 'active') throw new Abort('invalid_transition');
+        const at = now();
+        const tasks: TaskView[] = [];
+        for (const t of await repo.tasksOfGoals(scope, tx, [g.id])) {
+          const ahead = t.open !== null && t.state !== 'follow_up' && (!t.dueAt || t.dueAt >= at);
+          tasks.push(taskView(ahead ? await applyTransition(scope, tx, t, 'cancel') : t));
+        }
+        const updated = await goalsRepo.updateGoal(scope, tx, g.id, { status, updatedAt: at });
+        return goalView(updated, tasks, at);
       });
     },
   };

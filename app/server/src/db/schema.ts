@@ -118,6 +118,31 @@ export const messages = pgTable(
   ],
 );
 
+/**
+ * Goals (ADR 0024): a plan the student confirmed, made into ordinary tasks. The plan is kept as
+ * validated JSON (domain goalPlanSchema); progress is counted from the tasks, not stored.
+ */
+export const goals = pgTable(
+  'goals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The student's message the plan came from (the card shows under the reply to it). */
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
+    plan: jsonb('plan').notNull(),
+    status: text('status', { enum: ['proposed', 'active', 'done', 'dropped', 'rejected'] }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('goals_user_idx').on(t.userId, t.createdAt),
+    // At most one plan per message, so a reprocessed message cannot propose twice.
+    uniqueIndex('goals_message_idx').on(t.messageId),
+  ],
+);
+
 export const tasks = pgTable(
   'tasks',
   {
@@ -125,9 +150,16 @@ export const tasks = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    type: text('type', { enum: ['submit', 'attend', 'collect'] }).notNull(),
+    type: text('type', { enum: ['submit', 'attend', 'collect', 'other'] }).notNull(),
     title: text('title').notNull(),
+    /** Deadline, or the end of an appointment when start_at is set. */
     dueAt: timestamp('due_at', { withTimezone: true }),
+    /** Appointment start (ADR 0024). */
+    startAt: timestamp('start_at', { withTimezone: true }),
+    /** The goal this task was made for (ADR 0024). */
+    goalId: uuid('goal_id').references(() => goals.id, { onDelete: 'set null' }),
+    /** Display label of the goal item's repeat rule, e.g. 每天. */
+    repeatLabel: text('repeat_label'),
     location: text('location'),
     requirements: text('requirements'),
     state: text('state', {
@@ -144,6 +176,7 @@ export const tasks = pgTable(
   },
   (t) => [
     index('tasks_user_due_idx').on(t.userId, t.dueAt),
+    index('tasks_goal_idx').on(t.goalId),
     // One open task per dedup key per student (F06); closed tasks do not block a new one.
     uniqueIndex('tasks_user_open_dedupe_idx').on(t.userId, t.dedupeKey, t.open),
   ],

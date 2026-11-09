@@ -1,12 +1,24 @@
 import { formatShanghai, type ProposalView, type TaskType } from '@pa/domain';
 
 /** Student-facing reply texts (product text, Chinese). */
-const TYPE_LABEL: Record<TaskType, string> = { submit: '提交', attend: '参加', collect: '领取' };
+const TYPE_LABEL: Record<TaskType, string> = {
+  submit: '提交',
+  attend: '参加',
+  collect: '领取',
+  other: '事项',
+};
+
+/** `11月10日 周二 14:00–14:30` for an appointment, else the deadline. */
+function when(f: { dueAt: string | null; startAt: string | null }): string {
+  if (!f.dueAt) return '截止时间未知';
+  if (!f.startAt) return `截止 ${formatShanghai(new Date(f.dueAt))}`;
+  return `时间 ${formatShanghai(new Date(f.startAt))}–${formatShanghai(new Date(f.dueAt)).slice(-5)}`;
+}
 
 export function proposalReply(p: ProposalView): string {
   const f = p.fields;
   const parts = [`${TYPE_LABEL[f.type]}「${f.title}」`];
-  parts.push(f.dueAt ? `截止 ${formatShanghai(new Date(f.dueAt))}` : '截止时间未知');
+  parts.push(when(f));
   if (f.location) parts.push(`地点 ${f.location}`);
   if (f.requirements) parts.push(`要求：${f.requirements}`);
   const summary = parts.join('，');
@@ -17,6 +29,7 @@ export function proposalReply(p: ProposalView): string {
   return `${lead}${summary}。${ask}`;
 }
 
+export const GOAL_UNUSABLE_REPLY = '我没能把这个目标拆成具体安排。可以告诉我每周哪几天、几点方便做吗？';
 export const NOT_TASK_REPLY = '这条消息里没有找到需要处理的事务。如有需要，可以手动添加任务。';
 export const FAILED_REPLY = '我没能理解这条消息。请补充细节再发一次，或手动添加任务。';
 export const UNAVAILABLE_REPLY = '自动识别暂时不可用。消息已保存，你可以手动添加任务，稍后再重新识别。';

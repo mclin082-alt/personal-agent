@@ -6,6 +6,7 @@ import {
   extractionSchema,
   normalizeMessageText,
   sameTaskFields,
+  taskFieldsSchema,
 } from './understanding.ts';
 
 const received = new Date('2026-11-04T02:00:00Z');
@@ -94,6 +95,33 @@ describe('dedup helpers', () => {
     expect(dedupeKey({ type: 'attend', title: '高数作业', dueAt: null })).toBe('attend|高数作业|none');
   });
 
+  it('keeps an appointment start only with a later end', () => {
+    const coffee = extractionSchema.parse({
+      ...good,
+      type: 'attend',
+      title: 'coffee chat',
+      start_at: '2026-11-05T14:00:00+08:00',
+      due_at: '2026-11-05T14:30:00+08:00',
+    });
+    const d = buildProposalDraft(coffee, received);
+    expect(d.kind === 'proposal' && d.fields.startAt).toBe('2026-11-05T06:00:00.000Z');
+    expect(d.kind === 'proposal' && d.fields.dueAt).toBe('2026-11-05T06:30:00.000Z');
+    const reversed = buildProposalDraft({ ...coffee, start_at: '2026-11-05T15:00:00+08:00' }, received);
+    expect(reversed.kind === 'proposal' && reversed.fields.startAt).toBeNull();
+    expect(buildProposalDraft(good, received)).toMatchObject({ fields: { startAt: null } });
+  });
+
+  it('taskFieldsSchema rejects a start without a later end', () => {
+    const base = { type: 'attend', title: 'x', location: null, requirements: null };
+    const t = (startAt: string | null, dueAt: string | null) =>
+      taskFieldsSchema.safeParse({ ...base, startAt, dueAt }).success;
+    expect(t('2026-11-05T14:00:00+08:00', '2026-11-05T14:30:00+08:00')).toBe(true);
+    expect(t('2026-11-05T14:30:00+08:00', '2026-11-05T14:00:00+08:00')).toBe(false);
+    expect(t('2026-11-05T14:00:00+08:00', null)).toBe(false);
+    // Old clients send no startAt at all.
+    expect(taskFieldsSchema.parse({ ...base, dueAt: null }).startAt).toBeNull();
+  });
+
   it('normalizeMessageText drops whitespace and folds full-width forms', () => {
     expect(normalizeMessageText('  高数作业\n\n周五　２３:５９ 交 ')).toBe('高数作业周五23:59交');
     expect(normalizeMessageText('高数作业，\n周五交')).toBe(normalizeMessageText('高数作业，周五交'));
@@ -104,6 +132,7 @@ describe('dedup helpers', () => {
       type: 'submit',
       title: 'x',
       dueAt: '2026-11-06T23:59:00+08:00',
+      startAt: null,
       location: null,
       requirements: null,
     } as const;

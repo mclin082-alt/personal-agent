@@ -1,7 +1,7 @@
-import { formatShanghai, type TaskFields, type TaskView } from '@pa/domain';
+import type { TaskFields, TaskView } from '@pa/domain';
 import { useEffect, useRef, useState } from 'react';
 import { cancelTask, completeTask, editTask } from '../api/tasks.ts';
-import { TaskForm, TYPE_LABEL } from './TaskForm.tsx';
+import { formatWhen, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
 
 /** Seconds a ticked task waits before it is really completed; tapping again undoes it. */
 const UNDO_MS = 2500;
@@ -9,7 +9,8 @@ const UNDO_MS = 2500;
 function due(t: TaskView, now: Date): { text: string; late: boolean } {
   if (!t.dueAt) return { text: '无截止时间', late: false };
   const d = new Date(t.dueAt);
-  return { text: formatShanghai(d), late: d < now && t.state !== 'completed' };
+  const repeat = t.repeat ? ` · ↻ ${t.repeat}` : '';
+  return { text: `${formatWhen(t)}${repeat}`, late: d < now && t.state !== 'completed' };
 }
 
 /**

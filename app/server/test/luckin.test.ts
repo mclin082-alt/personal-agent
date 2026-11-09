@@ -115,8 +115,14 @@ describe('luckin ordering', () => {
     await req(b, 'POST', '/api/messages', { text: '你好' });
     await stack.drain();
     const names = llm.calls.map((c) => c.tools?.map((t) => t.name));
-    expect(names).toContainEqual(['propose_task', 'find_my_tasks', 'get_weather', 'order_luckin']);
-    expect(names).toContainEqual(['propose_task', 'find_my_tasks', 'get_weather']);
+    expect(names).toContainEqual([
+      'propose_task',
+      'propose_goal',
+      'find_my_tasks',
+      'get_weather',
+      'order_luckin',
+    ]);
+    expect(names).toContainEqual(['propose_task', 'propose_goal', 'find_my_tasks', 'get_weather']);
   });
 
   it('a drink request gives a preview card from Luckin and creates no order', async () => {

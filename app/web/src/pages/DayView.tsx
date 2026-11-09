@@ -1,4 +1,4 @@
-import { formatShanghai, type TaskView } from '@pa/domain';
+import { formatShanghai, shanghaiDate, type TaskView } from '@pa/domain';
 import { useEffect, useRef } from 'react';
 import { BackIcon } from '../Icons.tsx';
 import { TaskRow } from './TaskRow.tsx';
@@ -24,7 +24,27 @@ function layout(tasks: TaskView[]): Placed[] {
     .filter((t) => t.dueAt)
     .map((t) => {
       const end = Math.max(minutesOfDay(t.dueAt as string), BLOCK_MIN);
-      return { task: t, start: end - BLOCK_MIN, end, col: 0, cols: 1 };
+      // An appointment runs from its start (same day; one that began yesterday starts at 0:00).
+      const start = t.startAt
+        ? Math.min(
+            end - 15,
+            shanghaiDate(new Date(t.startAt)) === shanghaiDate(new Date(t.dueAt as string))
+              ? minutesOfDay(t.startAt)
+              : 0,
+          )
+        : end - BLOCK_MIN;
+      // A goal task without an end is something to do at that time: draw the half hour after it.
+      if (t.goalId && !t.startAt) {
+        const s = minutesOfDay(t.dueAt as string);
+        return {
+          task: t,
+          start: Math.min(s, 24 * 60 - BLOCK_MIN),
+          end: Math.min(s + BLOCK_MIN, 24 * 60),
+          col: 0,
+          cols: 1,
+        };
+      }
+      return { task: t, start: Math.max(0, start), end, col: 0, cols: 1 };
     })
     .sort((a, b) => a.start - b.start);
   let group: Placed[] = [];
@@ -51,8 +71,8 @@ function tone(t: TaskView, now: Date): string {
 }
 
 /**
- * One day, 0:00 to 24:00, top to bottom (docs/design/ui-muse-style.md). Tasks only carry a
- * deadline, so each is drawn as a block that ends at the deadline. Timetable classes will be
+ * One day, 0:00 to 24:00, top to bottom (docs/design/ui-muse-style.md). An appointment (startAt
+ * set, ADR 0024) is drawn from start to end; a plain task as a block that ends at its deadline. Timetable classes will be
  * drawn here too once Memory stores them.
  */
 export function DayView({
@@ -104,7 +124,7 @@ export function DayView({
         </div>
       </div>
       <p className="muted small day-note">
-        {y}年 · 任务只有截止时间，方块画在截止前 {BLOCK_MIN} 分钟。
+        {y}年 · 日程按开始到结束画；只有截止时间的任务画在截止前 {BLOCK_MIN} 分钟。
       </p>
 
       <div className="timeline" style={{ height: HOUR * 24 }}>
@@ -137,7 +157,12 @@ export function DayView({
           >
             <span className="tl-title">{p.task.title}</span>
             <span className="tl-time">
-              截止 {hhmm(p.end)}
+              {p.task.startAt
+                ? `${hhmm(p.start)}–${hhmm(p.end)}`
+                : p.task.goalId
+                  ? hhmm(minutesOfDay(p.task.dueAt as string))
+                  : `截止 ${hhmm(p.end)}`}
+              {p.task.repeat ? ' ↻' : ''}
               {p.task.location ? ` · ${p.task.location}` : ''}
             </span>
           </div>

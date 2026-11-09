@@ -1,7 +1,19 @@
-import { formatShanghai, shanghaiIso, TASK_TYPES, type TaskFields, type TaskType } from '@pa/domain';
+import {
+  formatShanghai,
+  shanghaiIso,
+  TASK_TYPES,
+  type TaskFields,
+  type TaskType,
+  validTimeRange,
+} from '@pa/domain';
 import { type FormEvent, useState } from 'react';
 
-export const TYPE_LABEL: Record<TaskType, string> = { submit: '提交', attend: '参加', collect: '领取' };
+export const TYPE_LABEL: Record<TaskType, string> = {
+  submit: '提交',
+  attend: '参加',
+  collect: '领取',
+  other: '事项',
+};
 
 /** `datetime-local` value in Asia/Shanghai, and back (the pilot is in one time zone). */
 function toLocalInput(iso: string | null): string {
@@ -13,6 +25,12 @@ function fromLocalInput(v: string): string | null {
 
 export function formatDue(iso: string | null): string {
   return iso ? formatShanghai(new Date(iso)) : '无截止时间';
+}
+
+/** `11月10日 周二 14:00–14:30` for an appointment, else the deadline. */
+export function formatWhen(t: { dueAt: string | null; startAt: string | null }): string {
+  if (!t.startAt || !t.dueAt) return formatDue(t.dueAt);
+  return `${formatShanghai(new Date(t.startAt))}–${formatShanghai(new Date(t.dueAt)).slice(-5)}`;
 }
 
 export function TaskForm({
@@ -27,19 +45,27 @@ export function TaskForm({
   onCancel: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? '').trim();
+    const fields: TaskFields = {
+      type: text('type') as TaskType,
+      title: text('title'),
+      dueAt: fromLocalInput(text('dueAt')),
+      startAt: fromLocalInput(text('startAt')),
+      location: text('location') || null,
+      requirements: text('requirements') || null,
+    };
+    if (!validTimeRange(fields.startAt, fields.dueAt)) {
+      setProblem('有开始时间时，结束时间要填，并且晚于开始时间。');
+      return;
+    }
+    setProblem(null);
     setBusy(true);
     try {
-      await onSubmit({
-        type: text('type') as TaskType,
-        title: text('title'),
-        dueAt: fromLocalInput(text('dueAt')),
-        location: text('location') || null,
-        requirements: text('requirements') || null,
-      });
+      await onSubmit(fields);
     } finally {
       setBusy(false);
     }
@@ -61,7 +87,11 @@ export function TaskForm({
         <input name="title" required maxLength={80} defaultValue={initial.title} />
       </label>
       <label>
-        截止时间
+        开始时间（日程才填）
+        <input name="startAt" type="datetime-local" defaultValue={toLocalInput(initial.startAt)} />
+      </label>
+      <label>
+        截止 / 结束时间
         <input name="dueAt" type="datetime-local" defaultValue={toLocalInput(initial.dueAt)} />
       </label>
       <label>
@@ -72,6 +102,11 @@ export function TaskForm({
         要求
         <input name="requirements" maxLength={500} defaultValue={initial.requirements ?? ''} />
       </label>
+      {problem && (
+        <p className="error" role="alert">
+          {problem}
+        </p>
+      )}
       <div className="row">
         <button type="submit" disabled={busy}>
           {submitLabel}

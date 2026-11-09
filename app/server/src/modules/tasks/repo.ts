@@ -15,6 +15,7 @@ export function fieldsOf(t: TaskRow): TaskFields {
     type: t.type,
     title: t.title,
     dueAt: t.dueAt ? t.dueAt.toISOString() : null,
+    startAt: t.startAt ? t.startAt.toISOString() : null,
     location: t.location,
     requirements: t.requirements,
   };
@@ -25,6 +26,7 @@ export function fieldColumns(f: TaskFields) {
     type: f.type,
     title: f.title,
     dueAt: f.dueAt ? new Date(f.dueAt) : null,
+    startAt: f.startAt ? new Date(f.startAt) : null,
     location: f.location || null,
     requirements: f.requirements || null,
   };
@@ -64,6 +66,8 @@ export async function insertTask(
     state: TaskRow['state'];
     dedupeKey: string;
     sourceMessageId: string | null;
+    goalId?: string | null;
+    repeatLabel?: string | null;
     now: Date;
   },
 ): Promise<TaskRow> {
@@ -75,6 +79,8 @@ export async function insertTask(
       state: v.state,
       dedupeKey: v.dedupeKey,
       sourceMessageId: v.sourceMessageId,
+      goalId: v.goalId ?? null,
+      repeatLabel: v.repeatLabel ?? null,
       createdAt: v.now,
       updatedAt: v.now,
     })
@@ -217,6 +223,17 @@ export async function completedSince(scope: UserScope, tx: Tx, since: Date): Pro
     .where(and(eq(tasks.userId, scope.userId), eq(tasks.state, 'completed'), gte(tasks.updatedAt, since)))
     .orderBy(desc(tasks.updatedAt))
     .limit(50);
+}
+
+/** Tasks of the given goals, oldest first. */
+export async function tasksOfGoals(scope: UserScope, tx: Tx, goalIds: readonly string[]): Promise<TaskRow[]> {
+  if (goalIds.length === 0) return [];
+  return tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.userId, scope.userId), inArray(tasks.goalId, [...goalIds])))
+    .orderBy(tasks.dueAt)
+    .limit(5000);
 }
 
 /** Tasks due in [start, end), except cancelled and archived ones (calendar view). */

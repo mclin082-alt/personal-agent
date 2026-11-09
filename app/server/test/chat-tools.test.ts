@@ -72,7 +72,12 @@ describe('chat tools', () => {
     llm.push('你好！');
     await ask(a, '你好');
     const call = llm.calls[0];
-    expect(call?.tools?.map((t) => t.name)).toEqual(['propose_task', 'find_my_tasks', 'get_weather']);
+    expect(call?.tools?.map((t) => t.name)).toEqual([
+      'propose_task',
+      'propose_goal',
+      'find_my_tasks',
+      'get_weather',
+    ]);
     expect(call?.user).toContain('<message>\n你好\n</message>');
   });
 

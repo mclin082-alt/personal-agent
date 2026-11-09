@@ -2,9 +2,10 @@ import type { DashboardResponse, MeResponse, UsageResponse } from '@pa/domain';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { fetchMe, logout } from './api/auth.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
-import { ChatIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } from './Icons.tsx';
+import { ChatIcon, GoalsIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } from './Icons.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
 import { ChatPage } from './pages/ChatPage.tsx';
+import { GoalsPage } from './pages/GoalsPage.tsx';
 import { ResetPage } from './pages/ResetPage.tsx';
 import { IdeasPage, LibrariesPage } from './pages/SamplePages.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
@@ -69,7 +70,7 @@ export function App() {
   );
 }
 
-type Tab = 'chat' | 'tasks' | 'ideas' | 'libraries';
+type Tab = 'chat' | 'tasks' | 'goals' | 'ideas' | 'libraries';
 
 function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('chat');
@@ -77,6 +78,7 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [version, setVersion] = useState(0);
+  const [chatDraft, setChatDraft] = useState<{ text: string; at: number } | null>(null);
   const reload = useCallback(() => {
     setVersion((v) => v + 1);
     fetchDashboard()
@@ -102,6 +104,7 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
   const tabs: { key: Tab; label: string; icon: ReactNode; badge?: number }[] = [
     { key: 'chat', label: 'Chat', icon: <ChatIcon />, badge: pending },
     { key: 'tasks', label: 'Tasks', icon: <TasksIcon /> },
+    { key: 'goals', label: 'Goals', icon: <GoalsIcon /> },
     { key: 'ideas', label: 'Ideas', icon: <IdeasIcon /> },
     { key: 'libraries', label: 'Libraries', icon: <LibrariesIcon /> },
   ];
@@ -127,9 +130,19 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
             openChat={() => setTab('chat')}
           />
         )}
+        {tab === 'goals' && (
+          <GoalsPage
+            version={version}
+            onChanged={reload}
+            startInChat={(text) => {
+              setChatDraft({ text, at: Date.now() });
+              setTab('chat');
+            }}
+          />
+        )}
         {tab === 'ideas' && <IdeasPage />}
         {tab === 'libraries' && <LibrariesPage />}
-        {tab === 'chat' && <ChatPage onChanged={reload} />}
+        {tab === 'chat' && <ChatPage onChanged={reload} draft={chatDraft} />}
       </div>
       <div className="tabbar" role="tablist">
         {tabs.map((t) => (

@@ -1,5 +1,6 @@
 import {
   type AttachmentView,
+  type GoalView,
   type LuckinOrderView,
   type MessageView,
   type ProposalView,
@@ -7,6 +8,7 @@ import {
   UPLOAD_ERROR_TEXT,
 } from '@pa/domain';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { fetchGoals } from '../api/goals.ts';
 import { fetchLuckinOrders } from '../api/luckin.ts';
 import {
   confirmProposal,
@@ -18,14 +20,23 @@ import {
   uploadMessage,
 } from '../api/tasks.ts';
 import { ChatComposer } from './ChatComposer.tsx';
+import { GoalCard } from './GoalCard.tsx';
 import { LuckinCard } from './LuckinCard.tsx';
-import { formatDue, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
+import { formatWhen, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
 
 const PENDING = new Set(['received', 'processing']);
 
-export function ChatPage({ onChanged }: { onChanged: () => void }) {
+export function ChatPage({
+  onChanged,
+  draft,
+}: {
+  onChanged: () => void;
+  /** Text to put into the field, e.g. from a Goals category. */
+  draft?: { text: string; at: number } | null;
+}) {
   const [messages, setMessages] = useState<MessageView[]>([]);
   const [orders, setOrders] = useState<LuckinOrderView[]>([]);
+  const [goals, setGoals] = useState<GoalView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,12 +45,14 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [conversation, luckin] = await Promise.all([
+      const [conversation, luckin, goalList] = await Promise.all([
         fetchConversation(),
         fetchLuckinOrders().catch(() => []),
+        fetchGoals().catch(() => []),
       ]);
       setMessages(conversation);
       setOrders(luckin);
+      setGoals(goalList);
     } catch (err) {
       setError(taskErrorText(err));
     }
@@ -93,7 +106,8 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
       <div className="conversation" aria-live="polite">
         {messages.length === 0 && (
           <p className="muted">
-            把收到的通知粘贴到这里，我会整理成任务。也可以直接问我：今天有什么事、明天天气怎么样。
+            把收到的通知粘贴到这里，我会整理成任务。也可以直接说：明天下午 2 点到 2 点半 coffee
+            chat、这个月想增重 1 公斤、今天有什么事。
           </p>
         )}
         {messages.map((m, i) => {
@@ -101,8 +115,19 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
           const prev = messages[i - 1];
           const order =
             m.direction === 'out' && prev ? orders.find((o) => o.messageId === prev.id) : undefined;
+          // A goal plan card likewise follows the student's message it was made from (ADR 0024).
+          const goal = m.direction === 'out' && prev ? goals.find((g) => g.messageId === prev.id) : undefined;
           return (
             <Bubble key={m.id} m={m} act={act}>
+              {goal && (
+                <GoalCard
+                  goal={goal}
+                  onChanged={() => {
+                    void refresh();
+                    onChanged();
+                  }}
+                />
+              )}
               {order && (
                 <LuckinCard
                   key={`${order.id}-${order.status}-${order.previewedAt}`}
@@ -128,6 +153,7 @@ export function ChatPage({ onChanged }: { onChanged: () => void }) {
         setFiles={setFiles}
         setError={setError}
         empty={messages.length === 0}
+        draft={draft ?? null}
         onSend={submit}
       />
     </section>
@@ -211,8 +237,8 @@ function ProposalCard({ p, act }: { p: ProposalView; act: (fn: () => Promise<unk
         <dd className={low(p.confidence.type)}>{TYPE_LABEL[p.fields.type]}</dd>
         <dt>事项</dt>
         <dd className={low(p.confidence.title)}>{p.fields.title}</dd>
-        <dt>截止</dt>
-        <dd className={low(p.confidence.due_at)}>{formatDue(p.fields.dueAt)}</dd>
+        <dt>{p.fields.startAt ? '时间' : '截止'}</dt>
+        <dd className={low(p.confidence.due_at)}>{formatWhen(p.fields)}</dd>
         {p.fields.location && (
           <>
             <dt>地点</dt>
