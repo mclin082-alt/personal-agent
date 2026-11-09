@@ -76,7 +76,7 @@
 | Q10 | 联网搜索（2026-11-09） | chat 加通用 `web_search`，用最便宜的 DeepSeek Search，不做对比，不好再换；来源由服务器从结果生成；每人每天 10 次 | [ADR 0025](decisions/0025-web-search-via-deepseek.md) |
 | Q8 | 知识分工（2026-11-06） | 三处：飞书 Planning、飞书 Personal Agent、repo；一个三问判断；只放链接 | [ADR 0020](decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md) |
 
-仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。
+仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。Proposed 2026-11-09: [ADR 0026](decisions/0026-feishu-repo-one-writer-per-fact.md) (one writer per fact between Feishu and the repo; would amend ADR 0020).
 
 ## 5. 计划登记表
 
