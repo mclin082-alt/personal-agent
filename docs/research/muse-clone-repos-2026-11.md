@@ -23,7 +23,7 @@ On 10-29 nanoMuse was described as "device-local agent + relay; cloud multi-user
 
 ### Risks already visible
 
-- **GPL-3.0.** Running it as a web service does not by itself require publishing our changes (that would be AGPL). Shipping our own Android or iOS app built on it does: the app's source must then be offered under GPL. Our repository is public today, so this may be acceptable; it is the owner's decision.
+- **GPL-3.0.** Running it as a web service does not by itself require publishing our changes (that would be AGPL). Shipping our own Android or iOS app built on it does: the app's source must then be offered under GPL. Our repository is private (owner confirmed 2026-11-09; this line said "public" before), so shipping such an app would mean publishing or offering that app's source separately; it is the owner's decision.
 - **Moving fast.** About 1,800 changelog lines and releases every few days. Following upstream will cost effort; forking freezes us out of fixes.
 - **Size.** About 135,000 lines of Python (the runtime, relay and gateway), 90,000 of TypeScript, and about 530,000 of Kotlin and Swift for the phone apps, counted in this checkout without built files. Our whole v0.2 system is far smaller. We would be operating a large code base we did not write.
 - **The gateway is labelled a showcase.** "nanoMuse Web" lives under `demo/`. Whether it is meant for production use is a G1 / G2 question.
