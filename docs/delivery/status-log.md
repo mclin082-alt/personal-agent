@@ -6,6 +6,13 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-09 · Four features deployed in one evening; A1/A2 not started
+**中文摘要：** 瑞幸下单、Goals + 日历、联网搜索、咖啡 memory 都上线了（前两个已在手机验收）；本周计划里的 A1/A2 还没动，明天接上。你要做：给瑞幸真实下单准备新 token，并决定本周先做 A1/A2 还是 B 反馈项。
+**Done:** LK01 Luckin order through the official MCP (preview card, one-tap confirm) and LK01-E03 coffee memory; Goals plus calendar appointments ([ADR 0024](../decisions/0024-goals-and-calendar-events.md)); web search on DeepSeek ([ADR 0025](../decisions/0025-web-search-via-deepseek.md)); all deployed to the Hong Kong host; acceptance record and backlog B01 to B09. Day: [daily/2026-11-09.md](daily/2026-11-09.md).
+**Evidence:** 213 tests pass; phone acceptance of web search and Goals with screenshots; Luckin read-only calls against the real service. No real Luckin order yet; restore not tested.
+**Not done / blocked:** A1 (key replacement, restore drill, data notice), A2 (README plus demo link), blog plus idea card.
+**Next:** [daily/2026-11-10.md](daily/2026-11-10.md): outward quota, then A2, then A1.
+
 ## 2026-11-08 · Freeze replaced by "outward quota first"; W2 week plan
 **中文摘要：** 冻结结束，改为每天先完成对外配额再做 repo（ADR 0023）；写了第二周计划。你不需要做什么。
 **Done:** Week review; [ADR 0023](../decisions/0023-outward-first-daily-quota.md) replaces the freeze of ADR 0019 with a daily outward quota first; link rule in AGENTS.md; W2 week plan (Feishu, repository part in [daily/2026-11-09.md](daily/2026-11-09.md)). Day: [daily/2026-11-08.md](daily/2026-11-08.md) (Review written 2026-11-09).
