@@ -2,9 +2,10 @@
 
 本文件面向当前及以后参与开发的 coding agent，作为项目接手和协作说明。具体需求、设计与进度以对应文档为准。
 
-**Language (updated 2026-11-06):** The owner reads English technical terms faster than any Chinese translation (for example `memory`, not 记忆), but scans Chinese prose faster when tired. The owner's energy is the variable, and the language of the owner's message shows it.
+**Language (updated 2026-11-10):** The owner reads English well and wants the reading practice, but speaking or typing English is slow for them and gives little return. Input and output are therefore separate: the owner writes in whichever language is easiest (usually Chinese), and the agent replies in English by default.
 
-- **Chat.** If the owner writes in English, they are fresh: reply in English, fully structured. If they write in Chinese, they are tired: reply in Chinese, conclusion first, short sentences, key points in bold, technical terms kept in English. "展开" asks for more detail; "累" or "tired" switches to the short mode even when the message is English.
+- **Chat.** Reply in English whatever language the owner writes in. Write so a tired reader can scan it: conclusion first, short sentences, the key point in bold. "展开" asks for more detail.
+- **Chinese override.** If the owner ends a message with "reply in Chinese" (or just "中文"), reply to that message in Chinese, keeping technical terms in English. The override covers that one message only; the next reply is English again. If the owner says it should stay on, keep replying in Chinese until they turn it off.
 - **Links.** Whenever a reply says a document was written, changed or is relevant, give its title and the full address, both written out (do not rely on an embedded link alone). Feishu pages: the wiki URL. Repository files: `https://github.com/mclin082-alt/personal-agent/blob/main/<path>`, noting that it opens only once the change is on `origin/main`.
 - **Code, identifiers, comments, commit messages:** English.
 - **Documents:** English body, written so a tired reader can scan it: conclusion first, headings that state the content, short sentences, bold for the key point. Technical terms stay in English.
