@@ -117,6 +117,7 @@
 | DR01 | [Deployment region for the pilot](experiments/DR01-deployment-region.md) (Hong Kong candidate, mainland fallback; planned 2026-11-04) | 当前 |
 | MU01 | [Start from an open-source Muse clone (nanoMuse), then find scenarios](experiments/MU01-muse-clone-reuse.md) (owner request, opened 2026-11-05) | 当前 |
 | PE01 | [Per-user cloud environment: lifecycle manager and runtime](experiments/PE01-per-user-environment.md) (N12; E01 passed 2026-11-05) | 当前 |
+| RT01 | [Our own agent runtime, tested on form filling](experiments/RT01-agent-runtime-form-filling.md) (N16; planned 2026-11-10, not run) | 当前 |
 | N01–N12 | 当前交付任务（Implementation Plan 顶部）；N10 MU01 closed, N11 interface inventory, N12 cloud environment survey | 当前 |
 
 注意：`docs/decisions/` 中有两个 ADR 0002（cloud chat 与 independent runtime），是当时编号重复，均保留。
