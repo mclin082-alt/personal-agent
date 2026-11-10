@@ -1,11 +1,11 @@
 # RT01 · Our own agent runtime, tested on form filling
 
-> Language: English. 中文摘要：**你决定现在就建 runtime，用填表做练习场。** 本文件先写清每一级的成功条件、停止条件和投入上限，还没有开始执行。**你要做的：**确认投入上限（建议 3 个工作日）和是否允许第 4 级碰真实招聘网站（只填不提交，用你自己的账号）。
+> Language: English. 中文摘要：**这是一个提议，还没有决定。** 你建议现在建 runtime、用填表做练习场；本文件只写了每一级的成功条件、停止条件和投入上限，没有执行。2026-11-10 你说先做技术调研和架构设计，文档以后再说，所以本文件暂停在这里。
 
-Task: [N16](../delivery/implementation-plan.md). Opened 2026-11-10 at the owner's decision (chat). Status: **planned, not run**. Route disposition: candidate.
+Task: [N16](../delivery/implementation-plan.md). Opened 2026-11-10 from the owner's suggestion in chat (**not a decision**; the agent first recorded it as one, corrected the same day). Status: **proposal, on hold until the runtime design is agreed; not run**. Route disposition: candidate.
 Related: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) (decisions 5 and 7 forbid operating and submitting on third-party sites), [ADR 0002](../decisions/0002-independent-runtime.md) and [M0](M0-runtime.md) (an earlier multi-step loop, on the old LibreChat base), [PE01](PE01-per-user-environment.md) (per-user environment), [chat-input design](../design/chat-input.md) (today's single tool call).
 
-## Why now (owner's argument, 2026-11-10)
+## Why now (owner's argument, 2026-11-10; advice, not a decision)
 
 1. A personal agent needs a runtime (the loop in which the model observes, acts and observes again) whatever scenario wins. Without it the product is a wrapper around one model call.
 2. Form filling is a good test ground: the difficulty rises one step at a time, and the result can be checked field by field.
