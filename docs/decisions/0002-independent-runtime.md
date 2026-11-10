@@ -2,6 +2,8 @@
 
 > **状态更新（2026-11-03）：部分 Superseded by [ADR 0009](0009-shared-system-first.md)。** LibreChat 不再作为产品交互层；独立 runtime 与模型代理的实验结论保留。
 
+> **Status update (2026-11-10): decisions 2 and 4 Superseded by [ADR 0028](0028-own-agent-runtime-shared-brain-per-task-hands.md).** We write our own loop instead of LangGraph, and the base is a shared brain with per-task hands, not a VM per user. The M0 evidence stays.
+
 日期：2026-10-26。状态：Accepted（仅限下述已验证的接口与 runtime 方向）。
 Supersedes：[ADR 0001](0001-agent-foundation.md) 的整体底座假设；保留 C01 已完成的聊天能力与历史。
 

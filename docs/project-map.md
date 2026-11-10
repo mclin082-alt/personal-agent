@@ -75,6 +75,7 @@
 | Q9 | Goals（2026-11-09） | 照抄 Muse 的 Goals 页 + 日历打勾闭环；不发提醒（只显示）；日程可有开始 / 结束时间 | [ADR 0024](decisions/0024-goals-and-calendar-events.md) |
 | Q10 | 联网搜索（2026-11-09） | chat 加通用 `web_search`，用最便宜的 DeepSeek Search，不做对比，不好再换；来源由服务器从结果生成；每人每天 10 次 | [ADR 0025](decisions/0025-web-search-via-deepseek.md) |
 | Q8 | 知识分工（2026-11-06） | 三处：飞书 Planning、飞书 Personal Agent、repo；一个三问判断；只放链接 | [ADR 0020](decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md) |
+| Q11 | Agent runtime (2026-11-10) | We write our own runtime: a shared brain (append-only run log in PostgreSQL, one step per job, a gate the model cannot change) with per-task hands (tools, connectors, browser, sandbox). Replaces LangGraph and "a VM per user first". ADR 0018's ban on operating third-party sites is unchanged | [ADR 0028](decisions/0028-own-agent-runtime-shared-brain-per-task-hands.md) · [design](design/agent-runtime.md) · [research](research/agent-runtimes-2026-11.md) |
 
 仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。Decided 2026-11-10: [ADR 0027](decisions/0027-feishu-and-repo-what-and-structure.md) (what Feishu and the repo each hold, and the structure of each; Accepted; [ADR 0026](decisions/0026-feishu-repo-one-writer-per-fact.md) rejected).
 
@@ -117,7 +118,7 @@
 | DR01 | [Deployment region for the pilot](experiments/DR01-deployment-region.md) (Hong Kong candidate, mainland fallback; planned 2026-11-04) | 当前 |
 | MU01 | [Start from an open-source Muse clone (nanoMuse), then find scenarios](experiments/MU01-muse-clone-reuse.md) (owner request, opened 2026-11-05) | 当前 |
 | PE01 | [Per-user cloud environment: lifecycle manager and runtime](experiments/PE01-per-user-environment.md) (N12; E01 passed 2026-11-05) | 当前 |
-| RT01 | [Our own agent runtime, tested on form filling](experiments/RT01-agent-runtime-form-filling.md) (N16; planned 2026-11-10, not run) | 当前 |
+| RT01 | [Our own agent runtime, tested on form filling](experiments/RT01-agent-runtime-form-filling.md) (N16; ladder for the browser hand, not run) | 当前 |
 | N01–N12 | 当前交付任务（Implementation Plan 顶部）；N10 MU01 closed, N11 interface inventory, N12 cloud environment survey | 当前 |
 
 注意：`docs/decisions/` 中有两个 ADR 0002（cloud chat 与 independent runtime），是当时编号重复，均保留。
