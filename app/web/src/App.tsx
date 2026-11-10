@@ -140,7 +140,14 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
             }}
           />
         )}
-        {tab === 'ideas' && <IdeasPage />}
+        {tab === 'ideas' && (
+          <IdeasPage
+            onTry={(text) => {
+              setChatDraft({ text, at: Date.now() });
+              setTab('chat');
+            }}
+          />
+        )}
         {tab === 'libraries' && <LibrariesPage />}
         {tab === 'chat' && <ChatPage onChanged={reload} draft={chatDraft} />}
       </div>

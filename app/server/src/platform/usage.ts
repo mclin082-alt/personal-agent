@@ -1,6 +1,6 @@
 import { type LimitWindows, shanghaiWindows } from '@pa/domain';
 import { and, countDistinct, eq, gte, isNotNull, sql } from 'drizzle-orm';
-import { llmUsage } from '../db/schema.ts';
+import { llmUsage, users } from '../db/schema.ts';
 import { type AppDb, type Tx, withUserScope } from './db.ts';
 import type { UserScope } from './scope.ts';
 
@@ -18,7 +18,19 @@ export type Reservation =
   | { readonly ok: true; readonly usageId: string }
   | { readonly ok: false; readonly limit: 'daily' | 'weekly'; readonly resetsAt: Date };
 
-async function countSince(tx: Tx, scope: UserScope, since: Date): Promise<number> {
+/** Last reset card (ADR 0030), or null. Read under RLS: a student sees only their own row. */
+async function resetFloor(tx: Tx, scope: UserScope): Promise<Date | null> {
+  const rows = await tx
+    .select({ at: users.usageResetAt })
+    .from(users)
+    .where(eq(users.id, scope.userId))
+    .limit(1);
+  return rows[0]?.at ?? null;
+}
+
+/** Counts messages since the window start, or since the last reset card if that is later. */
+async function countSince(tx: Tx, scope: UserScope, windowStart: Date, floor: Date | null): Promise<number> {
+  const since = floor && floor > windowStart ? floor : windowStart;
   const rows = await tx
     .select({ n: countDistinct(llmUsage.messageId) })
     .from(llmUsage)
@@ -48,10 +60,11 @@ export async function reserveModelCall(
       .limit(1);
     if (already.length === 0) {
       const w = shanghaiWindows(input.now);
-      if ((await countSince(tx, scope, w.weekStart)) >= input.limits.weekly) {
+      const floor = await resetFloor(tx, scope);
+      if ((await countSince(tx, scope, w.weekStart, floor)) >= input.limits.weekly) {
         return { ok: false, limit: 'weekly', resetsAt: w.nextWeek };
       }
-      if ((await countSince(tx, scope, w.dayStart)) >= input.limits.daily) {
+      if ((await countSince(tx, scope, w.dayStart, floor)) >= input.limits.daily) {
         return { ok: false, limit: 'daily', resetsAt: w.nextDay };
       }
     }
@@ -111,10 +124,17 @@ export async function usageSummary(
   now: Date,
 ): Promise<UsageSummary> {
   const w: LimitWindows = shanghaiWindows(now);
-  return withUserScope(db, scope, async (tx) => ({
-    day: { used: await countSince(tx, scope, w.dayStart), limit: limits.daily, resetsAt: w.nextDay },
-    week: { used: await countSince(tx, scope, w.weekStart), limit: limits.weekly, resetsAt: w.nextWeek },
-  }));
+  return withUserScope(db, scope, async (tx) => {
+    const floor = await resetFloor(tx, scope);
+    return {
+      day: { used: await countSince(tx, scope, w.dayStart, floor), limit: limits.daily, resetsAt: w.nextDay },
+      week: {
+        used: await countSince(tx, scope, w.weekStart, floor),
+        limit: limits.weekly,
+        resetsAt: w.nextWeek,
+      },
+    };
+  });
 }
 
 /**

@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { normalizeLoginIdentifier } from '@pa/domain';
 import {
   createIdentitySystemRepo,
   createInviteCodes,
@@ -10,7 +11,7 @@ import {
 } from '../modules/identity/index.ts';
 import { loadConfig } from '../platform/config.ts';
 import { createSystemDatabase } from '../platform/db-system.ts';
-import { monthlySpendFen, monthlyUsageReport } from '../platform/llm-budget.ts';
+import { grantResetCard, monthlySpendFen, monthlyUsageReport } from '../platform/llm-budget.ts';
 
 /**
  * Admin CLI (ADR 0013 §4, ADR 0015 allowlist). Prints invite codes and reset links to this
@@ -19,6 +20,7 @@ import { monthlySpendFen, monthlyUsageReport } from '../platform/llm-budget.ts';
  *   pnpm admin invite [--count 1] [--days 14] [--by <label>]
  *   pnpm admin reset <phone-or-email> [--minutes 60]
  *   pnpm admin usage              (this month's model usage per student, ADR 0014)
+ *   pnpm admin reset-card <phone-or-email>   (counters start again from now, ADR 0030)
  *
  * Shared sign-up code with a cap (ADR 0029), e.g. for a 小红书 post:
  *   pnpm admin signup-code create <CODE> [--cap 100] [--days 30] [--by <label>]
@@ -30,6 +32,7 @@ const USAGE = [
   'usage: pnpm admin invite [--count N] [--days N] [--by LABEL]',
   '       pnpm admin reset <login> [--minutes N]',
   '       pnpm admin usage',
+  '       pnpm admin reset-card <login>',
   '       pnpm admin signup-code create <CODE> [--cap N] [--days N] [--by LABEL]',
   '       pnpm admin signup-code list',
   '       pnpm admin signup-code off <CODE> | --all',
@@ -122,15 +125,34 @@ try {
       console.error('no such code, or it is already off');
       process.exitCode = 1;
     }
+  } else if (command === 'reset-card' && arg) {
+    const identifier = normalizeLoginIdentifier(arg);
+    const granted = identifier ? await grantResetCard(database.db, identifier.value, new Date()) : null;
+    if (granted === null) {
+      console.error('no active user with that login name');
+      process.exitCode = 1;
+    } else {
+      console.log(
+        `reset card given: today's and this week's usage start again from now (card no. ${granted})`,
+      );
+    }
   } else if (command === 'usage') {
     const now = new Date();
     const spent = await monthlySpendFen(database.db, now);
     const yuan = (fen: number) => `¥${(fen / 100).toFixed(2)}`;
     console.log(`this month: ${yuan(spent)} of ${yuan(config.LLM_MONTHLY_BUDGET_FEN)} budget`);
-    console.log('login\tmessages\tcalls\tinput_tokens\toutput_tokens\tcost');
+    console.log('login\tmessages\tcalls\tinput_tokens\toutput_tokens\tcost\treset_cards');
     for (const r of await monthlyUsageReport(database.db, now)) {
       console.log(
-        [r.loginIdentifier, r.messages, r.calls, r.inputTokens, r.outputTokens, yuan(r.costFen)].join('\t'),
+        [
+          r.loginIdentifier,
+          r.messages,
+          r.calls,
+          r.inputTokens,
+          r.outputTokens,
+          yuan(r.costFen),
+          r.resets,
+        ].join('\t'),
       );
     }
   } else {

@@ -26,6 +26,15 @@ const configSchema = z.object({
   /** True only behind a reverse proxy (Caddy): Fastify then trusts X-Forwarded-For so per-IP limits see the real client. */
   TRUST_PROXY: bool.default(false),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
+  /**
+   * How students reach the owner (ADR 0030), shown on the login page and in Settings, e.g.
+   * "小红书 @某某（私信）". Empty = a generic line. Public text, not a secret.
+   */
+  SUPPORT_CONTACT: z
+    .string()
+    .max(100)
+    .optional()
+    .transform((v) => v?.trim() || undefined),
   /** Used by the admin CLI to print password-reset links. */
   PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
 

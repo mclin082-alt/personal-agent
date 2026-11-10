@@ -39,6 +39,13 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     /** Version of the data notice accepted at sign-up (ADR 0029); null for accounts created before it. */
     dataNoticeVersion: text('data_notice_version'),
+    /**
+     * Reset cards (ADR 0030): the daily and weekly counters only count messages after this time.
+     * Set by `pnpm admin reset-card`; null = never reset.
+     */
+    usageResetAt: timestamp('usage_reset_at', { withTimezone: true }),
+    /** How many reset cards this account has been given (payment comes after 1 or 2). */
+    usageResetsGranted: integer('usage_resets_granted').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },

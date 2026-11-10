@@ -37,7 +37,8 @@ export const BUDGET_REPLY = '自动识别本月额度已满，暂停使用。消
 
 export function limitReply(limit: 'daily' | 'weekly', max: number, resetsAt: Date): string {
   const what = limit === 'daily' ? `今天的自动识别次数（${max} 条）` : `本周的自动识别次数（${max} 条）`;
-  return `${what}已用完，${formatShanghai(resetsAt)} 恢复。消息已保存，你可以手动添加任务，或恢复后重新识别。`;
+  // The last sentence points to reset cards (ADR 0030): the group is where the owner hands them out.
+  return `${what}已用完，${formatShanghai(resetsAt)} 恢复。消息已保存，你可以手动添加任务，或恢复后重新识别。想马上继续用，可以在小红书群里领一张重置卡。`;
 }
 
 export function skippedPagesNote(skipped: number): string {

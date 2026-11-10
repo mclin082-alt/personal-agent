@@ -2,7 +2,7 @@
  * Data notice shown on the sign-up form (ADR 0029). Product text, in Chinese.
  * When the text changes in substance, bump DATA_NOTICE_VERSION in @pa/domain.
  */
-export function DataNotice() {
+export function DataNotice({ contact }: { contact: string | null }) {
   return (
     <div className="data-notice small">
       <p>
@@ -28,7 +28,8 @@ export function DataNotice() {
           </li>
           <li>
             <strong>删除：</strong>
-            目前还没有自助删除。在小红书群里或私信联系我们，我们会删除你的账号和全部数据；备份大约一周后自动删除。
+            目前还没有自助删除。{contact ? `联系 ${contact} ` : '在小红书群里或私信联系我们'}
+            ，我们会删除你的账号和全部数据；备份大约一周后自动删除。
           </li>
           <li>
             <strong>用量：</strong>测试期间免费，每天和每周有使用上限，到时间会自动恢复。

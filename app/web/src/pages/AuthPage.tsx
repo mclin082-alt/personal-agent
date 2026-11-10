@@ -1,6 +1,7 @@
 import { DATA_NOTICE_VERSION, PASSWORD_MIN_LENGTH } from '@pa/domain';
 import { type FormEvent, useState } from 'react';
 import { errorText, login, register } from '../api/auth.ts';
+import { contactPhrase, useSupportContact } from '../api/site.ts';
 import { DataNotice } from './DataNotice.tsx';
 
 type Mode = 'login' | 'register';
@@ -9,6 +10,7 @@ export function AuthPage({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<Mode>('login');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const contact = useSupportContact();
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -80,7 +82,7 @@ export function AuthPage({ onDone }: { onDone: () => void }) {
             <input name="displayName" maxLength={40} autoComplete="nickname" />
           </label>
         )}
-        {mode === 'register' && <DataNotice />}
+        {mode === 'register' && <DataNotice contact={contact} />}
         {error && (
           <p className="error" role="alert">
             {error}
@@ -89,7 +91,9 @@ export function AuthPage({ onDone }: { onDone: () => void }) {
         <button type="submit" disabled={busy}>
           {mode === 'login' ? '登录' : '注册'}
         </button>
-        {mode === 'login' && <p className="muted small">忘记密码请联系管理员获取重置链接。</p>}
+        {mode === 'login' && (
+          <p className="muted small">忘记密码？请{contactPhrase(contact)}获取重置链接。</p>
+        )}
       </form>
     </section>
   );

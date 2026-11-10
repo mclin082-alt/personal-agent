@@ -15,7 +15,12 @@ import { loggerOptions } from './platform/logger.ts';
 import type { Services } from './services.ts';
 
 export interface AppDeps {
-  readonly config: Pick<Config, 'LOG_LEVEL' | 'WORKER_STALE_AFTER_SECONDS' | 'COOKIE_SECURE' | 'TRUST_PROXY'>;
+  readonly config: Pick<
+    Config,
+    'LOG_LEVEL' | 'WORKER_STALE_AFTER_SECONDS' | 'COOKIE_SECURE' | 'TRUST_PROXY'
+  > & {
+    readonly SUPPORT_CONTACT?: string | undefined;
+  };
   /** pa_app handle (RLS enforced), for the health check. */
   readonly db: AppDb;
   readonly services: Services;
@@ -58,6 +63,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       registerSystemRoutes(api, {
         db: deps.db,
         staleAfterSeconds: deps.config.WORKER_STALE_AFTER_SECONDS,
+        supportContact: deps.config.SUPPORT_CONTACT ?? null,
         ...(deps.now ? { now: deps.now } : {}),
       });
       registerIdentityRoutes(api, { identity, cookieSecure: deps.config.COOKIE_SECURE });

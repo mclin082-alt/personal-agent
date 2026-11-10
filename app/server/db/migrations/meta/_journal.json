@@ -64,6 +64,13 @@
       "when": 1794328202584,
       "tag": "0008_signup_codes_and_data_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794329267248,
+      "tag": "0009_usage_reset_cards",
+      "breakpoints": true
     }
   ]
 }

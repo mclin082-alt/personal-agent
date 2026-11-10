@@ -147,7 +147,8 @@ export function DayView({
         {placed.map((p) => (
           <div
             key={p.task.id}
-            className={`tl-event ${tone(p.task, now)}`}
+            // Under 45 minutes there is no room for two lines: title and time share one (B08).
+            className={`tl-event ${tone(p.task, now)}${p.end - p.start < 45 ? ' short' : ''}`}
             style={{
               top: (p.start / 60) * HOUR + 1,
               height: ((p.end - p.start) / 60) * HOUR - 2,

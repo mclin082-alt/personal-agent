@@ -1,6 +1,7 @@
 import type { MemoryView, MeResponse } from '@pa/domain';
 import { useCallback, useEffect, useState } from 'react';
 import { deleteMemory, fetchMemories } from '../api/memory.ts';
+import { useSupportContact } from '../api/site.ts';
 import { BackIcon } from '../Icons.tsx';
 
 function Row({ label, hint, soon }: { label: string; hint?: string; soon?: boolean }) {
@@ -65,6 +66,7 @@ export function SettingsPage({
   onBack: () => void;
   onLogout: () => void;
 }) {
+  const contact = useSupportContact();
   return (
     <section>
       <div className="topbar">
@@ -90,6 +92,18 @@ export function SettingsPage({
       <h3 className="group-title">Notifications</h3>
       <ul className="list-plain settings-group">
         <Row label="提醒" hint="网页版暂不发送提醒" soon />
+      </ul>
+
+      <h3 className="group-title">Help</h3>
+      <ul className="list-plain settings-group">
+        <li className="settings-row">
+          <span>
+            反馈、加额度、删除数据
+            <span className="muted small settings-hint">
+              {contact ? `联系我们：${contact}` : '在小红书群里联系我们'}
+            </span>
+          </span>
+        </li>
       </ul>
 
       <h3 className="group-title">Account</h3>

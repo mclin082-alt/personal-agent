@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createAppDatabase, withUserScope } from '../src/platform/db.ts';
+import { grantResetCard, monthlyUsageReport } from '../src/platform/llm-budget.ts';
 import { unsafeCreateUserScope } from '../src/platform/scope.ts';
 import { reserveModelCall } from '../src/platform/usage.ts';
 import { openTestDatabases, resetUserData, type TestDatabases, testConfig } from './db.ts';
@@ -290,6 +291,39 @@ describe('S2 notice to task', () => {
   describe('usage limits (F13, ADR 0014)', () => {
     const limited = { ...testConfig, LLM_DAILY_LIMIT: 2, LLM_WEEKLY_LIMIT: 3 };
 
+    it('reset card (ADR 0030): counters start again for that student only; counted in the usage report', async () => {
+      await rebuild(limited);
+      llm.push(extraction({ title: 'a1' }), extraction({ title: 'a2' }), extraction({ title: 'b1' }));
+      await send(a, 'n1');
+      await send(a, 'n2');
+      await send(b, 'm1');
+      await stack.drain();
+      expect((await req(a, 'GET', '/api/usage')).json().day.used).toBe(2);
+
+      clock = new Date(clock.getTime() + 60_000);
+      expect(await grantResetCard(dbs.system.db, a.loginIdentifier, clock)).toBe(1);
+      expect(await grantResetCard(dbs.system.db, 'nobody@x.cn', clock)).toBeNull();
+      const usage = (await req(a, 'GET', '/api/usage')).json();
+      expect(usage.day.used).toBe(0);
+      expect(usage.week.used).toBe(0);
+      // B is unaffected.
+      expect((await req(b, 'GET', '/api/usage')).json().day.used).toBe(1);
+
+      clock = new Date(clock.getTime() + 60_000);
+      llm.push(extraction({ title: 'a3' }));
+      await send(a, 'n3');
+      await stack.drain();
+      expect((await lastReply(a)).proposal.fields.title).toBe('a3');
+      expect((await req(a, 'GET', '/api/usage')).json().day.used).toBe(1);
+
+      const report = await monthlyUsageReport(dbs.system.db, clock);
+      expect(report.find((r) => r.loginIdentifier === a.loginIdentifier)).toMatchObject({
+        resets: 1,
+        messages: 3,
+      });
+      expect(report.find((r) => r.loginIdentifier === b.loginIdentifier)).toMatchObject({ resets: 0 });
+    });
+
     it('daily cap: the third message is saved, the student sees the limit and reset time; other students are unaffected', async () => {
       await rebuild(limited);
       llm.push(extraction({ title: 'a1' }), extraction({ title: 'a2' }));
@@ -305,7 +339,7 @@ describe('S2 notice to task', () => {
           .map((m: { status: string }) => m.status),
       ).toEqual(['processed', 'processed', 'limited']);
       expect((await lastReply(a)).text).toBe(
-        '今天的自动识别次数（2 条）已用完，11月5日 周四 00:00 恢复。消息已保存，你可以手动添加任务，或恢复后重新识别。',
+        '今天的自动识别次数（2 条）已用完，11月5日 周四 00:00 恢复。消息已保存，你可以手动添加任务，或恢复后重新识别。想马上继续用，可以在小红书群里领一张重置卡。',
       );
       const usage = (await req(a, 'GET', '/api/usage')).json();
       expect(usage).toEqual({

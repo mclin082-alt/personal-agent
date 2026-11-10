@@ -52,7 +52,7 @@ export const ERROR_TEXT: Record<AuthErrorCode | 'network', string> = {
   invite_full: '这一批注册名额已满。请关注我们小红书的下一次开放。',
   identifier_taken: '这个手机号或邮箱已经注册，请直接登录。',
   invalid_credentials: '账号或密码不正确。',
-  reset_invalid: '重置链接无效、已使用或已过期，请联系管理员重新生成。',
+  reset_invalid: '重置链接无效、已使用或已过期，请联系我们重新获取。',
   rate_limited: '尝试次数过多，请稍后再试。',
   unauthenticated: '请先登录。',
   network: '无法连接服务器，请稍后再试。',

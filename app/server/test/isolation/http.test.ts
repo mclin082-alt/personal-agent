@@ -6,6 +6,7 @@ import { buildTestApp, listRoutes, registerUser, type TestUser } from './harness
 /** Routes reachable without a session. Every other route must answer 401 without one. */
 const PUBLIC_ROUTES = new Set([
   'GET /api/healthz',
+  'GET /api/site',
   'POST /api/auth/register',
   'POST /api/auth/login',
   'POST /api/auth/reset',

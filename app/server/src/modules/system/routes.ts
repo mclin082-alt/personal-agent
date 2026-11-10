@@ -5,6 +5,8 @@ import { getHealth } from './health.ts';
 export interface SystemRouteDeps {
   readonly db: Db;
   readonly staleAfterSeconds: number;
+  /** Public contact line (ADR 0030); null = the web app shows a generic line. */
+  readonly supportContact: string | null;
   readonly now?: () => Date;
 }
 
@@ -15,4 +17,6 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemRouteDeps
     // Return 503 only when the database is unavailable; a stale worker heartbeat only marks the status degraded.
     return reply.code(health.db === 'ok' ? 200 : 503).send(health);
   });
+  // Public, before login: only text the owner chose to publish.
+  app.get('/site', async () => ({ supportContact: deps.supportContact }));
 }
