@@ -6,6 +6,13 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-10 · Direction rethink and runtime step 1; A1 still not started
+**中文摘要：** 想清楚了「把事办成」这条线并做了 runtime 第一步；对外卡在团队池只有两个，A1 没做。你要做：换新 model key，明天先 A1，再发小红书第一帖。
+**Done:** "getting things done" thinking (four Feishu pages), errand test of two competitors, [ADR 0028](../decisions/0028-own-agent-runtime-shared-brain-per-task-hands.md) with research and design, runtime step 1 on `main`. Day: [daily/2026-11-10.md](daily/2026-11-10.md).
+**Evidence:** runtime tests pass against a scripted model only; the DeepSeek key on the cloud environment is rejected, so no real-model run.
+**Not done / blocked:** A1, A2, idea card. Outward: one post; both teams on the list used for this week.
+**Next:** [daily/2026-11-11.md](daily/2026-11-11.md): add teams to the list, A1, first 小红书 post.
+
 ## 2026-11-09 · Four features deployed in one evening; A1/A2 not started
 **中文摘要：** 瑞幸下单、Goals + 日历、联网搜索、咖啡 memory 都上线了（前两个已在手机验收）；本周计划里的 A1/A2 还没动，明天接上。你要做：给瑞幸真实下单准备新 token，并决定本周先做 A1/A2 还是 B 反馈项。
 **Done:** LK01 Luckin order through the official MCP (preview card, one-tap confirm) and LK01-E03 coffee memory; Goals plus calendar appointments ([ADR 0024](../decisions/0024-goals-and-calendar-events.md)); web search on DeepSeek ([ADR 0025](../decisions/0025-web-search-via-deepseek.md)); all deployed to the Hong Kong host; acceptance record and backlog B01 to B09. Day: [daily/2026-11-09.md](daily/2026-11-09.md).
