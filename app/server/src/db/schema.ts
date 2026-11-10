@@ -337,3 +337,50 @@ export const memories = pgTable(
   },
   (t) => [uniqueIndex('memories_user_name_idx').on(t.userId, t.name)],
 );
+
+/**
+ * Agent runs (ADR 0028). A run is the unit of agent work: one trigger, many steps. Its state is
+ * these rows, not a process, so a worker can die and another can continue.
+ */
+export const agentRuns = pgTable(
+  'agent_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trigger: text('trigger', { enum: ['message', 'timer', 'event'] }).notNull(),
+    /** The inbound message this run answers; null for runs nobody typed. */
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
+    status: text('status', { enum: ['running', 'waiting_user', 'done', 'stopped', 'failed'] }).notNull(),
+    endReason: text('end_reason'),
+    modelCalls: integer('model_calls').notNull().default(0),
+    inputTokens: integer('input_tokens').notNull().default(0),
+    outputTokens: integer('output_tokens').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('agent_runs_user_created_idx').on(t.userId, t.createdAt)],
+);
+
+/**
+ * The run log: append-only (pa_app may only select and insert). `(run_id, seq)` being unique is
+ * what stops two workers from writing the same step. Payloads follow domain `agentEventSchema`.
+ */
+export const agentEvents = pgTable(
+  'agent_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    runId: uuid('run_id')
+      .notNull()
+      .references(() => agentRuns.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    kind: text('kind').notNull(),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('agent_events_run_seq_idx').on(t.runId, t.seq)],
+);

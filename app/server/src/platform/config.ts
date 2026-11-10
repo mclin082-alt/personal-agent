@@ -113,6 +113,26 @@ const configSchema = z.object({
       }
       return ids;
     }),
+  /**
+   * Comma-separated user ids whose typed messages go to the agent runtime (ADR 0028). Empty =
+   * the one-call chat for everyone.
+   */
+  AGENT_RUNTIME_USER_IDS: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      const ids = (v ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const id of ids) {
+        if (!z.uuid().safeParse(id).success) {
+          ctx.addIssue({ code: 'custom', message: 'must be comma-separated user ids' });
+          return z.NEVER;
+        }
+      }
+      return ids;
+    }),
   /** "longitude,latitude" used to find stores and required by createOrder, e.g. "116.31,39.99". */
   LUCKIN_LOCATION: z
     .string()

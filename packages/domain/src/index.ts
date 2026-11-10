@@ -1,3 +1,4 @@
+export * from './agent.ts';
 export * from './api/auth.ts';
 export * from './api/system.ts';
 export * from './api/tasks.ts';

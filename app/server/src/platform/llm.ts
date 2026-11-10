@@ -16,6 +16,45 @@ export interface LlmRequest {
    * either words or `toolCalls`, so JSON-only output is not requested.
    */
   readonly tools?: readonly ToolDefinition[];
+  /**
+   * A whole conversation (agent runtime, ADR 0028). When given it replaces the single `user`
+   * message; `system` still comes first. Tool results follow the assistant turn that asked for them.
+   */
+  readonly messages?: readonly LlmMessage[];
+}
+
+export type LlmMessage =
+  | { readonly role: 'user'; readonly content: string }
+  | {
+      readonly role: 'assistant';
+      readonly content: string;
+      readonly toolCalls: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly arguments: string;
+      }[];
+    }
+  | { readonly role: 'tool'; readonly toolCallId: string; readonly content: string };
+
+/** Chat Completions wire format for a stored conversation. */
+export function toWireMessages(messages: readonly LlmMessage[]): object[] {
+  return messages.map((m) => {
+    if (m.role === 'tool') return { role: 'tool', tool_call_id: m.toolCallId, content: m.content };
+    if (m.role === 'user') return { role: 'user', content: m.content };
+    return {
+      role: 'assistant',
+      content: m.content,
+      ...(m.toolCalls.length
+        ? {
+            tool_calls: m.toolCalls.map((c) => ({
+              id: c.id,
+              type: 'function',
+              function: { name: c.name, arguments: c.arguments },
+            })),
+          }
+        : {}),
+    };
+  });
 }
 
 export interface ToolDefinition {
@@ -104,18 +143,22 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions): Llm
             model: opts.model,
             messages: [
               { role: 'system', content: req.system },
-              {
-                role: 'user',
-                content: req.images?.length
-                  ? [
-                      { type: 'text', text: req.user },
-                      ...req.images.map((img) => ({
-                        type: 'image_url',
-                        image_url: { url: `data:image/jpeg;base64,${img.toString('base64')}` },
-                      })),
-                    ]
-                  : req.user,
-              },
+              ...(req.messages
+                ? toWireMessages(req.messages)
+                : [
+                    {
+                      role: 'user',
+                      content: req.images?.length
+                        ? [
+                            { type: 'text', text: req.user },
+                            ...req.images.map((img) => ({
+                              type: 'image_url',
+                              image_url: { url: `data:image/jpeg;base64,${img.toString('base64')}` },
+                            })),
+                          ]
+                        : req.user,
+                    },
+                  ]),
             ],
             max_tokens: req.maxOutputTokens,
             temperature: 0,

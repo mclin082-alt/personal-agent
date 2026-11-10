@@ -43,3 +43,6 @@ export function limitReply(limit: 'daily' | 'weekly', max: number, resetsAt: Dat
 export function skippedPagesNote(skipped: number): string {
   return `（扫描版 PDF 还有 ${skipped} 页没有读取：每条消息最多识别 4 张图片或扫描页。）`;
 }
+
+/** Agent runs (ADR 0028): the run hit one of its caps before it could answer. */
+export const AGENT_STOPPED_REPLY = '这件事的步骤比较多，我先停在这里。可以拆成几条再发给我。';

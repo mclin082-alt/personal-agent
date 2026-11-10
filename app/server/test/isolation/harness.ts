@@ -1,6 +1,8 @@
+import type { RunLimits } from '@pa/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, routesOf } from '../../src/app.ts';
+import { AGENT_STEP_QUEUE, handleAgentStepJob } from '../../src/modules/agent/index.ts';
 import { createIdentitySystemRepo, createInviteCodes } from '../../src/modules/identity/index.ts';
 import { UNDERSTANDING_QUEUE } from '../../src/modules/inbox/index.ts';
 import type { LuckinClient } from '../../src/modules/luckin/index.ts';
@@ -39,6 +41,8 @@ export interface TestStackOptions {
   readonly webSearch?: WebSearch | null;
   /** Scripted Luckin client; tests default to none so they never reach the network. */
   readonly luckinClient?: LuckinClient | null;
+  /** Caps for one agent run (ADR 0028). */
+  readonly runLimits?: RunLimits;
 }
 
 export interface SentJob {
@@ -69,13 +73,15 @@ export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {
     webSearch: o.webSearch ?? null,
     luckinClient: o.luckinClient ?? null,
     ...(o.now ? { now: o.now } : {}),
+    ...(o.runLimits ? { runLimits: o.runLimits } : {}),
   });
   const app = await buildApp({ config, db: o.db ?? dbs.app.db, services, ...(o.now ? { now: o.now } : {}) });
-  /** Runs every queued understanding job, as the worker would. */
+  /** Runs every queued understanding job and agent step, as the worker would. */
   const drain = async () => {
     while (sent.length > 0) {
       const job = sent.shift() as SentJob;
       if (job.name === UNDERSTANDING_QUEUE) await handleUnderstandingJob(services.understanding, job.data);
+      if (job.name === AGENT_STEP_QUEUE && services.agent) await handleAgentStepJob(services.agent, job.data);
     }
   };
   return { app, services, sent, drain };

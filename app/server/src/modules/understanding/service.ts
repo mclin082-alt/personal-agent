@@ -45,6 +45,7 @@ import {
   toolCallsSince,
   type UsageLimits,
 } from '../../platform/usage.ts';
+import type { Agent } from '../agent/index.ts';
 import type { Inbox } from '../inbox/index.ts';
 import type { Luckin } from '../luckin/index.ts';
 import type { Memory } from '../memory/index.ts';
@@ -100,6 +101,12 @@ export interface UnderstandingOptions {
   readonly limits: UsageLimits;
   readonly pricing: ModelPricing;
   readonly maxOutputTokens: number;
+  /**
+   * Agent runtime (ADR 0028) for typed messages; null keeps the one-call chat for everyone.
+   * Only the students in `agentUserIds` get it.
+   */
+  readonly agent?: Pick<Agent, 'startForMessage'> | null;
+  readonly agentUserIds?: ReadonlySet<string>;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
   readonly now?: () => Date;
 }
@@ -112,7 +119,9 @@ export type ProcessOutcome =
   | 'failed'
   | 'not_task'
   | 'answer'
-  | 'proposal';
+  | 'proposal'
+  /** Handed to the agent runtime, which replies and finishes the message when its run ends. */
+  | 'agent';
 
 type Limited = { readonly limited: 'daily' | 'weekly'; readonly resetsAt: Date };
 
@@ -189,13 +198,8 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       },
     );
 
-  /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
-  const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
-    const luckin = opts.luckin?.enabledFor(scope) ?? false;
-    // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
-    const memoryNames = luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [];
-    const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
-    const { tools, system } = chatToolsFor({ luckin, webSearch: opts.webSearch !== null, memoryContext });
+  /** The message with its time and the last few turns, each inside its own block. */
+  const typedUserPrompt = async (scope: UserScope, messageId: string, text: string, at: Date) => {
     const recent: RecentTurn[] = (await inbox.conversation(scope, RECENT_TURNS + 1))
       .filter(
         (m) => m.id !== messageId && m.text && at.getTime() - Date.parse(m.createdAt) < RECENT_WINDOW_MS,
@@ -203,11 +207,21 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       .filter((m) => Date.parse(m.createdAt) <= at.getTime())
       .slice(-RECENT_TURNS)
       .map((m) => ({ from: m.direction === 'in' ? 'student' : 'assistant', text: m.text }));
+    return toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent });
+  };
+
+  /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
+  const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
+    const luckin = opts.luckin?.enabledFor(scope) ?? false;
+    // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
+    const memoryNames = luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [];
+    const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
+    const { tools, system } = chatToolsFor({ luckin, webSearch: opts.webSearch !== null, memoryContext });
     return callModel<ToolsOutcome>(
       scope,
       llm,
       messageId,
-      { system, user: toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent }), tools },
+      { system, user: await typedUserPrompt(scope, messageId, text, at), tools },
       parseToolsReply,
     );
   };
@@ -379,6 +393,14 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     // Typed text on its own may be a question, a weather lookup or a task: let the model pick a tool.
     // Files and answers to an open question keep the notice-extraction path.
     if (!hasFiles && !question) {
+      if (opts.agent && opts.agentUserIds?.has(scope.userId)) {
+        // The run replies and finishes the message itself; here we only start it.
+        await opts.agent.startForMessage(scope, {
+          messageId,
+          input: await typedUserPrompt(scope, messageId, message.text, message.createdAt),
+        });
+        return 'agent';
+      }
       return processTyped(scope, llm, messageId, message.text, message.createdAt);
     }
 

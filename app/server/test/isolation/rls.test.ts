@@ -64,6 +64,12 @@ describe('PostgreSQL row-level security', () => {
         insert into memories (user_id, name, body, data) values (${u}, 'coffee', 'fixture', '{}')`);
       await dbs.owner.db.execute(sql`
         insert into goals (user_id, message_id, plan, status) values (${u}, ${messageId}, '{}', 'proposed')`);
+      const run = await dbs.owner.db.execute<{ id: string }>(sql`
+        insert into agent_runs (user_id, trigger, message_id, status)
+        values (${u}, 'message', ${messageId}, 'done') returning id`);
+      await dbs.owner.db.execute(sql`
+        insert into agent_events (user_id, run_id, seq, kind, payload)
+        values (${u}, ${run.rows[0]?.id}, 0, 'start', '{}')`);
     }
     tables = await userTables(dbs.owner.db);
   });
@@ -74,6 +80,8 @@ describe('PostgreSQL row-level security', () => {
   it('finds the S1 and S2 user tables', () => {
     expect(tables).toEqual(
       expect.arrayContaining([
+        'agent_events',
+        'agent_runs',
         'attachments',
         'goals',
         'llm_usage',
@@ -220,6 +228,21 @@ describe('PostgreSQL row-level security', () => {
     } finally {
       await single.close();
     }
+  });
+
+  it('the agent run log is append-only for pa_app, even for its owner (ADR 0028)', async () => {
+    const scopeA = unsafeCreateUserScope(a.id);
+    expect(
+      await pgError(
+        withUserScope(dbs.app.db, scopeA, (tx) => tx.execute(sql`update agent_events set kind = 'x'`)),
+      ),
+    ).toMatch(/permission denied/);
+    expect(
+      await pgError(withUserScope(dbs.app.db, scopeA, (tx) => tx.execute(sql`delete from agent_events`))),
+    ).toMatch(/permission denied/);
+    expect(
+      await pgError(withUserScope(dbs.app.db, scopeA, (tx) => tx.execute(sql`delete from agent_runs`))),
+    ).toMatch(/permission denied/);
   });
 
   it('pa_app cannot read invites at all', async () => {

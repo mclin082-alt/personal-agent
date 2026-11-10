@@ -1,4 +1,6 @@
+import { DEFAULT_RUN_LIMITS, type RunLimits } from '@pa/domain';
 import type { Logger } from 'pino';
+import { type Agent, createAgent } from './modules/agent/index.ts';
 import {
   createIdentity,
   createIdentitySystemRepo,
@@ -9,7 +11,11 @@ import { createInbox, type Inbox } from './modules/inbox/index.ts';
 import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from './modules/luckin/index.ts';
 import { createMemory, type Memory } from './modules/memory/index.ts';
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
-import { createUnderstanding, type Understanding } from './modules/understanding/index.ts';
+import {
+  createChatAgentHost,
+  createUnderstanding,
+  type Understanding,
+} from './modules/understanding/index.ts';
 import { createWeather, type Weather } from './modules/weather/index.ts';
 import { createDeepSeekSearch, type WebSearch } from './modules/websearch/index.ts';
 import type { Config } from './platform/config.ts';
@@ -48,6 +54,7 @@ export type ServiceConfig = Pick<
   readonly LUCKIN_MCP_TOKEN?: string | undefined;
   readonly LUCKIN_USER_IDS?: readonly string[] | undefined;
   readonly LUCKIN_LOCATION?: { readonly longitude: number; readonly latitude: number } | undefined;
+  readonly AGENT_RUNTIME_USER_IDS?: readonly string[] | undefined;
 };
 
 export interface ServiceDeps {
@@ -70,6 +77,8 @@ export interface ServiceDeps {
   readonly budget?: BudgetGuard;
   readonly now?: () => Date;
   readonly rateLimits?: IdentityRateLimits;
+  /** Caps for one agent run; tests lower them. */
+  readonly runLimits?: RunLimits;
 }
 
 export interface Services {
@@ -77,6 +86,8 @@ export interface Services {
   readonly inbox: Inbox;
   readonly tasks: Tasks;
   readonly understanding: Understanding;
+  /** Agent runtime (ADR 0028); null without a model key. */
+  readonly agent: Agent | null;
   readonly luckin: Luckin;
   readonly memory: Memory;
   readonly limits: UsageLimits;
@@ -136,35 +147,71 @@ export function createServices(deps: ServiceDeps): Services {
     log: deps.log,
     ...timeOpt,
   });
+  const weather = deps.weather !== undefined ? deps.weather : createWeather();
+  const webSearch =
+    deps.webSearch !== undefined
+      ? deps.webSearch
+      : config.WEB_SEARCH_API_KEY
+        ? createDeepSeekSearch({
+            apiKey: config.WEB_SEARCH_API_KEY,
+            baseUrl: config.WEB_SEARCH_BASE_URL ?? 'https://api.deepseek.com',
+          })
+        : null;
+  const webSearchDailyLimit = config.WEB_SEARCH_DAILY_LIMIT ?? 10;
+  const webSearchCostFen = config.WEB_SEARCH_COST_FEN ?? 0.55;
+  const budget = deps.budget ?? createBudgetGuard(deps.systemDb, config.LLM_MONTHLY_BUDGET_FEN, deps.log);
+  const pricing = {
+    inputFenPerMTok: config.MODEL_PRICE_INPUT_FEN_PER_MTOK,
+    outputFenPerMTok: config.MODEL_PRICE_OUTPUT_FEN_PER_MTOK,
+  };
+  // The brain is generic; the chat's tools are handed in as its first hands (ADR 0028).
+  const agent = llm
+    ? createAgent({
+        appDb: deps.appDb,
+        jobs: deps.jobs,
+        llm,
+        host: createChatAgentHost({
+          appDb: deps.appDb,
+          inbox,
+          tasks,
+          weather,
+          webSearch,
+          webSearchDailyLimit,
+          webSearchCostFen,
+          luckin,
+          memory,
+          limits,
+          log: deps.log,
+        }),
+        budget,
+        usageLimits: limits,
+        pricing,
+        maxOutputTokens: config.MODEL_MAX_OUTPUT_TOKENS,
+        runLimits: deps.runLimits ?? DEFAULT_RUN_LIMITS,
+        log: deps.log,
+        ...timeOpt,
+      })
+    : null;
   const understanding = createUnderstanding({
     appDb: deps.appDb,
     inbox,
     tasks,
-    weather: deps.weather !== undefined ? deps.weather : createWeather(),
-    webSearch:
-      deps.webSearch !== undefined
-        ? deps.webSearch
-        : config.WEB_SEARCH_API_KEY
-          ? createDeepSeekSearch({
-              apiKey: config.WEB_SEARCH_API_KEY,
-              baseUrl: config.WEB_SEARCH_BASE_URL ?? 'https://api.deepseek.com',
-            })
-          : null,
-    webSearchDailyLimit: config.WEB_SEARCH_DAILY_LIMIT ?? 10,
-    webSearchCostFen: config.WEB_SEARCH_COST_FEN ?? 0.55,
+    weather,
+    webSearch,
+    webSearchDailyLimit,
+    webSearchCostFen,
     luckin,
     memory,
     llm,
     visionLlm,
-    budget: deps.budget ?? createBudgetGuard(deps.systemDb, config.LLM_MONTHLY_BUDGET_FEN, deps.log),
+    budget,
     limits,
-    pricing: {
-      inputFenPerMTok: config.MODEL_PRICE_INPUT_FEN_PER_MTOK,
-      outputFenPerMTok: config.MODEL_PRICE_OUTPUT_FEN_PER_MTOK,
-    },
+    pricing,
     maxOutputTokens: config.MODEL_MAX_OUTPUT_TOKENS,
+    agent,
+    agentUserIds: new Set(config.AGENT_RUNTIME_USER_IDS ?? []),
     log: deps.log,
     ...timeOpt,
   });
-  return { identity, inbox, tasks, understanding, luckin, memory, limits, appDb: deps.appDb, now };
+  return { identity, inbox, tasks, understanding, agent, luckin, memory, limits, appDb: deps.appDb, now };
 }

@@ -7,6 +7,9 @@ export type Step = string | object | Error;
 /** A scripted tool call (used when the request carries `tools`). */
 export const toolCall = (name: string, args: object) => ({ __toolCall: { name, args } });
 
+/** Several tool calls in one model turn (agent runtime). */
+export const toolCalls = (...calls: { name: string; args: object }[]) => ({ __toolCalls: calls });
+
 export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
   const calls: LlmRequest[] = [];
   const queue = [...steps];
@@ -21,6 +24,14 @@ export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
       if (typeof step === 'object' && '__toolCall' in step) {
         const { name, args } = (step as ReturnType<typeof toolCall>).__toolCall;
         return { text: '', toolCalls: [{ name, arguments: JSON.stringify(args) }], ...usage };
+      }
+      if (typeof step === 'object' && '__toolCalls' in step) {
+        const list = (step as ReturnType<typeof toolCalls>).__toolCalls;
+        return {
+          text: '',
+          toolCalls: list.map((c) => ({ name: c.name, arguments: JSON.stringify(c.args) })),
+          ...usage,
+        };
       }
       // With tools, a scripted extraction means "the model called propose_task".
       if (req.tools && typeof step === 'object' && (step as { is_task?: unknown }).is_task === true) {

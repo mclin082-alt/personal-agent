@@ -25,7 +25,7 @@ Date: 2026-11-10. Basis: [ADR 0028](../decisions/0028-own-agent-runtime-shared-b
 
 | Step | Content | State |
 | --- | --- | --- |
-| 1 | Run log, step worker, gate, context builder; today's chat tools as hands; per-account switch | see N16 |
+| 1 | Run log, step worker, gate, context builder; today's chat tools as hands; per-account switch | **built 2026-11-10; tests pass with a scripted model; not yet run with a real model or on the pilot host** (N16) |
 | 2 | Browser hand; RT01 form ladder on our own forms | not started |
 | 3 | Pause for the student (approval, login, a missing fact) and resume | not started |
 | 4 | Timer and event wake | not started |
@@ -99,7 +99,7 @@ Rule in force: the browser hand may read public pages; operating or submitting o
 
 - `packages/domain/src/agent.ts`: event types, the gate table, `nextAction` (what a step should do, from the log alone), the context builder. No IO.
 - `app/server/src/modules/agent/`: tables' repository, the runtime (`start`, `step`), the job.
-- `app/server/src/modules/understanding/agent-tools.ts`: today's chat tools as hands, and the chat host (what to tell the student when a run ends).
+- `app/server/src/modules/understanding/agent-tools.ts`: today's chat tools as hands, and the chat host (what to tell the student when a run ends). A tool receives the run's log so far, so it can refuse what was already done in the run.
 - Switch: `AGENT_RUNTIME_USER_IDS` (comma-separated user ids; empty = off for everyone).
 
 ## 9. Open questions
@@ -108,3 +108,5 @@ Rule in force: the browser hand may read public pages; operating or submitting o
 2. **Sources for web answers** when one run searches more than once (today: the last search's results are cited).
 3. **Reading the log in the app** (activity view, K7): the data exists; there is no page yet.
 4. **A stuck message** if the worker dies between writing `end` and replying. Rare; the same class of risk exists in the one-call chat.
+5. **One task card per message.** `task_proposals` is unique per message (S2), so a message with two things to do gets one card and a request to send the other separately. Lifting it is a data-model change.
+6. **Not yet run with a real model.** The wire format for a conversation with tool results (assistant `tool_calls`, then `tool` messages) is tested only against a scripted model.

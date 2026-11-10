@@ -50,6 +50,13 @@
       "when": 1794230167578,
       "tag": "0006_memories",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794314939679,
+      "tag": "0007_agent_runs",
+      "breakpoints": true
     }
   ]
 }
