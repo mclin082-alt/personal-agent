@@ -14,7 +14,11 @@ export {
   createIdentity,
   createInviteCodes,
   createResetToken,
+  createSignupCode,
+  disableAllSignupCodes,
+  disableSignupCode,
   type Identity,
   type IdentityOptions,
+  listSignupCodes,
 } from './service.ts';
-export { createIdentitySystemRepo, type IdentitySystemRepo } from './system-repo.ts';
+export { createIdentitySystemRepo, type IdentitySystemRepo, type SignupCodeInfo } from './system-repo.ts';

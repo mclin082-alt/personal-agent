@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeLoginIdentifier, registerRequestSchema } from './auth.ts';
+import { DATA_NOTICE_VERSION, normalizeLoginIdentifier, registerRequestSchema } from './auth.ts';
 
 describe('normalizeLoginIdentifier', () => {
   it('normalizes phone numbers', () => {
@@ -36,7 +36,7 @@ describe('normalizeLoginIdentifier', () => {
 
 describe('registerRequestSchema', () => {
   it('enforces password length', () => {
-    const base = { loginIdentifier: '13812345678', inviteCode: 'X' };
+    const base = { loginIdentifier: '13812345678', inviteCode: 'X', dataNoticeVersion: DATA_NOTICE_VERSION };
     expect(registerRequestSchema.safeParse({ ...base, password: 'short' }).success).toBe(false);
     expect(registerRequestSchema.safeParse({ ...base, password: 'a'.repeat(129) }).success).toBe(false);
     expect(registerRequestSchema.safeParse({ ...base, password: 'long enough' }).success).toBe(true);

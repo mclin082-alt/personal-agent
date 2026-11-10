@@ -60,5 +60,6 @@ const MINUTE = 60_000;
 export const DEFAULT_RATE_LIMITS: IdentityRateLimits = {
   loginPerIdentifier: { limit: 5, windowMs: 15 * MINUTE },
   loginPerIp: { limit: 30, windowMs: 15 * MINUTE },
-  registerPerIp: { limit: 10, windowMs: 60 * MINUTE },
+  // 30, not 10 (ADR 0029): students arriving from one post often share a campus or carrier NAT address.
+  registerPerIp: { limit: 30, windowMs: 60 * MINUTE },
 };

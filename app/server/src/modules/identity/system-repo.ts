@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { invites, passwordResets, sessions, users } from '../../db/schema.ts';
 import type { SystemDb } from '../../platform/db-system.ts';
 
@@ -18,6 +18,18 @@ export interface NewUser {
   readonly identifierKind: 'phone' | 'email';
   readonly passwordHash: string;
   readonly displayName: string | null;
+  /** Version of the data notice the student accepted (ADR 0029). */
+  readonly dataNoticeVersion: string;
+}
+
+/** A shared sign-up code as the admin CLI lists it. The code itself is never stored, only its hash. */
+export interface SignupCodeInfo {
+  readonly label: string;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+  readonly maxUses: number;
+  readonly useCount: number;
+  readonly disabledAt: Date | null;
 }
 
 export interface NewSession {
@@ -28,6 +40,8 @@ export interface NewSession {
 export type RegisterResult =
   | { readonly kind: 'ok'; readonly userId: string }
   | { readonly kind: 'invite_invalid' }
+  /** A shared code with every use taken (ADR 0029). */
+  | { readonly kind: 'invite_full' }
   | { readonly kind: 'identifier_taken' };
 
 export interface IdentitySystemRepo {
@@ -41,6 +55,13 @@ export interface IdentitySystemRepo {
   consumeReset(tokenHash: string, newPasswordHash: string, now: Date): Promise<boolean>;
   // Admin CLI
   createInvites(codeHashes: readonly string[], createdBy: string, expiresAt: Date): Promise<void>;
+  /** A shared sign-up code (ADR 0029). Returns false if a code with this hash already exists. */
+  createSignupCode(codeHash: string, label: string, maxUses: number, expiresAt: Date): Promise<boolean>;
+  /** Stops new sign-ups with this code. Returns false if no such code or it is already off. */
+  disableSignupCode(codeHash: string, now: Date): Promise<boolean>;
+  /** Stops every shared code still on. Returns how many were turned off. */
+  disableAllSignupCodes(now: Date): Promise<number>;
+  listSignupCodes(): Promise<SignupCodeInfo[]>;
   /** Replaces any unused reset for the user. Returns false if no such (non-deleted) user. */
   createReset(loginIdentifier: string, tokenHash: string, expiresAt: Date, now: Date): Promise<boolean>;
 }
@@ -57,6 +78,7 @@ function isUniqueViolation(err: unknown, constraint: string): boolean {
 }
 
 class InviteInvalid extends Error {}
+class InviteFull extends Error {}
 
 export function createIdentitySystemRepo(db: SystemDb): IdentitySystemRepo {
   return {
@@ -74,13 +96,24 @@ export function createIdentitySystemRepo(db: SystemDb): IdentitySystemRepo {
         return await db.transaction(async (tx) => {
           let inviteId: string | null = null;
           if (inviteHash !== null) {
+            // Row lock: two sign-ups racing for the last use of a code are serialized here.
             const rows = await tx
-              .select({ id: invites.id, usedAt: invites.usedAt, expiresAt: invites.expiresAt })
+              .select({
+                id: invites.id,
+                expiresAt: invites.expiresAt,
+                disabledAt: invites.disabledAt,
+                maxUses: invites.maxUses,
+                useCount: invites.useCount,
+              })
               .from(invites)
               .where(eq(invites.codeHash, inviteHash))
               .for('update');
             const invite = rows[0];
-            if (!invite || invite.usedAt !== null || invite.expiresAt <= now) throw new InviteInvalid();
+            if (!invite || invite.disabledAt !== null || invite.expiresAt <= now) throw new InviteInvalid();
+            if (invite.useCount >= invite.maxUses) {
+              // A used personal invite reads as invalid, as before; a shared code reads as full.
+              throw invite.maxUses === 1 ? new InviteInvalid() : new InviteFull();
+            }
             inviteId = invite.id;
           }
           const inserted = await tx
@@ -90,13 +123,17 @@ export function createIdentitySystemRepo(db: SystemDb): IdentitySystemRepo {
           const userId = inserted[0]?.id;
           if (!userId) throw new Error('user insert returned no id');
           if (inviteId !== null) {
-            await tx.update(invites).set({ usedBy: userId, usedAt: now }).where(eq(invites.id, inviteId));
+            await tx
+              .update(invites)
+              .set({ usedBy: userId, usedAt: now, useCount: sql`${invites.useCount} + 1` })
+              .where(eq(invites.id, inviteId));
           }
           await tx.insert(sessions).values({ ...session, userId, createdAt: now });
           return { kind: 'ok', userId } as const;
         });
       } catch (err) {
         if (err instanceof InviteInvalid) return { kind: 'invite_invalid' };
+        if (err instanceof InviteFull) return { kind: 'invite_full' };
         if (isUniqueViolation(err, 'users_login_identifier_unique')) return { kind: 'identifier_taken' };
         throw err;
       }
@@ -141,6 +178,49 @@ export function createIdentitySystemRepo(db: SystemDb): IdentitySystemRepo {
     async createInvites(codeHashes, createdBy, expiresAt) {
       if (codeHashes.length === 0) return;
       await db.insert(invites).values(codeHashes.map((codeHash) => ({ codeHash, createdBy, expiresAt })));
+    },
+
+    async createSignupCode(codeHash, label, maxUses, expiresAt) {
+      const inserted = await db
+        .insert(invites)
+        .values({ codeHash, createdBy: label, maxUses, expiresAt })
+        .onConflictDoNothing({ target: invites.codeHash })
+        .returning({ id: invites.id });
+      return inserted.length > 0;
+    },
+
+    async disableSignupCode(codeHash, now) {
+      const updated = await db
+        .update(invites)
+        .set({ disabledAt: now })
+        .where(and(eq(invites.codeHash, codeHash), isNull(invites.disabledAt)))
+        .returning({ id: invites.id });
+      return updated.length > 0;
+    },
+
+    async disableAllSignupCodes(now) {
+      const updated = await db
+        .update(invites)
+        .set({ disabledAt: now })
+        .where(and(gt(invites.maxUses, 1), isNull(invites.disabledAt)))
+        .returning({ id: invites.id });
+      return updated.length;
+    },
+
+    async listSignupCodes() {
+      const rows = await db
+        .select({
+          label: invites.createdBy,
+          createdAt: invites.createdAt,
+          expiresAt: invites.expiresAt,
+          maxUses: invites.maxUses,
+          useCount: invites.useCount,
+          disabledAt: invites.disabledAt,
+        })
+        .from(invites)
+        .where(gt(invites.maxUses, 1))
+        .orderBy(desc(invites.createdAt));
+      return rows;
     },
 
     async createReset(loginIdentifier, tokenHash, expiresAt, now) {

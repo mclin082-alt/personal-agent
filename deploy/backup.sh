@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Nightly backup of PostgreSQL and uploads to ~/backups (keeps 7 days). Cron: 30 3 * * * /path/deploy/backup.sh
-# Restore test: gunzip -c db-DATE.sql.gz | docker compose ... exec -T postgres psql -U pa pa
+# Restore drill: deploy/restore-check.sh (restores into a scratch database; live data is only read).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dest="${BACKUP_DIR:-$HOME/backups}"; mkdir -p "$dest"; d=$(date +%F)

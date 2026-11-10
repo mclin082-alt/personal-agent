@@ -1,5 +1,7 @@
 # ADR 0013 · Pilot registration and login: invite-only + phone or email + password
 
+> **Status 2026-11-11: decision 1 (invite-only) superseded by [ADR 0029](0029-public-signup-code-with-cap.md)** (public sign-up code with a cap). Decisions 2 to 6 stay in force.
+
 > Language: English (translated 2026-11-03 from the Chinese original).
 
 Date: 2026-11-03. Status: **Accepted** (user confirmed 2026-11-03).

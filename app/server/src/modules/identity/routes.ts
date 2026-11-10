@@ -14,6 +14,7 @@ const STATUS: Record<AuthErrorCode, number> = {
   invalid_request: 400,
   identifier_invalid: 400,
   invite_invalid: 400,
+  invite_full: 403,
   identifier_taken: 409,
   invalid_credentials: 401,
   reset_invalid: 400,

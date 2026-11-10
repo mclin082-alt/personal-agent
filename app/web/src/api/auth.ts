@@ -48,7 +48,8 @@ export const resetPassword = (req: ResetPasswordRequest) => post('/api/auth/rese
 export const ERROR_TEXT: Record<AuthErrorCode | 'network', string> = {
   invalid_request: '请检查填写内容：密码至少 8 位。',
   identifier_invalid: '请填写正确的手机号或邮箱。',
-  invite_invalid: '邀请码无效、已使用或已过期。',
+  invite_invalid: '注册码无效、已关闭或已过期。',
+  invite_full: '这一批注册名额已满。请关注我们小红书的下一次开放。',
   identifier_taken: '这个手机号或邮箱已经注册，请直接登录。',
   invalid_credentials: '账号或密码不正确。',
   reset_invalid: '重置链接无效、已使用或已过期，请联系管理员重新生成。',

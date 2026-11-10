@@ -76,6 +76,7 @@
 | Q10 | 联网搜索（2026-11-09） | chat 加通用 `web_search`，用最便宜的 DeepSeek Search，不做对比，不好再换；来源由服务器从结果生成；每人每天 10 次 | [ADR 0025](decisions/0025-web-search-via-deepseek.md) |
 | Q8 | 知识分工（2026-11-06） | 三处：飞书 Planning、飞书 Personal Agent、repo；一个三问判断；只放链接 | [ADR 0020](decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md) |
 | Q11 | Agent runtime (2026-11-10) | We write our own runtime: a shared brain (append-only run log in PostgreSQL, one step per job, a gate the model cannot change) with per-task hands (tools, connectors, browser, sandbox). Replaces LangGraph and "a VM per user first". ADR 0018's ban on operating third-party sites is unchanged | [ADR 0028](decisions/0028-own-agent-runtime-shared-brain-per-task-hands.md) · [design](design/agent-runtime.md) · [research](research/agent-runtimes-2026-11.md) |
+| Q12 | Sign-up for the 小红书 launch (2026-11-11) | One public sign-up code per post, capped (default 100 accounts), switchable off; personal invite codes stay; a required data notice at sign-up. Replaces ADR 0013's invite-only rule; 备案 still unverified | [ADR 0029](decisions/0029-public-signup-code-with-cap.md) |
 
 仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。Decided 2026-11-10: [ADR 0027](decisions/0027-feishu-and-repo-what-and-structure.md) (what Feishu and the repo each hold, and the structure of each; Accepted; [ADR 0026](decisions/0026-feishu-repo-one-writer-per-fact.md) rejected).
 

@@ -31,9 +31,20 @@ export const PASSWORD_MAX_LENGTH = 128;
 const password = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
 const loginIdentifier = z.string().min(1).max(254);
 
+/**
+ * Version of the data notice shown on the sign-up form (ADR 0029). Bump it when the notice text
+ * changes; the server stores the version each account accepted.
+ */
+export const DATA_NOTICE_VERSION = '2026-11-11';
+
 export const registerRequestSchema = z.object({
-  /** Required when registration mode is `invite`; ignored when `open`. */
+  /**
+   * Required when registration mode is `invite`; ignored when `open`. Either a single-use invite
+   * code or a shared sign-up code with a cap (ADR 0029).
+   */
   inviteCode: z.string().max(64).optional(),
+  /** The student ticked "I have read the data notice" for this version (ADR 0029). */
+  dataNoticeVersion: z.literal(DATA_NOTICE_VERSION),
   loginIdentifier,
   password,
   displayName: z.string().trim().min(1).max(40).optional(),
@@ -65,6 +76,8 @@ export const authErrorCodes = [
   'invalid_request',
   'identifier_invalid',
   'invite_invalid',
+  /** A shared sign-up code that has reached its cap (ADR 0029). */
+  'invite_full',
   'identifier_taken',
   'invalid_credentials',
   'reset_invalid',

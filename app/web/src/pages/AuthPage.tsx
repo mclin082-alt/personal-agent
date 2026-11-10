@@ -1,6 +1,7 @@
-import { PASSWORD_MIN_LENGTH } from '@pa/domain';
+import { DATA_NOTICE_VERSION, PASSWORD_MIN_LENGTH } from '@pa/domain';
 import { type FormEvent, useState } from 'react';
 import { errorText, login, register } from '../api/auth.ts';
+import { DataNotice } from './DataNotice.tsx';
 
 type Mode = 'login' | 'register';
 
@@ -22,6 +23,8 @@ export function AuthPage({ onDone }: { onDone: () => void }) {
         const displayName = value('displayName').trim();
         await register({
           inviteCode: value('inviteCode'),
+          // The checkbox is required, so reaching here means the student accepted this version.
+          dataNoticeVersion: DATA_NOTICE_VERSION,
           loginIdentifier: value('loginIdentifier'),
           password: value('password'),
           ...(displayName ? { displayName } : {}),
@@ -47,13 +50,13 @@ export function AuthPage({ onDone }: { onDone: () => void }) {
           aria-selected={mode === 'register'}
           onClick={() => setMode('register')}
         >
-          邀请注册
+          注册
         </button>
       </div>
       <form onSubmit={submit} className="form" key={mode}>
         {mode === 'register' && (
           <label>
-            邀请码
+            注册码
             <input name="inviteCode" required autoComplete="off" autoCapitalize="characters" />
           </label>
         )}
@@ -77,6 +80,7 @@ export function AuthPage({ onDone }: { onDone: () => void }) {
             <input name="displayName" maxLength={40} autoComplete="nickname" />
           </label>
         )}
+        {mode === 'register' && <DataNotice />}
         {error && (
           <p className="error" role="alert">
             {error}

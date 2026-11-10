@@ -6,13 +6,14 @@ import {
   generateInviteCode,
   hashPassword,
   inviteCodeHash,
+  normalizeInviteCode,
   randomToken,
   sha256Hex,
   verifyPassword,
 } from './crypto.ts';
 import { DEFAULT_RATE_LIMITS, type IdentityRateLimits, RateLimiter } from './rate-limit.ts';
 import { deleteSession, getProfile } from './repo.ts';
-import type { IdentitySystemRepo } from './system-repo.ts';
+import type { IdentitySystemRepo, SignupCodeInfo } from './system-repo.ts';
 
 export interface IdentityOptions {
   readonly appDb: AppDb;
@@ -35,6 +36,7 @@ export type Result<T> =
 
 export interface RegisterInput {
   readonly inviteCode?: string | undefined;
+  readonly dataNoticeVersion: string;
   readonly loginIdentifier: string;
   readonly password: string;
   readonly displayName?: string | undefined;
@@ -86,6 +88,7 @@ export function createIdentity(opts: IdentityOptions): Identity {
           identifierKind: identifier.kind,
           passwordHash,
           displayName: input.displayName ?? null,
+          dataNoticeVersion: input.dataNoticeVersion,
         },
         inviteHash,
         session.record,
@@ -161,6 +164,42 @@ export async function createInviteCodes(
   const codes = Array.from({ length: count }, generateInviteCode);
   await repo.createInvites(codes.map(inviteCodeHash), createdBy, expiresAt);
   return codes;
+}
+
+/** Shared sign-up codes are chosen by the owner, readable in a post: 4 to 20 letters or digits. */
+const SIGNUP_CODE_RE = /^[0-9A-Z]{4,20}$/;
+
+export type SignupCodeResult =
+  | { readonly ok: true; readonly normalized: string }
+  | { readonly ok: false; readonly error: 'format' | 'exists' };
+
+/**
+ * A shared sign-up code with a cap (ADR 0029), e.g. one code printed in a 小红书 post for the first
+ * 100 accounts. Stored as a hash like an invite; the normalized form is what students may type.
+ */
+export async function createSignupCode(
+  repo: IdentitySystemRepo,
+  code: string,
+  label: string,
+  maxUses: number,
+  expiresAt: Date,
+): Promise<SignupCodeResult> {
+  const normalized = normalizeInviteCode(code);
+  if (!SIGNUP_CODE_RE.test(normalized)) return { ok: false, error: 'format' };
+  const created = await repo.createSignupCode(inviteCodeHash(code), label, maxUses, expiresAt);
+  return created ? { ok: true, normalized } : { ok: false, error: 'exists' };
+}
+
+export function disableSignupCode(repo: IdentitySystemRepo, code: string, now: Date = new Date()) {
+  return repo.disableSignupCode(inviteCodeHash(code), now);
+}
+
+export function disableAllSignupCodes(repo: IdentitySystemRepo, now: Date = new Date()) {
+  return repo.disableAllSignupCodes(now);
+}
+
+export function listSignupCodes(repo: IdentitySystemRepo): Promise<SignupCodeInfo[]> {
+  return repo.listSignupCodes();
 }
 
 /** Returns the raw reset token, or null if the login name matches no user. */

@@ -124,6 +124,30 @@ button:disabled {
   display: grid;
   gap: 4px;
 }
+.data-notice p {
+  margin: 0 0 6px;
+}
+.data-notice ul {
+  margin: 6px 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.data-notice summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.form label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.checkbox input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
 .error {
   color: var(--error);
   margin: 0;

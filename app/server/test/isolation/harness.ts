@@ -1,4 +1,4 @@
-import type { RunLimits } from '@pa/domain';
+import { DATA_NOTICE_VERSION, type RunLimits } from '@pa/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, routesOf } from '../../src/app.ts';
@@ -123,7 +123,13 @@ export async function registerUser(
   const res = await app.inject({
     method: 'POST',
     url: '/api/auth/register',
-    payload: { inviteCode: await inviteCode(dbs), loginIdentifier, password, displayName: label },
+    payload: {
+      inviteCode: await inviteCode(dbs),
+      loginIdentifier,
+      password,
+      displayName: label,
+      dataNoticeVersion: DATA_NOTICE_VERSION,
+    },
   });
   if (res.statusCode !== 201) throw new Error(`register failed: ${res.statusCode} ${res.body}`);
   const cookie = sessionCookie(res.headers['set-cookie']);

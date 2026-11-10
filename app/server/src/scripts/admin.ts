@@ -1,5 +1,13 @@
 import { parseArgs } from 'node:util';
-import { createIdentitySystemRepo, createInviteCodes, createResetToken } from '../modules/identity/index.ts';
+import {
+  createIdentitySystemRepo,
+  createInviteCodes,
+  createResetToken,
+  createSignupCode,
+  disableAllSignupCodes,
+  disableSignupCode,
+  listSignupCodes,
+} from '../modules/identity/index.ts';
 import { loadConfig } from '../platform/config.ts';
 import { createSystemDatabase } from '../platform/db-system.ts';
 import { monthlySpendFen, monthlyUsageReport } from '../platform/llm-budget.ts';
@@ -11,9 +19,21 @@ import { monthlySpendFen, monthlyUsageReport } from '../platform/llm-budget.ts';
  *   pnpm admin invite [--count 1] [--days 14] [--by <label>]
  *   pnpm admin reset <phone-or-email> [--minutes 60]
  *   pnpm admin usage              (this month's model usage per student, ADR 0014)
+ *
+ * Shared sign-up code with a cap (ADR 0029), e.g. for a 小红书 post:
+ *   pnpm admin signup-code create <CODE> [--cap 100] [--days 30] [--by <label>]
+ *   pnpm admin signup-code list   (label, uses / cap, state; the codes themselves are not stored)
+ *   pnpm admin signup-code off <CODE>
+ *   pnpm admin signup-code off --all
  */
-const USAGE =
-  'usage: pnpm admin invite [--count N] [--days N] [--by LABEL] | pnpm admin reset <login> [--minutes N]';
+const USAGE = [
+  'usage: pnpm admin invite [--count N] [--days N] [--by LABEL]',
+  '       pnpm admin reset <login> [--minutes N]',
+  '       pnpm admin usage',
+  '       pnpm admin signup-code create <CODE> [--cap N] [--days N] [--by LABEL]',
+  '       pnpm admin signup-code list',
+  '       pnpm admin signup-code off <CODE> | --all',
+].join('\n');
 
 function positiveInt(value: string | undefined, fallback: number, max: number): number {
   if (value === undefined) return fallback;
@@ -29,6 +49,8 @@ const { positionals, values } = parseArgs({
     days: { type: 'string' },
     by: { type: 'string' },
     minutes: { type: 'string' },
+    cap: { type: 'string' },
+    all: { type: 'boolean' },
   },
 });
 
@@ -36,7 +58,7 @@ const config = loadConfig();
 const database = createSystemDatabase(config.SYSTEM_DATABASE_URL, { max: 1 });
 const repo = createIdentitySystemRepo(database.db);
 try {
-  const [command, arg] = positionals;
+  const [command, arg, arg2] = positionals;
   if (command === 'invite') {
     const count = positiveInt(values.count, 1, 100);
     const days = positiveInt(values.days, 14, 90);
@@ -55,6 +77,50 @@ try {
       // Fragment, not query: the token is not sent to the server in Referer or access logs.
       console.log(`single-use reset link, expires ${expiresAt.toISOString()}:`);
       console.log(`${config.PUBLIC_BASE_URL.replace(/\/$/, '')}/#reset=${token}`);
+    }
+  } else if (command === 'signup-code' && arg === 'create' && arg2) {
+    const cap = positiveInt(values.cap, 100, 10_000);
+    const days = positiveInt(values.days, 30, 365);
+    const expiresAt = new Date(Date.now() + days * 86_400_000);
+    const result = await createSignupCode(repo, arg2, values.by ?? 'signup-code', cap, expiresAt);
+    if (!result.ok) {
+      console.error(
+        result.error === 'format'
+          ? 'the code must be 4 to 20 letters or digits'
+          : 'that code already exists; choose another',
+      );
+      process.exitCode = 1;
+    } else {
+      console.log(
+        `sign-up code ${result.normalized}: up to ${cap} accounts, expires ${expiresAt.toISOString()}`,
+      );
+      console.log('students type it on the sign-up form (case, dashes and spaces do not matter)');
+      console.log(`turn it off any time: pnpm admin signup-code off ${result.normalized}`);
+    }
+  } else if (command === 'signup-code' && arg === 'list') {
+    const rows = await listSignupCodes(repo);
+    if (rows.length === 0) console.log('no shared sign-up codes');
+    else console.log('label\tused\tcap\tstate\texpires');
+    const now = new Date();
+    for (const r of rows) {
+      const state = r.disabledAt
+        ? 'off'
+        : r.expiresAt <= now
+          ? 'expired'
+          : r.useCount >= r.maxUses
+            ? 'full'
+            : 'on';
+      console.log([r.label, r.useCount, r.maxUses, state, r.expiresAt.toISOString()].join('\t'));
+    }
+  } else if (command === 'signup-code' && arg === 'off' && (arg2 || values.all)) {
+    if (values.all) {
+      const n = await disableAllSignupCodes(repo);
+      console.log(`${n} shared sign-up code(s) turned off`);
+    } else if (await disableSignupCode(repo, arg2 as string)) {
+      console.log('turned off; new sign-ups with this code are refused');
+    } else {
+      console.error('no such code, or it is already off');
+      process.exitCode = 1;
     }
   } else if (command === 'usage') {
     const now = new Date();

@@ -1,10 +1,19 @@
+import { DATA_NOTICE_VERSION } from '@pa/domain';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabases, resetUserData, type TestDatabases, testConfig } from '../../../test/db.ts';
 import { buildTestApp, inviteCode, sessionCookie } from '../../../test/isolation/harness.ts';
 import { normalizeInviteCode } from './crypto.ts';
-import { createIdentitySystemRepo, createInviteCodes, createResetToken } from './index.ts';
+import {
+  createIdentitySystemRepo,
+  createInviteCodes,
+  createResetToken,
+  createSignupCode,
+  disableAllSignupCodes,
+  disableSignupCode,
+  listSignupCodes,
+} from './index.ts';
 
 const PASSWORD = 'correct horse battery';
 
@@ -13,8 +22,16 @@ describe('identity (F01, F12; ADR 0013)', () => {
   let app: FastifyInstance;
   let clock: Date;
 
+  // Sign-up requests carry the accepted data-notice version, as the web form sends it (ADR 0029).
+  const withNotice = (url: string, payload: object) =>
+    url === '/api/auth/register' ? { dataNoticeVersion: DATA_NOTICE_VERSION, ...payload } : payload;
   const post = (url: string, payload: object, cookie?: string) =>
-    app.inject({ method: 'POST', url, payload, ...(cookie ? { headers: { cookie } } : {}) });
+    app.inject({
+      method: 'POST',
+      url,
+      payload: withNotice(url, payload),
+      ...(cookie ? { headers: { cookie } } : {}),
+    });
   const me = (cookie: string) => app.inject({ method: 'GET', url: '/api/me', headers: { cookie } });
 
   beforeAll(async () => {
@@ -171,10 +188,106 @@ describe('identity (F01, F12; ADR 0013)', () => {
       const res = await open.inject({
         method: 'POST',
         url: '/api/auth/register',
-        payload: { loginIdentifier: 'o@x.cn', password: PASSWORD },
+        payload: { loginIdentifier: 'o@x.cn', password: PASSWORD, dataNoticeVersion: DATA_NOTICE_VERSION },
       });
       expect(res.statusCode).toBe(201);
       await open.close();
+    });
+  });
+
+  describe('data notice (ADR 0029)', () => {
+    it('refuses sign-up without the current notice version and stores the accepted version', async () => {
+      const code = await inviteCode(dbs);
+      const base = { inviteCode: code, loginIdentifier: 'n@x.cn', password: PASSWORD };
+      const none = await app.inject({ method: 'POST', url: '/api/auth/register', payload: base });
+      expect(none.json()).toEqual({ error: 'invalid_request' });
+      const stale = await app.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: { ...base, dataNoticeVersion: '2000-01-01' },
+      });
+      expect(stale.json()).toEqual({ error: 'invalid_request' });
+      // The refused attempts did not use the invite.
+      expect((await post('/api/auth/register', base)).statusCode).toBe(201);
+      const rows = await dbs.owner.db.execute<{ v: string }>(
+        sql`select data_notice_version as v from users where login_identifier = 'n@x.cn'`,
+      );
+      expect(rows.rows[0]?.v).toBe(DATA_NOTICE_VERSION);
+    });
+  });
+
+  describe('shared sign-up code (ADR 0029)', () => {
+    const later = () => new Date(Date.now() + 30 * 86_400_000);
+    const signup = (code: string, login: string) =>
+      post('/api/auth/register', { inviteCode: code, loginIdentifier: login, password: PASSWORD });
+
+    it('admits accounts up to the cap, then answers invite_full', async () => {
+      const repo = createIdentitySystemRepo(dbs.system.db);
+      expect(await createSignupCode(repo, 'muse-2026', 'xhs post 1', 3, later())).toEqual({
+        ok: true,
+        normalized: 'MUSE2026',
+      });
+      expect((await signup('MUSE2026', 'a@x.cn')).statusCode).toBe(201);
+      expect((await signup('muse 2026', 'b@x.cn')).statusCode).toBe(201);
+      expect((await signup('Muse-2026', 'c@x.cn')).statusCode).toBe(201);
+      const full = await signup('MUSE2026', 'd@x.cn');
+      expect(full.statusCode).toBe(403);
+      expect(full.json()).toEqual({ error: 'invite_full' });
+      expect(await listSignupCodes(repo)).toMatchObject([{ label: 'xhs post 1', useCount: 3, maxUses: 3 }]);
+    });
+
+    it('a failed sign-up (login taken) does not use a place', async () => {
+      const repo = createIdentitySystemRepo(dbs.system.db);
+      await createSignupCode(repo, 'ONEPLACE', 'test', 2, later());
+      expect((await signup('ONEPLACE', 'a@x.cn')).statusCode).toBe(201);
+      expect((await signup('ONEPLACE', 'a@x.cn')).json()).toEqual({ error: 'identifier_taken' });
+      expect((await signup('ONEPLACE', 'b@x.cn')).statusCode).toBe(201);
+    });
+
+    it('concurrent sign-ups never pass the cap', async () => {
+      const repo = createIdentitySystemRepo(dbs.system.db);
+      await createSignupCode(repo, 'RACE', 'test', 2, later());
+      const results = await Promise.all(['a', 'b', 'c', 'd', 'e'].map((n) => signup('RACE', `${n}@x.cn`)));
+      expect(results.filter((r) => r.statusCode === 201)).toHaveLength(2);
+      const count = await dbs.owner.db.execute<{ n: number }>(sql`select count(*)::int as n from users`);
+      expect(count.rows[0]?.n).toBe(2);
+    });
+
+    it('turned off (one code or all) or expired codes refuse new sign-ups; existing accounts keep working', async () => {
+      const repo = createIdentitySystemRepo(dbs.system.db);
+      await createSignupCode(repo, 'FIRST', 'test', 10, later());
+      await createSignupCode(repo, 'SECOND', 'test', 10, later());
+      await createSignupCode(repo, 'THIRD', 'test', 10, new Date(Date.now() + 60_000));
+      expect((await signup('FIRST', 'a@x.cn')).statusCode).toBe(201);
+      expect(await disableSignupCode(repo, 'first')).toBe(true);
+      expect(await disableSignupCode(repo, 'FIRST')).toBe(false);
+      expect((await signup('FIRST', 'b@x.cn')).json()).toEqual({ error: 'invite_invalid' });
+      const login = await post('/api/auth/login', { loginIdentifier: 'a@x.cn', password: PASSWORD });
+      expect(login.statusCode).toBe(200);
+
+      // A personal invite is not touched by "off --all".
+      const personal = await inviteCode(dbs);
+      expect(await disableAllSignupCodes(repo)).toBe(2);
+      expect((await signup('SECOND', 'c@x.cn')).json()).toEqual({ error: 'invite_invalid' });
+      expect((await signup(personal, 'd@x.cn')).statusCode).toBe(201);
+
+      clock = new Date(Date.now() + 120_000);
+      await createSignupCode(repo, 'FOURTH', 'test', 10, new Date(Date.now() + 60_000));
+      expect((await signup('FOURTH', 'e@x.cn')).json()).toEqual({ error: 'invite_invalid' });
+    });
+
+    it('rejects badly formed or duplicate codes at creation', async () => {
+      const repo = createIdentitySystemRepo(dbs.system.db);
+      expect(await createSignupCode(repo, 'ab', 'test', 10, later())).toEqual({ ok: false, error: 'format' });
+      expect(await createSignupCode(repo, '注册码', 'test', 10, later())).toEqual({
+        ok: false,
+        error: 'format',
+      });
+      await createSignupCode(repo, 'SAME', 'test', 10, later());
+      expect(await createSignupCode(repo, 'same', 'test', 10, later())).toEqual({
+        ok: false,
+        error: 'exists',
+      });
     });
   });
 

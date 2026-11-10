@@ -37,6 +37,8 @@ export const users = pgTable(
     identifierKind: text('identifier_kind', { enum: ['phone', 'email'] }).notNull(),
     identifierVerifiedAt: timestamp('identifier_verified_at', { withTimezone: true }),
     passwordHash: text('password_hash').notNull(),
+    /** Version of the data notice accepted at sign-up (ADR 0029); null for accounts created before it. */
+    dataNoticeVersion: text('data_notice_version'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
@@ -73,18 +75,32 @@ export const passwordResets = pgTable(
 );
 
 /**
- * Invite codes (F12). Not user data: only pa_system can read or write it (pre-registration path).
- * `created_by` is a free-text admin label, not a user id.
+ * Invite codes (F12) and shared sign-up codes (ADR 0029). Not user data: only pa_system can read
+ * or write it (pre-registration path). `created_by` is a free-text admin label, not a user id.
+ * A code is usable while not disabled, not expired and `use_count < max_uses`.
+ * `used_by` / `used_at` record the last use (for a single-use code, the only one).
  */
-export const invites = pgTable('invites', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  codeHash: text('code_hash').notNull().unique(),
-  createdBy: text('created_by').notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-  usedBy: uuid('used_by').references(() => users.id, { onDelete: 'set null' }),
-  usedAt: timestamp('used_at', { withTimezone: true }),
-});
+export const invites = pgTable(
+  'invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    codeHash: text('code_hash').notNull().unique(),
+    createdBy: text('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedBy: uuid('used_by').references(() => users.id, { onDelete: 'set null' }),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    /** 1 for a personal invite; the cap (e.g. 100) for a shared sign-up code. */
+    maxUses: integer('max_uses').notNull().default(1),
+    useCount: integer('use_count').notNull().default(0),
+    /** Set by `pnpm admin signup-code off`; a disabled code accepts no new sign-ups. */
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('invites_max_uses_check', sql`${t.maxUses} >= 1`),
+    check('invites_use_count_check', sql`${t.useCount} >= 0 and ${t.useCount} <= ${t.maxUses}`),
+  ],
+);
 
 // ---------------------------------------------------------------------------
 // S2: conversation, proposals, tasks, usage. All user data, all under RLS.
