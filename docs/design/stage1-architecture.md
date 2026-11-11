@@ -257,6 +257,7 @@ interface ChannelAdapter {
 ```
 
 - `webapp` adapter: direct sending inside the App; `api` calls `inbox.receive()`.
+- **Built 2026-11-11 ([ADR 0031](../decisions/0031-wechat-channel-per-student-connection.md)):** one connection per student, in `modules/channels`; text and images only; tested against a scripted WeChat, not yet with a real account ([S6 record](../delivery/stage1-s6.md)). The two options below are kept as the design history.
 - `wechat` adapter: WeChat's official personal AI channel. The connection mechanism is not yet validated in this project (ADR 0010). Two possibilities both fit this interface:
   - **One connection per student (like a login session):** run a connection manager in `worker` that keeps a receive loop for each `channel_connections` row, reconnects on drop, and marks the connection as needing a new QR scan when it expires.
   - **One bot identity, messages carry the sender:** expose a webhook route in `api`.
@@ -366,13 +367,13 @@ This table defines content. The status and the **current order** of each step ar
 ## 13. Open items
 
 1. ~~Login method~~: decided, see [ADR 0013](../decisions/0013-pilot-invite-and-login.md) (invite-only; phone or email + password; no verification codes).
-2. Whether a WeChat reply can directly complete confirmation (PRD open question 1): the architecture supports both (confirmation is a user event that can come from any channel); decide before S6.
+2. Whether a WeChat reply can directly complete confirmation (PRD open question 1): the architecture supports both (confirmation is a user event that can come from any channel). Built default: confirm in the App ([ADR 0031](../decisions/0031-wechat-channel-per-student-connection.md) point 6); the owner's answer is still open.
 3. Deployment region and compliance entity: decide before S7a (deployment was pulled forward on 2026-11-04).
 4. ~~PostgreSQL RLS in the first release~~: decided 2026-11-04, enabled from S1, see [ADR 0015](../decisions/0015-database-row-level-security.md).
 5. Free-text replies in S5 ("done", "didn't make it"): the model is not an actor. Proposed: the model may classify the reply as data, and only the student's button (or an explicit confirmation) moves the task. Decide before S5.
 6. Follow-up clock: when "Did you finish?" was asked is needed for auto-archive. Proposed: read it from the `deadline_reached` row in `task_events`; add a column only if that proves awkward. Decide before S5.
 7. How the web app is served in deployment (the proxy serves `app/web/dist` and forwards `/api`), backups and encryption at rest for the database and uploads: decide in S7a.
-8. WeChat connection credentials: where the encryption key lives and how it rotates: decide before S6.
+8. ~~WeChat connection credentials: where the encryption key lives~~: decided, `CHANNEL_CREDENTIAL_KEY` in the deployment environment ([ADR 0031](../decisions/0031-wechat-channel-per-student-connection.md) point 5). Rotation is still open.
 
 ## 14. Evolution toward a Muse-style personal agent
 

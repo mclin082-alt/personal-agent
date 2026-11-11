@@ -106,7 +106,7 @@ Hard constraints: creating a reminder ≠ completion; a class ending ≠ attende
 
 ## Open questions
 
-1. Should a WeChat reply complete the confirmation directly, or only reply "received" and confirm in the App?
+1. Should a WeChat reply complete the confirmation directly, or only reply "received" and confirm in the App? Built default (2026-11-11): confirm in the App, see [ADR 0031](../decisions/0031-wechat-channel-per-student-connection.md); the owner has not decided.
 2. ~~Login method~~: decided (2026-11-03): invite-only registration for the pilot, phone number or email + password, no verification codes in the first release; see [ADR 0013](../decisions/0013-pilot-invite-and-login.md).
 3. Compliance before public launch: generative-AI app registration, App filing (备案), whether a company entity is needed (see [research](../research/china-app-filing-and-notifications.md)).
 4. System architecture and how multiple WeChat connections are hosted: draft code architecture in [Stage 1 architecture](../design/stage1-architecture.md) and [ADR 0012](../decisions/0012-stage1-code-architecture.md) (Accepted); the WeChat connection mechanism will be validated with real accounts during the MVP.
