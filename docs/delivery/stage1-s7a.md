@@ -47,6 +47,40 @@ Owner runs these on the host, in the deploy folder, in this order. Built and tes
 8. **Watch and stop:** `... exec api pnpm admin signup-code list` (used / cap per code); stop new sign-ups with `... exec api pnpm admin signup-code off <CODE>` (or `off --all`).
 9. **Delete an account on request** (the data notice promises it): `... exec api pnpm admin delete-user <their phone or email> --yes`. Removes the account, all its data and its uploaded files; backups expire on their own after about a week. Without `--yes` it only warns.
 
+## Daily check and crash alert (added 2026-11-11)
+
+[ADR 0033](../decisions/0033-owner-stats-counts-only.md). Available after the next host update (migration 0013 must be applied).
+
+**When to look: twice a day, about 2 minutes each.**
+
+- **Morning, around 9:00:** did anything break overnight? Then check yesterday's sign-ups.
+- **Evening, around 21:00:** students use it most in the evening. Check today's activity and cost.
+- **Also 30 to 60 minutes after each 小红书 post or group message:** sign-ups arrive in bursts.
+
+```bash
+docker compose -f deploy/compose.yaml --env-file deploy/.env exec api pnpm admin stats
+```
+
+Read the lines that start with `!!` first:
+
+| Line | Meaning | What to do |
+| --- | --- | --- |
+| `!! 后台 worker ... 没报到` | The background worker stopped, so messages are saved but not answered | `docker compose ... ps`, then `docker compose ... logs --tail 100 worker`, then `docker compose ... restart worker` |
+| `!! 近 7 天失败` | Some messages, model calls or agent runs failed | `docker compose ... logs --tail 200 worker`; send the agent the lines with `warn` or `error` (they hold no student text) |
+| `!! 本月模型花费 ... 80%` | Near the monthly budget; at 100% every model call stops | Decide: raise `LLM_MONTHLY_BUDGET_FEN` in `deploy/.env` and restart, or turn off the sign-up code |
+
+**Crash alert (backlog B16). Set it up once, about 10 minutes.** The check must run outside the server: if the server is down, it cannot report itself.
+
+1. Make a free account at an uptime-monitoring service that can push to a phone (for example UptimeRobot) and install its phone app.
+2. Add a **keyword** monitor: URL `https://<your site address>/api/healthz`, keyword `"status":"ok"`, alert when the keyword is **missing**, every 5 minutes.
+3. Test it once: `docker compose ... stop worker`, wait about 5 minutes for the alert (the health page says `degraded` after 3 minutes), then `docker compose ... start worker`.
+
+When an alert comes:
+
+1. Open the site on the phone. If it does not load, the server or Docker is down: log in to the host and run `docker compose ... ps`. If the host itself does not answer, restart the instance in the Alibaba Cloud console. All services start again on their own (Docker at boot, `restart: unless-stopped`).
+2. If the site loads, run `pnpm admin stats` and follow the table above.
+3. Write one line in the group if students were affected for more than about 30 minutes.
+
 ## Still open
 
 Encrypted volume for uploads (ADR 0017), budget-breaker alert visibility, one-container limit for the in-memory rate limits (run exactly one `api`), model price check, DR01 phone measurements, ICP/registration questions (N05).

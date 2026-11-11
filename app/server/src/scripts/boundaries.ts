@@ -38,6 +38,8 @@ export const SYSTEM_DB_ALLOWLIST: Readonly<Record<string, string>> = {
     'wiring: hands the handle to the identity repo, the budget breaker and the channels system repo only',
   [`${SERVER_SRC}/modules/channels/system-repo.ts`]:
     'worker receive loops: lists the ids of live WeChat connections across students (ADR 0031)',
+  [`${SERVER_SRC}/platform/owner-stats.ts`]:
+    'admin stats: counts across students through id, status and time columns only (ADR 0033)',
   [`${SERVER_SRC}/platform/llm-budget.ts`]:
     'global monthly budget breaker: sums llm_usage across students (ADR 0014)',
 };

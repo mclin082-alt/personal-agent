@@ -13,6 +13,7 @@ import {
 import { loadConfig } from '../platform/config.ts';
 import { createSystemDatabase } from '../platform/db-system.ts';
 import { grantResetCard, monthlySpendFen, monthlyUsageReport } from '../platform/llm-budget.ts';
+import { formatOwnerStats, ownerStats } from '../platform/owner-stats.ts';
 import { createLocalStorage } from '../platform/storage.ts';
 
 /**
@@ -22,6 +23,7 @@ import { createLocalStorage } from '../platform/storage.ts';
  *   pnpm admin invite [--count 1] [--days 14] [--by <label>]
  *   pnpm admin reset <phone-or-email> [--minutes 60]
  *   pnpm admin usage              (this month's model usage per student, ADR 0014)
+ *   pnpm admin stats              (owner's daily look: health, sign-ups, activity, failures, cost; counts only, ADR 0033)
  *   pnpm admin reset-card <phone-or-email>   (counters start again from now, ADR 0030)
  *   pnpm admin delete-user <phone-or-email> --yes   (the account and all its data, ADR 0032)
  *
@@ -35,6 +37,7 @@ const USAGE = [
   'usage: pnpm admin invite [--count N] [--days N] [--by LABEL]',
   '       pnpm admin reset <login> [--minutes N]',
   '       pnpm admin usage',
+  '       pnpm admin stats',
   '       pnpm admin reset-card <login>',
   '       pnpm admin delete-user <login> --yes',
   '       pnpm admin signup-code create <CODE> [--cap N] [--days N] [--by LABEL]',
@@ -159,6 +162,30 @@ try {
           process.exitCode = 1;
         }
         console.log('backups still hold a copy until they expire (about a week)');
+      }
+    }
+  } else if (command === 'stats') {
+    const now = new Date();
+    const stats = await ownerStats(database.db, now);
+    console.log(
+      formatOwnerStats(stats, {
+        now,
+        budgetFen: config.LLM_MONTHLY_BUDGET_FEN,
+        staleAfterSeconds: config.WORKER_STALE_AFTER_SECONDS,
+      }),
+    );
+    const codes = await listSignupCodes(repo);
+    if (codes.length > 0) {
+      console.log('\n== 注册码 ==');
+      for (const c of codes) {
+        const state = c.disabledAt
+          ? '关'
+          : c.expiresAt <= now
+            ? '过期'
+            : c.useCount >= c.maxUses
+              ? '满'
+              : '开';
+        console.log(`${c.label}\t已用 ${c.useCount} / ${c.maxUses}\t${state}`);
       }
     }
   } else if (command === 'usage') {
