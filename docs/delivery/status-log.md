@@ -6,6 +6,13 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-11 · A1 passed on the host; first 小红书 post live
+**中文摘要：** 上线门槛过了，小红书第一帖 21:30 发出，3 个注册但都不是大学生。你要做：确认 DeepSeek / 瑞幸 key 已换，改帖子标题正文，设宕机提醒。
+**Done:** A1 on the host with the owner (restore drill PASS, backup cron, sign-up code capped at 100, live phone test); first 小红书 post; WeChat channel S6 ([ADR 0031](../decisions/0031-wechat-channel-per-student-connection.md)), Libraries reports (B10), computer layout; delete-user, WeChat allowlist, ¥300 budget ([ADR 0032](../decisions/0032-account-deletion-and-launch-safety-values.md)); `pnpm admin stats` ([ADR 0033](../decisions/0033-owner-stats-counts-only.md)). Day: [daily/2026-11-11.md](daily/2026-11-11.md).
+**Evidence:** `pnpm check` passes; restore drill `RESULT: PASS` on the host; owner's phone test at about 21:30 passed after two understanding fixes. WeChat tested against a pretend server only; reports not run with the real model.
+**Not done / blocked:** candidate team list, A2, idea card; DeepSeek / Luckin key replacement and Docker at boot unconfirmed; stats command not on the host.
+**Next:** [daily/2026-11-12.md](daily/2026-11-12.md): B12 one-command update, B11 colours, B13.
+
 ## 2026-11-10 · Direction rethink and runtime step 1; A1 still not started
 **中文摘要：** 想清楚了「把事办成」这条线并做了 runtime 第一步；对外卡在团队池只有两个，A1 没做。你要做：换新 model key，明天先 A1，再发小红书第一帖。
 **Done:** "getting things done" thinking (four Feishu pages), errand test of two competitors, [ADR 0028](../decisions/0028-own-agent-runtime-shared-brain-per-task-hands.md) with research and design, runtime step 1 on `main`. Day: [daily/2026-11-10.md](daily/2026-11-10.md).
