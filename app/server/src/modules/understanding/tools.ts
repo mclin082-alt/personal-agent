@@ -274,6 +274,44 @@ export type ToolsOutcome =
   | { readonly kind: 'write_document'; readonly args: WriteDocumentArgs }
   | { readonly kind: 'words'; readonly text: string };
 
+/**
+ * Tool arguments as an object. Some providers send them encoded twice (a JSON string inside the
+ * string) or wrapped in one extra key ({"arguments": {...}}); both are unwrapped. Null when they
+ * are not an object.
+ */
+export function toolArguments(raw: string): Record<string, unknown> | null {
+  let a: unknown;
+  try {
+    a = JSON.parse(raw);
+  } catch {
+    a = parseJsonReply(raw);
+  }
+  if (typeof a === 'string') {
+    try {
+      a = JSON.parse(a);
+    } catch {
+      a = parseJsonReply(a as string);
+    }
+  }
+  if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
+  const o = a as Record<string, unknown>;
+  const keys = Object.keys(o);
+  const only = keys.length === 1 ? o[keys[0] as string] : undefined;
+  if (only && typeof only === 'object' && !Array.isArray(only)) return only as Record<string, unknown>;
+  return o;
+}
+
+/** Top-level argument names only (never values), for the "not usable" log line. */
+export function toolArgumentKeys(raw: string | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const a: unknown = JSON.parse(raw);
+    return a && typeof a === 'object' && !Array.isArray(a) ? Object.keys(a).slice(0, 12) : [typeof a];
+  } catch {
+    return ['(not json)'];
+  }
+}
+
 /** Validates the model's reply; null when it is unusable (unknown tool, bad arguments, empty). */
 export function parseToolsReply(res: LlmResponse): ToolsOutcome | null {
   const call = res.toolCalls?.[0];
@@ -281,20 +319,16 @@ export function parseToolsReply(res: LlmResponse): ToolsOutcome | null {
     const text = res.text.trim();
     return text ? { kind: 'words', text: text.slice(0, 600) } : null;
   }
-  let args: unknown;
-  try {
-    args = JSON.parse(call.arguments);
-  } catch {
-    args = parseJsonReply(call.arguments);
-  }
+  const args = toolArguments(call.arguments);
   switch (call.name) {
     case 'propose_task': {
-      const r = extractionSchema.safeParse({
-        ...(args as object),
-        is_task: true,
-        answers_previous: false,
-      });
-      return r.success ? { kind: 'propose_task', extraction: r.data } : null;
+      if (!args) return null;
+      const r = extractionSchema.safeParse({ ...args, is_task: true, answers_previous: false });
+      if (!r.success) return null;
+      // A task with no title and no time is an empty card, not a task: retry instead (2026-11-11).
+      const x = r.data;
+      if (!x.title && !x.due_at && !x.start_at) return null;
+      return { kind: 'propose_task', extraction: x };
     }
     case 'propose_goal': {
       const r = proposeGoalArgsSchema.safeParse(args);

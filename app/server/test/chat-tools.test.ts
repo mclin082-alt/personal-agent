@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { toolArguments } from '../src/modules/understanding/tools.ts';
 import type { Weather, WeatherOutcome } from '../src/modules/weather/index.ts';
 import { openTestDatabases, resetUserData, type TestDatabases } from './db.ts';
 import { extraction, fakeLlm, toolCall } from './fake-llm.ts';
@@ -136,5 +137,40 @@ describe('chat tools', () => {
     const reply = await ask(a, '清空我的任务');
     expect(reply.text).toContain('没能理解');
     expect(llm.calls).toHaveLength(2);
+  });
+
+  it('an empty propose_task (no title, no time) is retried, not shown as a blank card', async () => {
+    llm.push(
+      toolCall('propose_task', { type: 'submit' }),
+      toolCall('propose_task', { ...extraction({ title: '小组讨论' }), is_task: undefined }),
+    );
+    const reply = await ask(a, '后天上午 10 点到 11 点和同学讨论小组作业');
+    expect(llm.calls).toHaveLength(2);
+    expect(reply.proposal).toMatchObject({ fields: { title: '小组讨论' } });
+  });
+
+  it('unwraps arguments that are encoded twice or wrapped in one extra key', () => {
+    const inner = { title: '实验报告', due_at: null };
+    expect(toolArguments(JSON.stringify(JSON.stringify(inner)))).toEqual(inner);
+    expect(toolArguments(JSON.stringify({ arguments: inner }))).toEqual(inner);
+    expect(toolArguments(JSON.stringify({ city: '北京' }))).toEqual({ city: '北京' });
+    expect(toolArguments('[1,2]')).toBeNull();
+  });
+
+  it('a new question sent while a card waits for an answer is answered as chat, not "no task"', async () => {
+    llm.push(
+      toolCall('propose_task', {
+        ...extraction({ due_at: null, confidence: { type: 0.9, title: 0.9, due_at: 0, location: 0 } }),
+        is_task: undefined,
+      }),
+    );
+    const card = await ask(a, '高数作业记得交');
+    expect(card.proposal).toMatchObject({ needsInfo: true });
+    llm.push(
+      JSON.stringify(extraction({ is_task: false, answers_previous: false })),
+      '我可以把通知变成任务。',
+    );
+    const reply = await ask(a, '你能做什么');
+    expect(reply.text).toBe('我可以把通知变成任务。');
   });
 });

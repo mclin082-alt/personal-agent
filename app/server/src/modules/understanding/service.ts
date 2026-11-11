@@ -70,6 +70,7 @@ import {
   parseToolsReply,
   type RecentTurn,
   type ToolsOutcome,
+  toolArgumentKeys,
   toolsUserPrompt,
   WEB_ANSWER_SYSTEM_PROMPT,
   webAnswerUserPrompt,
@@ -178,6 +179,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
             messageId,
             attempt,
             tool: res.toolCalls?.[0]?.name ?? null,
+            argKeys: toolArgumentKeys(res.toolCalls?.[0]?.arguments),
             hasText: res.text.trim().length > 0,
             outputTokens: res.outputTokens,
           },
@@ -449,6 +451,11 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       return 'failed';
     }
     const draft = buildProposalDraft(extraction, message.createdAt);
+    // Typed text sent while a card waits for an answer, but which is not that answer ("你能做什么"):
+    // treat it as a new chat message instead of replying "no task found" (2026-11-11 phone test).
+    if (draft.kind === 'not_task' && question && !hasFiles && message.text.trim()) {
+      return processTyped(scope, llm, messageId, message.text, message.createdAt);
+    }
     if (draft.kind === 'not_task') {
       await inbox.reply(scope, NOT_TASK_REPLY + note, null);
       await inbox.finish(scope, messageId, 'processed');
