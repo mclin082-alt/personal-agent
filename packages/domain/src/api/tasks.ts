@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { artifactSummarySchema } from '../artifacts.ts';
 import { attachmentViewSchema } from '../attachments.ts';
 import { EVIDENCE_LEVELS, TASK_STATES } from '../task-state.ts';
 import { TASK_TYPES, taskFieldsSchema } from '../understanding.ts';
@@ -53,6 +54,8 @@ export const messageViewSchema = z.object({
   createdAt: z.iso.datetime(),
   attachments: z.array(attachmentViewSchema),
   proposal: proposalViewSchema.nullable(),
+  /** Outbound only: the document this reply presents (Libraries). */
+  artifact: artifactSummarySchema.nullable(),
 });
 export type MessageView = z.infer<typeof messageViewSchema>;
 

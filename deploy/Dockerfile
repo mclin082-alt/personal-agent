@@ -15,6 +15,8 @@ COPY packages/domain packages/domain
 RUN pnpm --filter @pa/web build
 
 FROM build AS runtime
+# A CJK font for PDF downloads of Libraries documents (docs/design/artifacts.md).
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-wqy-zenhei && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /repo/app/server
 USER node

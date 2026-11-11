@@ -98,6 +98,12 @@ const configSchema = z.object({
   /** Estimated fee per search in fen ($0.75 per 1,000 ≈ 0.55 fen), counted in the monthly budget. */
   WEB_SEARCH_COST_FEN: z.coerce.number().nonnegative().default(0.55),
 
+  /** Libraries documents (write_document): on unless set to false. */
+  DOCUMENTS_ENABLED: bool.default(true),
+  /** The writing call gets a larger output budget and a longer timeout than chat replies. */
+  DOCUMENT_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(8000).default(3000),
+  DOCUMENT_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+
   // Luckin ordering (experiment LK01). Without a token or users the tool is not offered.
   LUCKIN_MCP_URL: z.url().default('https://gwmcp.lkcoffee.com/order/user/mcp'),
   /** The owner's personal Luckin token (about 30 days). Secret: only in .env or the deployment. */

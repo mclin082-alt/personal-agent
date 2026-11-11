@@ -162,7 +162,14 @@ describe('agent runtime', () => {
     // The prompt prefix is the same in every call of the run.
     expect(new Set(llm.calls.map((c) => c.system)).size).toBe(1);
     expect(llm.calls.map((c) => c.tools?.map((t) => t.name))).toEqual(
-      Array(3).fill(['propose_task', 'propose_goal', 'find_my_tasks', 'get_weather', 'web_search']),
+      Array(3).fill([
+        'propose_task',
+        'propose_goal',
+        'find_my_tasks',
+        'get_weather',
+        'web_search',
+        'write_document',
+      ]),
     );
 
     expect((await events(a.id)).map((e) => e.kind)).toEqual([

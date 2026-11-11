@@ -4,6 +4,7 @@ import { type AppDb, withUserScope } from '../../platform/db.ts';
 import type { JobSender } from '../../platform/jobs.ts';
 import type { UserScope } from '../../platform/scope.ts';
 import type { Storage } from '../../platform/storage.ts';
+import type { Artifacts } from '../artifacts/index.ts';
 import type { Tasks } from '../tasks/index.ts';
 import * as repo from './repo.ts';
 import type { PreparedFile } from './uploads.ts';
@@ -49,7 +50,8 @@ export interface Inbox {
     messageId: string,
     status: Exclude<InboundStatus, 'received' | 'processing'>,
   ): Promise<void>;
-  reply(scope: UserScope, text: string, proposalId: string | null): Promise<void>;
+  /** `artifactId` attaches a Libraries document the reply presents. */
+  reply(scope: UserScope, text: string, proposalId: string | null, artifactId?: string | null): Promise<void>;
 }
 
 /** Dedup hash over the normalized text and the files' content hashes, in order. */
@@ -66,6 +68,8 @@ function attachmentView(a: repo.AttachmentRow): AttachmentView {
 export function createInbox(opts: {
   appDb: AppDb;
   tasks: Tasks;
+  /** Summaries of the documents replies present; without it replies show no document card. */
+  artifacts?: Pick<Artifacts, 'summaries'>;
   jobs: JobSender;
   storage: Storage;
   now?: () => Date;
@@ -88,6 +92,9 @@ export function createInbox(opts: {
         rows.filter((r) => r.direction === 'in').map((r) => r.id),
       ),
     );
+    const artifactIds = rows.flatMap((r) => (r.artifactId ? [r.artifactId] : []));
+    const docs =
+      opts.artifacts && artifactIds.length ? await opts.artifacts.summaries(scope, artifactIds) : new Map();
     return rows.map((r) => ({
       id: r.id,
       direction: r.direction,
@@ -96,6 +103,7 @@ export function createInbox(opts: {
       createdAt: r.createdAt.toISOString(),
       attachments: files.filter((f) => f.messageId === r.id).map(attachmentView),
       proposal: r.proposalId ? (proposals.get(r.proposalId) ?? null) : null,
+      artifact: r.artifactId ? (docs.get(r.artifactId) ?? null) : null,
     }));
   }
 
@@ -184,7 +192,7 @@ export function createInbox(opts: {
       await withUserScope(db, scope, (tx) => repo.moveStatus(scope, tx, id, ['processing'], status));
     },
 
-    async reply(scope, text, proposalId) {
+    async reply(scope, text, proposalId, artifactId = null) {
       await withUserScope(db, scope, (tx) =>
         repo.insertMessage(scope, tx, {
           direction: 'out',
@@ -192,6 +200,7 @@ export function createInbox(opts: {
           text,
           status: null,
           proposalId,
+          artifactId,
           createdAt: now(),
         }),
       );

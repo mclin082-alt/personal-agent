@@ -52,6 +52,7 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 | B07 | Owner, 11-09 (bug) | Calendar and task items can only be changed through the agent; the student cannot edit time or title, or delete, by hand | **Do.** Expected behaviour of any calendar. First check what the Tasks page already allows | 2 to 3 h | Not started |
 | B08 | Agent, 11-09 acceptance | A 30-minute calendar block clips its title and time ([screenshot](acceptance/2026-11-09/10-calendar-appointment-block.jpg)) | **Do.** Small UI defect | 20 min | **Done** 2026-11-11 (checked in a phone-size browser; not on the host yet) |
 | B09 | Agent, 11-09 acceptance | Luckin reply when no store is open says "try another store name"; it should say nearby stores are closed now, with the next opening time if known | **Do.** Wrong advice to the user | 15 min | Not started |
+| B10 | Owner, 11-11 | Libraries: artifacts like Claude's. The assistant researches a question, writes a report, shows a card in chat; Libraries lists every document with Word, PDF and Markdown downloads ([design](../design/artifacts.md)) | **Do** (owner asked to build it). Not in PRD v0.2; a product experiment | half a day | **Done locally** 2026-11-11: tests pass, UI checked in a phone-size browser. Not on the host; no real-model run yet |
 
 ### N04 build steps (S)
 

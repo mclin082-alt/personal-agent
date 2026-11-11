@@ -4,6 +4,7 @@ import {
   goalProposalReply,
   luckinPreviewReply,
   normalizeGoalPlan,
+  shanghaiIso,
   shanghaiWindows,
   TOOL_MEMORIES,
   type WebSearchResult,
@@ -21,8 +22,16 @@ import type { Memory } from '../memory/index.ts';
 import type { Tasks } from '../tasks/index.ts';
 import type { Weather } from '../weather/index.ts';
 import type { WebSearch } from '../websearch/index.ts';
+import { DOCUMENT_FAILED_REPLY, type DocumentWriter, documentReply, mergeSources } from './document.ts';
 import { AGENT_STOPPED_REPLY, BUDGET_REPLY, FAILED_REPLY, limitReply, proposalReply } from './replies.ts';
-import { CHAT_TOOLS, LUCKIN_TOOL, parseToolsReply, type ToolsOutcome, WEB_SEARCH_TOOL } from './tools.ts';
+import {
+  CHAT_TOOLS,
+  LUCKIN_TOOL,
+  parseToolsReply,
+  type ToolsOutcome,
+  WEB_SEARCH_TOOL,
+  WRITE_DOCUMENT_TOOL,
+} from './tools.ts';
 
 /**
  * The chat's tools as hands of the agent runtime (ADR 0028), and what the student is told when a
@@ -57,6 +66,11 @@ const AGENT_WEB_SEARCH_ADDITION = `
 Extra tool:
 - web_search: the student asks about something outside the app that needs current or factual information (news, exam or holiday dates, rules, events, "what is ..."). Never answer such questions from memory; search. Not for the student's own tasks or the weather. Do not put names, phone numbers, student numbers or other personal details into the query. Answer only from the numbered results and put the result number in brackets after each fact, e.g. "报名时间是 10 月 16 日至 27 日[1]。" If the results do not answer the question, say so. Compare result dates with the message time and say when information may be out of date. The app adds the source list under your answer.`;
 
+const AGENT_DOCUMENT_ADDITION = `
+
+Extra tool:
+- write_document: the student asks for a document, report, write-up, plan, guide, summary or checklist, or a question that needs a longer researched answer ("帮我调研一下…", "写一份…报告"). For research, first call web_search one to three times with different queries, then call write_document; it is written from all search results of this run. Without searches, set search_query if the topic needs current facts. The app writes the document and shows a card: do not write it yourself, and after it is shown answer with one short sentence at most.`;
+
 const AGENT_LUCKIN_ADDITION = `
 
 Extra tool for this student:
@@ -72,6 +86,8 @@ export interface ChatAgentHostOptions {
   readonly webSearchCostFen: number;
   readonly luckin: Luckin | null;
   readonly memory: Memory | null;
+  /** Libraries documents; null means write_document is not offered. */
+  readonly documents?: DocumentWriter | null;
   readonly limits: UsageLimits;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
@@ -114,7 +130,7 @@ function searchResultsText(results: readonly WebSearchResult[]): string {
 
 export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
   const definition = (name: string) => {
-    const d = [...CHAT_TOOLS, WEB_SEARCH_TOOL, LUCKIN_TOOL].find((t) => t.name === name);
+    const d = [...CHAT_TOOLS, WEB_SEARCH_TOOL, LUCKIN_TOOL, WRITE_DOCUMENT_TOOL].find((t) => t.name === name);
     if (!d) throw new Error(`no tool definition: ${name}`);
     return d;
   };
@@ -233,6 +249,36 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
     },
   });
 
+  const writeDocument = (writer: DocumentWriter): AgentTool => ({
+    definition: definition('write_document'),
+    risk: 'propose',
+    async run(ctx, raw) {
+      const p = parsed('write_document', raw);
+      if (!p || !ctx.messageId) return error(BAD_ARGS);
+      // Written from every search this run already did, numbered as the writer sees them.
+      const sources = mergeSources(
+        ctx.events.flatMap((e) =>
+          e.kind === 'tool_result' && e.name === 'web_search' && Array.isArray(e.data?.results)
+            ? [e.data.results as WebSearchResult[]]
+            : [],
+        ),
+      );
+      const at = await messageTime(ctx);
+      const r = await writer.write(ctx.scope, {
+        messageId: ctx.messageId,
+        args: p.args,
+        at,
+        timeIso: shanghaiIso(at),
+        sources,
+      });
+      if (r.kind === 'limited')
+        return error("The student's usage limit is reached; the document was not written.");
+      if (r.kind === 'failed') return error(DOCUMENT_FAILED_REPLY);
+      await o.inbox.reply(ctx.scope, documentReply(r.artifact.title, r.searched), null, r.artifact.id);
+      return ok(CARD_SHOWN, { ...SHOWN, artifactId: r.artifact.id });
+    },
+  });
+
   return {
     async toolset(scope: UserScope) {
       const tools = [proposeTask, proposeGoal, findMyTasks, getWeather];
@@ -240,6 +286,10 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
       if (o.webSearch) {
         tools.push(webSearch(o.webSearch));
         system += AGENT_WEB_SEARCH_ADDITION;
+      }
+      if (o.documents) {
+        tools.push(writeDocument(o.documents));
+        system += AGENT_DOCUMENT_ADDITION;
       }
       if (o.luckin?.enabledFor(scope)) {
         tools.push(orderLuckin(o.luckin));

@@ -71,6 +71,13 @@
       "when": 1794329267248,
       "tag": "0009_usage_reset_cards",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794360032743,
+      "tag": "0010_artifacts",
+      "breakpoints": true
     }
   ]
 }

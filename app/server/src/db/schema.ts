@@ -133,6 +133,8 @@ export const messages = pgTable(
     contextMessageId: uuid('context_message_id'),
     /** Outbound only: the proposal this reply presents. */
     proposalId: uuid('proposal_id'),
+    /** Outbound only: the artifact (Libraries document) this reply presents. */
+    artifactId: uuid('artifact_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -406,4 +408,28 @@ export const agentEvents = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex('agent_events_run_seq_idx').on(t.runId, t.seq)],
+);
+
+/**
+ * Artifacts (Libraries tab): documents the assistant wrote for the student, e.g. a short research
+ * report. `body` is Markdown in the domain subset (parseMarkdown); `sources` are the web results
+ * the document cites, kept as the search returned them.
+ */
+export const artifacts = pgTable(
+  'artifacts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The student's message the document was written for. */
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
+    kind: text('kind', { enum: ['report'] }).notNull(),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    sources: jsonb('sources').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('artifacts_user_created_idx').on(t.userId, t.createdAt)],
 );
