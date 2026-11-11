@@ -61,3 +61,17 @@ Typical use, 1,000 registered users: 45 messages per user per month (3 a day, 50
 - **Who sees student text.** The privacy notice (S7b / N05) currently names Alibaba Cloud as the provider; calling DeepSeek's own API would make DeepSeek the provider.
 - **Whether DeepSeek Flash could also read images** and replace the Qwen vision model (the pasted page says vision is supported). Not tested; N09 used `qwen3.8-omni-flash` for images.
 - **The `MODEL_PRICE_*` defaults** in `config.ts` stay at the high-end guess (600 / 2000 fen per M) until the route and price are known; they feed the breaker, so a safe guess is better than a low one.
+
+## Addendum 2026-11-11: images on DeepSeek Flash, and what Bailian charges
+
+Fetched by the agent on 2026-11-11 (pages read through a summarizing fetch tool, so wording is not verbatim).
+
+| Fact | Source | Status |
+| --- | --- | --- |
+| On Bailian, `deepseek-v4.1-flash` and `deepseek-v4.1-flash-1017` take text and image input | Bailian help page "DeepSeek API": https://help.aliyun.com/zh/model-studio/deepseek-api | Read 2026-11-11. **Not tested on our samples** |
+| On DeepSeek's own API, `deepseek-flash` supports vision; `deepseek-v4-pro` does not. Prices match the table pasted on 11-04 | https://api-docs.deepseek.com/quick_start/pricing | Read 2026-11-11 (the agent could not open it on 11-04) |
+| Bailian's help page gives **no price** for the DeepSeek models; it points to the console (model detail page). After the free quota, calls are billed per input and output token from the account balance; the account must not be in arrears | same Bailian page | Read 2026-11-11 |
+| Free quotas on Bailian last 30 to 90 days; when used up or expired, further calls are billed | https://help.aliyun.com/zh/model-studio/new-free-quota (via search summary) | Search summary, not read in full |
+| "Price on Bailian is the same as DeepSeek's site" | Alibaba developer-community article about DeepSeek-V4: https://developer.aliyun.com/article/1731160 | Marketing text about an earlier model; **not confirmed for v4.1-flash** |
+
+Still open: the real Bailian price for `deepseek-v4.1-flash` and `qwen3.8-omni-flash` (read it on the model detail page in the console), and whether DeepSeek Flash reads our screenshots and scanned PDFs as well as the Qwen vision model (run `pnpm eval` with `MODEL_VISION_NAME=deepseek-v4.1-flash`).
