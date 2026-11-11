@@ -47,6 +47,28 @@ const configSchema = z.object({
     .refine((v) => v === undefined || Buffer.from(v, 'base64').length === 32, {
       message: 'must be 32 bytes, base64-encoded',
     }),
+  /**
+   * Who may use the WeChat channel (launch checklist, 2026-11-11): comma-separated user ids, or
+   * `*` for every student. Empty = nobody, even with the key set, so WeChat can be tried on the
+   * live host by the owner before students see it.
+   */
+  WECHAT_USER_IDS: z
+    .string()
+    .optional()
+    .transform((v, ctx): readonly string[] | 'all' => {
+      if (v?.trim() === '*') return 'all';
+      const ids = (v ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      for (const id of ids) {
+        if (!z.uuid().safeParse(id).success) {
+          ctx.addIssue({ code: 'custom', message: 'must be * or comma-separated user ids' });
+          return z.NEVER;
+        }
+      }
+      return ids;
+    }),
   /** Used by the admin CLI to print password-reset links, and in WeChat replies that point to the App. */
   PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
 

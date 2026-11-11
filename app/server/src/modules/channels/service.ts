@@ -48,6 +48,8 @@ export interface ChannelsOptions {
   inbox: Inbox;
   /** Null without CHANNEL_CREDENTIAL_KEY: the feature is off. */
   sealer: Sealer | null;
+  /** Who may use WeChat (WECHAT_USER_IDS). Others see it off; a connection of theirs is ended. */
+  allowed?: (userId: string) => boolean;
   client: WechatClient;
   /** Where the student confirms a proposal; added to WeChat replies that show one. */
   publicBaseUrl: string;
@@ -68,8 +70,11 @@ interface Attempt {
 }
 
 export function createChannels(opts: ChannelsOptions): Channels {
-  const { appDb: db, inbox, sealer, client, log } = opts;
+  const { appDb: db, inbox, client, log } = opts;
   const now = opts.now ?? (() => new Date());
+  const allowed = opts.allowed ?? (() => true);
+  /** The sealer only for students allowed to use WeChat: null means "off" for this student. */
+  const sealerFor = (userId: string): Sealer | null => (allowed(userId) ? opts.sealer : null);
   // Connect attempts live in memory: they are short, and the api runs as one process.
   const attempts = new Map<string, Attempt>();
 
@@ -81,6 +86,7 @@ export function createChannels(opts: ChannelsOptions): Channels {
   };
 
   const credentialOf = (row: repo.ConnectionRow): WechatCredential | null => {
+    const sealer = opts.sealer;
     if (!sealer || !row.credentialCiphertext) return null;
     try {
       return JSON.parse(sealer.open(row.credentialCiphertext)) as WechatCredential;
@@ -127,7 +133,7 @@ export function createChannels(opts: ChannelsOptions): Channels {
 
   return {
     async status(scope) {
-      if (!sealer) return { state: 'off', connectedAt: null, lastInboundAt: null };
+      if (!sealerFor(scope.userId)) return { state: 'off', connectedAt: null, lastInboundAt: null };
       const row = await withUserScope(db, scope, (tx) => repo.latest(scope, tx));
       if (!row || row.status === 'disconnected')
         return { state: 'none', connectedAt: null, lastInboundAt: null };
@@ -139,7 +145,7 @@ export function createChannels(opts: ChannelsOptions): Channels {
     },
 
     async startConnect(scope) {
-      if (!sealer) return { ok: false, error: 'unavailable' };
+      if (!sealerFor(scope.userId)) return { ok: false, error: 'unavailable' };
       let attempt = fresh(scope.userId);
       if (!attempt) {
         try {
@@ -157,6 +163,7 @@ export function createChannels(opts: ChannelsOptions): Channels {
     },
 
     async pollConnect(scope, verifyCode) {
+      const sealer = sealerFor(scope.userId);
       if (!sealer) return { ok: false, error: 'unavailable' };
       const attempt = fresh(scope.userId);
       if (!attempt) return { ok: true, value: { step: 'none' } };
@@ -213,6 +220,13 @@ export function createChannels(opts: ChannelsOptions): Channels {
       const scope = unsafeCreateUserScope(conn.userId);
       const row = await withUserScope(db, scope, (tx) => repo.active(scope, tx));
       if (!row || row.id !== conn.id) return 'stop';
+      const sealer = sealerFor(conn.userId);
+      if (!sealer) {
+        // Taken off WECHAT_USER_IDS (or the key is gone): end the connection, do not poll it.
+        await withUserScope(db, scope, (tx) => repo.end(scope, tx, 'disconnected', now()));
+        log.info({ userId: conn.userId }, 'wechat not allowed for this student; connection ended');
+        return 'stop';
+      }
       const cred = credentialOf(row);
       if (!cred) {
         // Sealed with another key (or the key is gone): this login cannot be used again.
@@ -259,6 +273,7 @@ export function createChannels(opts: ChannelsOptions): Channels {
     },
 
     async deliver(scope, messageId) {
+      const sealer = sealerFor(scope.userId);
       if (!sealer) return false;
       const message = await inbox.get(scope, messageId);
       if (message?.direction !== 'out' || message.channel !== 'wechat') return false;

@@ -67,6 +67,7 @@ export type ServiceConfig = Pick<
   readonly LUCKIN_LOCATION?: { readonly longitude: number; readonly latitude: number } | undefined;
   readonly AGENT_RUNTIME_USER_IDS?: readonly string[] | undefined;
   readonly CHANNEL_CREDENTIAL_KEY?: string | undefined;
+  readonly WECHAT_USER_IDS?: readonly string[] | 'all' | undefined;
   readonly PUBLIC_BASE_URL?: string | undefined;
   readonly DOCUMENTS_ENABLED?: boolean | undefined;
   readonly DOCUMENT_MAX_OUTPUT_TOKENS?: number | undefined;
@@ -261,6 +262,7 @@ export function createServices(deps: ServiceDeps): Services {
     appDb: deps.appDb,
     inbox,
     sealer: config.CHANNEL_CREDENTIAL_KEY ? createSealer(config.CHANNEL_CREDENTIAL_KEY) : null,
+    allowed: wechatAllowed(config.WECHAT_USER_IDS),
     client: deps.wechatClient ?? createWechatClient(),
     publicBaseUrl: config.PUBLIC_BASE_URL ?? 'http://localhost:5173',
     log: deps.log,
@@ -281,4 +283,11 @@ export function createServices(deps: ServiceDeps): Services {
     appDb: deps.appDb,
     now,
   };
+}
+
+/** WECHAT_USER_IDS: `*` = every student; a list = only those; unset or empty = nobody. */
+function wechatAllowed(ids: readonly string[] | 'all' | undefined): (userId: string) => boolean {
+  if (ids === 'all') return () => true;
+  const set = new Set(ids ?? []);
+  return (userId) => set.has(userId);
 }

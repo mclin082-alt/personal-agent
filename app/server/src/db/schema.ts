@@ -294,14 +294,15 @@ export const taskEvents = pgTable(
   (t) => [index('task_events_task_idx').on(t.taskId, t.at)],
 );
 
-/** One row per model call (ADR 0014). No message text, ever. */
+/**
+ * One row per model call (ADR 0014). No message text, ever. When an account is deleted the row
+ * stays with `user_id` null, so this month's spend and the budget breaker stay right (ADR 0032).
+ */
 export const llmUsage = pgTable(
   'llm_usage',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    userId: uuid('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
     messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
     model: text('model').notNull(),
     status: text('status', { enum: ['started', 'ok', 'error'] }).notNull(),

@@ -5,6 +5,7 @@ import {
   createInviteCodes,
   createResetToken,
   createSignupCode,
+  deleteAccount,
   disableAllSignupCodes,
   disableSignupCode,
   listSignupCodes,
@@ -12,6 +13,7 @@ import {
 import { loadConfig } from '../platform/config.ts';
 import { createSystemDatabase } from '../platform/db-system.ts';
 import { grantResetCard, monthlySpendFen, monthlyUsageReport } from '../platform/llm-budget.ts';
+import { createLocalStorage } from '../platform/storage.ts';
 
 /**
  * Admin CLI (ADR 0013 §4, ADR 0015 allowlist). Prints invite codes and reset links to this
@@ -21,6 +23,7 @@ import { grantResetCard, monthlySpendFen, monthlyUsageReport } from '../platform
  *   pnpm admin reset <phone-or-email> [--minutes 60]
  *   pnpm admin usage              (this month's model usage per student, ADR 0014)
  *   pnpm admin reset-card <phone-or-email>   (counters start again from now, ADR 0030)
+ *   pnpm admin delete-user <phone-or-email> --yes   (the account and all its data, ADR 0032)
  *
  * Shared sign-up code with a cap (ADR 0029), e.g. for a 小红书 post:
  *   pnpm admin signup-code create <CODE> [--cap 100] [--days 30] [--by <label>]
@@ -33,6 +36,7 @@ const USAGE = [
   '       pnpm admin reset <login> [--minutes N]',
   '       pnpm admin usage',
   '       pnpm admin reset-card <login>',
+  '       pnpm admin delete-user <login> --yes',
   '       pnpm admin signup-code create <CODE> [--cap N] [--days N] [--by LABEL]',
   '       pnpm admin signup-code list',
   '       pnpm admin signup-code off <CODE> | --all',
@@ -54,6 +58,7 @@ const { positionals, values } = parseArgs({
     minutes: { type: 'string' },
     cap: { type: 'string' },
     all: { type: 'boolean' },
+    yes: { type: 'boolean' },
   },
 });
 
@@ -135,6 +140,26 @@ try {
       console.log(
         `reset card given: today's and this week's usage start again from now (card no. ${granted})`,
       );
+    }
+  } else if (command === 'delete-user' && arg) {
+    if (!values.yes) {
+      console.error(`this permanently deletes ${arg} and all their data; run again with --yes to confirm`);
+      process.exitCode = 1;
+    } else {
+      const result = await deleteAccount(repo, createLocalStorage(config.STORAGE_DIR), arg);
+      if (!result) {
+        console.error('no user with that login name');
+        process.exitCode = 1;
+      } else {
+        console.log(
+          `deleted: the account, its messages, tasks, documents, memories and WeChat connection; ${result.files} uploaded file(s)`,
+        );
+        if (result.fileErrors > 0) {
+          console.error(`${result.fileErrors} file(s) could not be removed from ${config.STORAGE_DIR}`);
+          process.exitCode = 1;
+        }
+        console.log('backups still hold a copy until they expire (about a week)');
+      }
     }
   } else if (command === 'usage') {
     const now = new Date();

@@ -37,7 +37,7 @@
 
 Owner runs these on the host, in the deploy folder, in this order. Built and tested locally on 2026-11-11 ([ADR 0029](../decisions/0029-public-signup-code-with-cap.md)); **none run on the host yet.**
 
-1. **Update the host** as in "Updating the running host" above. In `deploy/.env`: replace `MODEL_API_KEY` with the new key, and set `SUPPORT_CONTACT` to how students reach you, e.g. `小红书 @name（私信）` ([ADR 0030](../decisions/0030-reset-cards-and-contact-line.md)). `migrate` must report 0008 and 0009 applied.
+1. **Update the host** as in "Updating the running host" above. In `deploy/.env`: replace `MODEL_API_KEY` with the new key, and set `SUPPORT_CONTACT` to how students reach you, e.g. `小红书 @name（私信）` ([ADR 0030](../decisions/0030-reset-cards-and-contact-line.md)). Launch values ([ADR 0032](../decisions/0032-account-deletion-and-launch-safety-values.md)): the monthly budget is ¥300 unless `LLM_MONTHLY_BUDGET_FEN` says otherwise; set `MODEL_PRICE_INPUT_FEN_PER_MTOK` and `MODEL_PRICE_OUTPUT_FEN_PER_MTOK` from the Bailian console (fen per million tokens, the higher of the two models); leave `WECHAT_USER_IDS` empty. `migrate` must report 0008 to 0012 applied. The first build after 2026-11-11 installs a Chinese font for PDF reports, so it takes longer.
 2. **Restore drill:** `./deploy/backup.sh`, then `./deploy/restore-check.sh`. It restores the newest backup into a scratch database `pa_restore_check`, compares row counts with live, checks every uploaded file is in the archive, drops the scratch database, and prints `RESULT: PASS` or `FAIL`. Live data is only read.
 3. **Nightly backup in cron:** `crontab -l` must show `30 3 * * * <deploy folder>/deploy/backup.sh`; add it with `crontab -e` if missing.
 4. **Stays up around the clock:** `systemctl is-enabled docker` must say `enabled` (all services use `restart: unless-stopped`, so they come back after a crash or reboot only if Docker starts at boot). Check `docker compose -f deploy/compose.yaml --env-file deploy/.env ps`.
@@ -45,6 +45,7 @@ Owner runs these on the host, in the deploy folder, in this order. Built and tes
 6. **Check from a phone:** sign up with the code, read the notice, send one message, see a reply.
 7. **Reset cards:** when someone in the group asks for more use, `... exec api pnpm admin reset-card <their phone or email>`. `... exec api pnpm admin usage` shows cards given per account.
 8. **Watch and stop:** `... exec api pnpm admin signup-code list` (used / cap per code); stop new sign-ups with `... exec api pnpm admin signup-code off <CODE>` (or `off --all`).
+9. **Delete an account on request** (the data notice promises it): `... exec api pnpm admin delete-user <their phone or email> --yes`. Removes the account, all its data and its uploaded files; backups expire on their own after about a week. Without `--yes` it only warns.
 
 ## Still open
 

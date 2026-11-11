@@ -15,6 +15,8 @@ export {
   createInviteCodes,
   createResetToken,
   createSignupCode,
+  type DeletedAccount,
+  deleteAccount,
   disableAllSignupCodes,
   disableSignupCode,
   type Identity,

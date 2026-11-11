@@ -46,6 +46,15 @@ services:
       LUCKIN_LOCATION: ${LUCKIN_LOCATION:-}
       # WeChat channel (ADR 0031): key that seals connection logins (`openssl rand -base64 32`). Empty = off.
       CHANNEL_CREDENTIAL_KEY: ${CHANNEL_CREDENTIAL_KEY:-}
+      # Who may use WeChat: comma-separated user ids, or * for everyone. Empty = nobody (launch default).
+      WECHAT_USER_IDS: ${WECHAT_USER_IDS:-}
+      # Monthly model budget breaker in fen (ADR 0014). ¥300 for the first public batch; raise on purpose.
+      LLM_MONTHLY_BUDGET_FEN: ${LLM_MONTHLY_BUDGET_FEN:-30000}
+      # Price in fen per million tokens for the cost estimate; set from the Bailian console.
+      MODEL_PRICE_INPUT_FEN_PER_MTOK: ${MODEL_PRICE_INPUT_FEN_PER_MTOK:-600}
+      MODEL_PRICE_OUTPUT_FEN_PER_MTOK: ${MODEL_PRICE_OUTPUT_FEN_PER_MTOK:-2000}
+      # Libraries reports (write_document): set to false to switch them off.
+      DOCUMENTS_ENABLED: ${DOCUMENTS_ENABLED:-true}
       # Uploaded files (ADR 0016): the api writes, the worker reads, so both mount the same volume.
       STORAGE_DIR: /data/uploads
     depends_on:

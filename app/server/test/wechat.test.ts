@@ -353,6 +353,41 @@ describe('wechat channel', () => {
     expect(qrCount).toBe(0);
   });
 
+  it('only students on WECHAT_USER_IDS see it; one taken off the list loses the connection', async () => {
+    await connect(a);
+    const listed = await buildTestStack(dbs, {
+      config: { ...testConfig, WECHAT_USER_IDS: [b.id] },
+      llm: llm.client,
+      wechatClient: client,
+    });
+    const as = (user: TestUser, method: 'GET' | 'POST', url: string) =>
+      listed.app.inject({ method, url, headers: { cookie: user.cookie } });
+    expect((await as(b, 'GET', '/api/channels/wechat')).json().state).toBe('none');
+    expect((await as(a, 'GET', '/api/channels/wechat')).json().state).toBe('off');
+    expect((await as(a, 'POST', '/api/channels/wechat/connect')).statusCode).toBe(503);
+    expect(qrCount).toBe(1); // only the connect before the list existed
+
+    // a was connected before being left off the list: the loop ends the connection, no poll.
+    const [conn] = await listed.services.channelsSystemRepo.liveConnections();
+    if (!conn) throw new Error('no live connection');
+    expect(await listed.services.channels.receiveOnce(conn)).toBe('stop');
+    expect(cursors).toHaveLength(0);
+    expect((await rows(a)).rows.map((r) => [r.status, r.credential_ciphertext])).toEqual([
+      ['disconnected', null],
+    ]);
+  });
+
+  it('nobody may use it when WECHAT_USER_IDS is empty, even with the key', async () => {
+    const { WECHAT_USER_IDS: _ids, ...config } = testConfig;
+    const off = await buildTestStack(dbs, { config, wechatClient: client });
+    const get = await off.app.inject({
+      method: 'GET',
+      url: '/api/channels/wechat',
+      headers: { cookie: a.cookie },
+    });
+    expect(get.json().state).toBe('off');
+  });
+
   it('the manager keeps a loop per live connection and stops it after a disconnect', async () => {
     await connect(a);
     llm.push(extraction());

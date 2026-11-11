@@ -1,6 +1,7 @@
 import { type AuthErrorCode, type MeResponse, normalizeLoginIdentifier } from '@pa/domain';
 import type { AppDb } from '../../platform/db.ts';
 import { type UserScope, unsafeCreateUserScope } from '../../platform/scope.ts';
+import type { Storage } from '../../platform/storage.ts';
 import {
   dummyPasswordHash,
   generateInviteCode,
@@ -214,4 +215,38 @@ export async function createResetToken(
   const token = randomToken();
   const created = await repo.createReset(identifier.value, sha256Hex(token), expiresAt, now);
   return created ? token : null;
+}
+
+export interface DeletedAccount {
+  readonly userId: string;
+  readonly files: number;
+  /** Files that could not be removed from disk; the caller reports them. */
+  readonly fileErrors: number;
+}
+
+/**
+ * Deletes one account on request (ADR 0032, promised in the sign-up data notice): the account,
+ * its sessions, messages, tasks, goals, memories, documents, agent runs, Luckin orders and WeChat
+ * connection go in one transaction; then its uploaded files are removed from disk. Model-usage
+ * rows stay without the account, so the monthly spend is still right. Backups expire on their
+ * own after about a week. Returns null when no account has that login name.
+ */
+export async function deleteAccount(
+  repo: IdentitySystemRepo,
+  storage: Storage,
+  loginIdentifier: string,
+): Promise<DeletedAccount | null> {
+  const identifier = normalizeLoginIdentifier(loginIdentifier);
+  if (!identifier) return null;
+  const deleted = await repo.deleteAccount(identifier.value);
+  if (!deleted) return null;
+  let fileErrors = 0;
+  for (const key of deleted.storageKeys) {
+    try {
+      await storage.delete(key);
+    } catch {
+      fileErrors += 1;
+    }
+  }
+  return { userId: deleted.userId, files: deleted.storageKeys.length, fileErrors };
 }

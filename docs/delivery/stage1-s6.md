@@ -44,17 +44,18 @@ Run on the host, in the deploy folder. **None of this has been run on the host.*
    ```bash
    echo "CHANNEL_CREDENTIAL_KEY=$(openssl rand -base64 32)" >> deploy/.env
    ```
-2. **Update the host** as in [stage1-s7a.md](stage1-s7a.md) "Updating the running host". The update applies migration 0011. Keep exactly one `worker` container.
-3. **Connect:** on a computer, open the site, Settings → Connectors → WeChat → 连接, and scan with your WeChat. If WeChat says an existing AI assistant will be replaced, decide whether that is acceptable for this account before confirming.
-4. **Send from WeChat to the AI contact, one at a time,** and note for each whether it showed up in the App chat and what reply came back in WeChat:
+2. **Open it for yourself only:** in `deploy/.env` set `WECHAT_USER_IDS=<your user id>` (find it with `docker compose -f deploy/compose.yaml --env-file deploy/.env exec postgres psql -U pa -c "select id, login_identifier from users"`). Empty = nobody, `*` = every student ([ADR 0032](../decisions/0032-account-deletion-and-launch-safety-values.md)); other students see "Coming soon".
+3. **Update the host** as in [stage1-s7a.md](stage1-s7a.md) "Updating the running host". The update applies migrations 0011 and 0012. Keep exactly one `worker` container.
+4. **Connect:** on a computer, open the site, Settings → Connectors → WeChat → 连接, and scan with your WeChat. If WeChat says an existing AI assistant will be replaced, decide whether that is acceptable for this account before confirming.
+5. **Send from WeChat to the AI contact, one at a time,** and note for each whether it showed up in the App chat and what reply came back in WeChat:
    - a typed notice with a deadline;
    - a screenshot of a notice;
    - a notice forwarded from a group chat;
    - a merged chat record (合并转发);
    - a voice message, a PDF file, a mini-program card (expected: the "只能处理文字和图片" reply or nothing).
-5. **Confirm the task in the App** and check it is in the task list.
-6. **Disconnect** in Settings, send one more WeChat message, and check it does not show up.
-7. **Tell the agent the results** (shape and outcome only, no private content). They go into the table above as S6-12 to S6-14.
+6. **Confirm the task in the App** and check it is in the task list.
+7. **Disconnect** in Settings, send one more WeChat message, and check it does not show up.
+8. **Tell the agent the results** (shape and outcome only, no private content). They go into the table above as S6-12 to S6-14.
 
 ## Known limits
 

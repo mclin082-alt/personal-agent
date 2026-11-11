@@ -57,6 +57,7 @@ export const testConfig: TestConfig = {
   LLM_MONTHLY_BUDGET_FEN: 300_000,
   // A fixed test-only key (32 zero bytes); never used outside tests.
   CHANNEL_CREDENTIAL_KEY: Buffer.alloc(32).toString('base64'),
+  WECHAT_USER_IDS: 'all',
   PUBLIC_BASE_URL: 'https://app.example.test',
 };
 

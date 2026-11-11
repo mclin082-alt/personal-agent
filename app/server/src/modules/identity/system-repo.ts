@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
-import { invites, passwordResets, sessions, users } from '../../db/schema.ts';
+import { attachments, invites, passwordResets, sessions, users } from '../../db/schema.ts';
 import type { SystemDb } from '../../platform/db-system.ts';
 
 /**
@@ -64,6 +64,11 @@ export interface IdentitySystemRepo {
   listSignupCodes(): Promise<SignupCodeInfo[]>;
   /** Replaces any unused reset for the user. Returns false if no such (non-deleted) user. */
   createReset(loginIdentifier: string, tokenHash: string, expiresAt: Date, now: Date): Promise<boolean>;
+  /**
+   * Deletes the account and, by cascade, everything it owns (ADR 0032). Returns the storage keys
+   * of its uploaded files, which the caller removes from disk, or null if no such account.
+   */
+  deleteAccount(loginIdentifier: string): Promise<{ userId: string; storageKeys: string[] } | null>;
 }
 
 function isUniqueViolation(err: unknown, constraint: string): boolean {
@@ -238,6 +243,24 @@ export function createIdentitySystemRepo(db: SystemDb): IdentitySystemRepo {
           .where(and(eq(passwordResets.userId, userId), isNull(passwordResets.usedAt)));
         await tx.insert(passwordResets).values({ userId, tokenHash, expiresAt, createdAt: now });
         return true;
+      });
+    },
+
+    async deleteAccount(loginIdentifier) {
+      return db.transaction(async (tx) => {
+        const found = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.loginIdentifier, loginIdentifier))
+          .limit(1);
+        const userId = found[0]?.id;
+        if (!userId) return null;
+        const files = await tx
+          .select({ storageKey: attachments.storageKey })
+          .from(attachments)
+          .where(eq(attachments.userId, userId));
+        await tx.delete(users).where(eq(users.id, userId));
+        return { userId, storageKeys: files.map((f) => f.storageKey) };
       });
     },
   };
