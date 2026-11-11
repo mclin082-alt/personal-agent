@@ -955,3 +955,66 @@ button.add {
 .try-text {
   font-size: 0.95rem;
 }
+
+/* Tablet: a wider column; the bottom tab bar stays. */
+@media (min-width: 700px) {
+  .page {
+    max-width: 720px;
+  }
+}
+
+/*
+ * Computer: the signed-in app gets a left sidebar in place of the bottom tab bar and a
+ * wider content column. Pages without the tab bar (sign-in, settings) keep the column.
+ */
+@media (min-width: 960px) {
+  .page:has(.tabbar) {
+    max-width: 1040px;
+    padding: 16px 24px 24px 240px;
+  }
+  .tabbar {
+    left: max(24px, calc(50% - 496px));
+    top: 16px;
+    bottom: auto;
+    transform: none;
+    width: 192px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    border-radius: 20px;
+    box-sizing: border-box;
+  }
+  .tabbar button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 14px;
+    border-radius: 14px;
+    font-size: 0.95rem;
+  }
+  /* The label is the button's accessible name, so the two cannot drift apart. */
+  .tabbar button::after {
+    content: attr(aria-label);
+  }
+  .tab-badge {
+    position: static;
+    order: 2;
+    margin-left: auto;
+  }
+  .header {
+    margin: -16px -24px 12px;
+    padding: 12px 24px 8px;
+    justify-content: flex-end;
+  }
+  .composer {
+    bottom: 16px;
+  }
+  .chat-page {
+    min-height: calc(100vh - 100px);
+  }
+  .bubble {
+    max-width: 72%;
+  }
+}
