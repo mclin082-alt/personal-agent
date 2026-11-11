@@ -11,11 +11,21 @@ export const NOTICE_TASK_TYPES = ['submit', 'attend', 'collect'] as const;
 export const TASK_TYPES = [...NOTICE_TASK_TYPES, 'other'] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 
-const confidence = z.number().min(0).max(1);
+/**
+ * A missing or null score counts as 0 (unsure), so the field is shown for checking. Models often
+ * leave out the score of a field they set to null (e.g. no location); rejecting the whole reply
+ * for that made a correct task fail (2026-11-11 phone test).
+ */
+const confidence = z
+  .number()
+  .min(0)
+  .max(1)
+  .nullish()
+  .transform((v) => v ?? 0);
 const optionalText = (max: number) =>
   z
     .string()
-    .nullable()
+    .nullish()
     .transform((s) => {
       const t = s?.trim() ?? '';
       return t ? t.slice(0, max) : null;
@@ -26,10 +36,16 @@ export const extractionSchema = z.object({
   is_task: z.boolean(),
   /** True when this message answers the open question about the earlier notice in the prompt. */
   answers_previous: z.boolean().optional().default(false),
-  type: z.enum(NOTICE_TASK_TYPES).nullable(),
+  type: z
+    .enum(NOTICE_TASK_TYPES)
+    .nullish()
+    .transform((v) => v ?? null),
   title: optionalText(80),
   /** ISO 8601 with an explicit offset, or null when the notice gives no deadline. */
-  due_at: z.string().nullable(),
+  due_at: z
+    .string()
+    .nullish()
+    .transform((s) => s ?? null),
   /**
    * Start of an appointment that has both a start and an end ("2 点到 2 点半"); due_at is then
    * the end. Null for plain deadlines.
@@ -40,12 +56,15 @@ export const extractionSchema = z.object({
     .transform((s) => s ?? null),
   location: optionalText(120),
   requirements: optionalText(500),
-  confidence: z.object({
-    type: confidence,
-    title: confidence,
-    due_at: confidence,
-    location: confidence,
-  }),
+  confidence: z
+    .object({
+      type: confidence,
+      title: confidence,
+      due_at: confidence,
+      location: confidence,
+    })
+    .nullish()
+    .transform((c) => c ?? { type: 0, title: 0, due_at: 0, location: 0 }),
   /** One short question to the student when something important is missing or unclear. */
   question: optionalText(200),
 });

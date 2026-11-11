@@ -172,7 +172,17 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         });
         const parsed = parse(res);
         if (parsed) return parsed;
-        log.warn({ messageId, attempt }, 'model reply was not usable');
+        // Shape only, never content: which tool, whether there were words, how long the reply was.
+        log.warn(
+          {
+            messageId,
+            attempt,
+            tool: res.toolCalls?.[0]?.name ?? null,
+            hasText: res.text.trim().length > 0,
+            outputTokens: res.outputTokens,
+          },
+          'model reply was not usable',
+        );
       } catch (err) {
         await finishModelCall(scope, opts.appDb, r.usageId, {
           images: req.images?.length ?? 0,

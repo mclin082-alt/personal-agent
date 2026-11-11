@@ -29,6 +29,26 @@ describe('extractionSchema', () => {
     ).toBe(false);
   });
 
+  it('accepts a reply that leaves out optional fields and scores, treating them as unsure', () => {
+    // The shape that failed on the live site (2026-11-11): no location, so no location score.
+    const x = extractionSchema.parse({
+      is_task: true,
+      type: 'attend',
+      title: '和导师 coffee chat',
+      due_at: '2026-11-12T14:30:00+08:00',
+      start_at: '2026-11-12T14:00:00+08:00',
+      location: null,
+      confidence: { type: 0.9, title: 0.9, due_at: 0.95, location: null },
+    });
+    expect(x.confidence.location).toBe(0);
+    expect(x.requirements).toBeNull();
+    expect(x.question).toBeNull();
+    const bare = extractionSchema.parse({ is_task: true, title: '交报告' });
+    expect(bare.type).toBeNull();
+    expect(bare.due_at).toBeNull();
+    expect(bare.confidence).toEqual({ type: 0, title: 0, due_at: 0, location: 0 });
+  });
+
   it('trims text and turns blanks into null', () => {
     const x = extractionSchema.parse({ ...good, title: '  ', location: ' 教学楼 A101 ' });
     expect(x.title).toBeNull();
