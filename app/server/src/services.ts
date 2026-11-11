@@ -1,6 +1,7 @@
 import { DEFAULT_RUN_LIMITS, type RunLimits } from '@pa/domain';
 import type { Logger } from 'pino';
 import { type Agent, createAgent } from './modules/agent/index.ts';
+import { type Artifacts, createArtifacts } from './modules/artifacts/index.ts';
 import {
   type Channels,
   type ChannelsSystemRepo,
@@ -22,6 +23,7 @@ import { createMemory, type Memory } from './modules/memory/index.ts';
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import {
   createChatAgentHost,
+  createDocumentWriter,
   createUnderstanding,
   type Understanding,
 } from './modules/understanding/index.ts';
@@ -66,6 +68,9 @@ export type ServiceConfig = Pick<
   readonly AGENT_RUNTIME_USER_IDS?: readonly string[] | undefined;
   readonly CHANNEL_CREDENTIAL_KEY?: string | undefined;
   readonly PUBLIC_BASE_URL?: string | undefined;
+  readonly DOCUMENTS_ENABLED?: boolean | undefined;
+  readonly DOCUMENT_MAX_OUTPUT_TOKENS?: number | undefined;
+  readonly DOCUMENT_TIMEOUT_MS?: number | undefined;
 };
 
 export interface ServiceDeps {
@@ -106,6 +111,7 @@ export interface Services {
   /** WeChat channel (ADR 0031); off without CHANNEL_CREDENTIAL_KEY. */
   readonly channels: Channels;
   readonly channelsSystemRepo: ChannelsSystemRepo;
+  readonly artifacts: Artifacts;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -115,13 +121,13 @@ export function createServices(deps: ServiceDeps): Services {
   const { config } = deps;
   const now = deps.now ?? (() => new Date());
   const timeOpt = deps.now ? { now: deps.now } : {};
-  const client = (model: string) =>
+  const client = (model: string, timeoutMs = config.MODEL_TIMEOUT_MS) =>
     config.MODEL_API_KEY
       ? createOpenAiCompatibleClient({
           baseUrl: config.MODEL_BASE_URL,
           apiKey: config.MODEL_API_KEY,
           model,
-          timeoutMs: config.MODEL_TIMEOUT_MS,
+          timeoutMs,
           ...(config.MODEL_EXTRA_BODY ? { extraBody: config.MODEL_EXTRA_BODY } : {}),
         })
       : null;
@@ -143,7 +149,8 @@ export function createServices(deps: ServiceDeps): Services {
     ...(deps.rateLimits ? { rateLimits: deps.rateLimits } : {}),
   });
   const tasks = createTasks({ appDb: deps.appDb, ...timeOpt });
-  const inbox = createInbox({ appDb: deps.appDb, tasks, jobs: deps.jobs, storage, ...timeOpt });
+  const artifacts = createArtifacts({ appDb: deps.appDb, ...timeOpt });
+  const inbox = createInbox({ appDb: deps.appDb, tasks, artifacts, jobs: deps.jobs, storage, ...timeOpt });
   const luckinClient =
     deps.luckinClient !== undefined
       ? deps.luckinClient
@@ -180,6 +187,25 @@ export function createServices(deps: ServiceDeps): Services {
     inputFenPerMTok: config.MODEL_PRICE_INPUT_FEN_PER_MTOK,
     outputFenPerMTok: config.MODEL_PRICE_OUTPUT_FEN_PER_MTOK,
   };
+  // Libraries documents: the writing call uses the text model with a longer timeout (tests: `llm`).
+  const writerLlm =
+    deps.llm !== undefined ? deps.llm : client(config.MODEL_NAME, config.DOCUMENT_TIMEOUT_MS ?? 120_000);
+  const documents =
+    writerLlm && config.DOCUMENTS_ENABLED !== false
+      ? createDocumentWriter({
+          appDb: deps.appDb,
+          llm: writerLlm,
+          artifacts,
+          webSearch,
+          webSearchDailyLimit,
+          webSearchCostFen,
+          limits,
+          pricing,
+          maxOutputTokens: config.DOCUMENT_MAX_OUTPUT_TOKENS ?? 3000,
+          log: deps.log,
+          now,
+        })
+      : null;
   // The brain is generic; the chat's tools are handed in as its first hands (ADR 0028).
   const agent = llm
     ? createAgent({
@@ -196,6 +222,7 @@ export function createServices(deps: ServiceDeps): Services {
           webSearchCostFen,
           luckin,
           memory,
+          documents,
           limits,
           log: deps.log,
         }),
@@ -226,6 +253,7 @@ export function createServices(deps: ServiceDeps): Services {
     maxOutputTokens: config.MODEL_MAX_OUTPUT_TOKENS,
     agent,
     agentUserIds: new Set(config.AGENT_RUNTIME_USER_IDS ?? []),
+    documents,
     log: deps.log,
     ...timeOpt,
   });
@@ -248,6 +276,7 @@ export function createServices(deps: ServiceDeps): Services {
     memory,
     channels,
     channelsSystemRepo: createChannelsSystemRepo(deps.systemDb),
+    artifacts,
     limits,
     appDb: deps.appDb,
     now,

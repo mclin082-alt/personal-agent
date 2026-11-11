@@ -63,6 +63,9 @@ describe('PostgreSQL row-level security', () => {
       await dbs.owner.db.execute(sql`
         insert into memories (user_id, name, body, data) values (${u}, 'coffee', 'fixture', '{}')`);
       await dbs.owner.db.execute(sql`
+        insert into artifacts (user_id, message_id, kind, title, body, sources)
+        values (${u}, ${messageId}, 'report', 'fixture', 'fixture', '[]')`);
+      await dbs.owner.db.execute(sql`
         insert into goals (user_id, message_id, plan, status) values (${u}, ${messageId}, '{}', 'proposed')`);
       const run = await dbs.owner.db.execute<{ id: string }>(sql`
         insert into agent_runs (user_id, trigger, message_id, status)
@@ -85,6 +88,7 @@ describe('PostgreSQL row-level security', () => {
       expect.arrayContaining([
         'agent_events',
         'agent_runs',
+        'artifacts',
         'attachments',
         'channel_connections',
         'goals',

@@ -6,8 +6,9 @@ import { ChatIcon, GoalsIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } fr
 import { AuthPage } from './pages/AuthPage.tsx';
 import { ChatPage } from './pages/ChatPage.tsx';
 import { GoalsPage } from './pages/GoalsPage.tsx';
+import { LibrariesPage } from './pages/LibrariesPage.tsx';
 import { ResetPage } from './pages/ResetPage.tsx';
-import { IdeasPage, LibrariesPage } from './pages/SamplePages.tsx';
+import { IdeasPage } from './pages/SamplePages.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 
@@ -148,7 +149,15 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
             }}
           />
         )}
-        {tab === 'libraries' && <LibrariesPage />}
+        {tab === 'libraries' && (
+          <LibrariesPage
+            version={version}
+            onTry={(text) => {
+              setChatDraft({ text, at: Date.now() });
+              setTab('chat');
+            }}
+          />
+        )}
         {tab === 'chat' && <ChatPage onChanged={reload} draft={chatDraft} />}
       </div>
       <div className="tabbar" role="tablist">

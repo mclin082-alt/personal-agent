@@ -1,6 +1,6 @@
 /**
- * Ideas and Libraries tabs (docs/design/ui-muse-style.md). Nothing is generated yet, so each
- * tab shows labelled sample cards that explain what it is for. They are examples, never agent output.
+ * Ideas tab (docs/design/ui-muse-style.md): prompts that work today, then labelled sample cards
+ * for proactive offers, which are examples, never agent output. Libraries is in LibrariesPage.tsx.
  */
 function Sample({ title, body, meta }: { title: string; body: string; meta?: string }) {
   return (
@@ -28,6 +28,7 @@ const TRY_PROMPTS: readonly { label: string; text: string }[] = [
   { label: '定一个目标', text: '这个月想每周跑步 3 次，每次 30 分钟' },
   { label: '查天气', text: '明天上海要带伞吗' },
   { label: '联网搜索', text: '今年下半年英语四六级考试是哪天' },
+  { label: '写一份调研报告', text: '帮我调研一下今年英语六级怎么备考，整理成一份报告' },
 ];
 
 export function IdeasPage({ onTry }: { onTry: (text: string) => void }) {
@@ -55,20 +56,6 @@ export function IdeasPage({ onTry }: { onTry: (text: string) => void }) {
           body="助理发现冲突后，问你要不要调整提醒。"
         />
         <Sample title="四六级报名下周开始，要帮你记下来吗？" body="来自校园日历的常见事项。" />
-      </ul>
-    </section>
-  );
-}
-
-export function LibrariesPage() {
-  return (
-    <section>
-      <h2 className="page-title">Libraries</h2>
-      <p className="muted small">助理整理好的成果会存放在这里。下面是示例。</p>
-      <ul className="list-plain">
-        <Sample title="本学期截止时间汇总" body="把所有通知里的截止时间排成一张表。" meta="DOCX" />
-        <Sample title="选课通知摘要" body="要求、时间、地点一页看完。" meta="NOTE" />
-        <Sample title="材料清单：奖学金申请" body="要交的材料和每项的状态。" meta="CHECKLIST" />
       </ul>
     </section>
   );

@@ -14,8 +14,10 @@ import {
   type WeatherArgs,
   type WebSearchArgs,
   type WebSearchResult,
+  type WriteDocumentArgs,
   weatherArgsSchema,
   webSearchArgsSchema,
+  writeDocumentArgsSchema,
 } from '@pa/domain';
 import type { LlmResponse, ToolDefinition } from '../../platform/llm.ts';
 import { parseJsonReply } from './prompt.ts';
@@ -203,10 +205,41 @@ export const WEB_SEARCH_PROMPT_ADDITION = `
 Extra tool:
 - web_search: the student asks about something outside the app that needs current or factual information (news, exam or holiday dates, rules, events, "what is ..."). Never answer such questions from memory; search. Not for the student's own tasks (find_my_tasks) or the weather (get_weather). Do not put names, phone numbers, student numbers or other personal details into the query. When you list what you can do, also say you can search the web.`;
 
+/** Libraries: a document (report, plan, summary) saved as an artifact the student can download. */
+export const WRITE_DOCUMENT_TOOL: ToolDefinition = {
+  name: 'write_document',
+  description:
+    'Write a document for the student and save it to their Libraries tab, downloadable as Word or PDF: a short research report, study plan, summary, checklist or guide.',
+  parameters: {
+    type: 'object',
+    properties: {
+      title: { type: 'string', description: 'short document title, e.g. 2026 年下半年英语六级备考指南' },
+      request: {
+        type: 'string',
+        description:
+          "what the document should cover: the question, the student's situation and any details from the conversation",
+      },
+      search_query: {
+        ...nullableString,
+        description:
+          'a web search query to research the topic first, when it needs current or factual information; null otherwise',
+      },
+    },
+    required: ['title', 'request', 'search_query'],
+  },
+};
+
+export const WRITE_DOCUMENT_PROMPT_ADDITION = `
+
+Extra tool:
+- write_document: the student asks for a document, report, write-up, plan, guide, summary or checklist ("帮我写一份…", "整理一份…报告", "做个调研", "出一份计划"), or a question that needs a longer researched answer than a chat reply. Fill in a title and the request with all relevant details from the conversation. Set search_query when the topic needs current or factual information (dates, rules, prices, news). The app writes the document and shows a card; do not write the document yourself.`;
+
 /** The tool list and system prompt for one student. */
 export function chatToolsFor(o: {
   readonly luckin: boolean;
   readonly webSearch: boolean;
+  /** Libraries documents (write_document). */
+  readonly documents?: boolean;
   /** Text of the memory files matched to the offered tools (LK01-E03); appended as data. */
   readonly memoryContext?: string;
 }): {
@@ -218,6 +251,10 @@ export function chatToolsFor(o: {
   if (o.webSearch) {
     tools.push(WEB_SEARCH_TOOL);
     system += WEB_SEARCH_PROMPT_ADDITION;
+  }
+  if (o.documents) {
+    tools.push(WRITE_DOCUMENT_TOOL);
+    system += WRITE_DOCUMENT_PROMPT_ADDITION;
   }
   if (o.luckin) {
     tools.push(LUCKIN_TOOL);
@@ -234,6 +271,7 @@ export type ToolsOutcome =
   | { readonly kind: 'get_weather'; readonly args: WeatherArgs }
   | { readonly kind: 'order_luckin'; readonly args: OrderLuckinArgs }
   | { readonly kind: 'web_search'; readonly args: WebSearchArgs }
+  | { readonly kind: 'write_document'; readonly args: WriteDocumentArgs }
   | { readonly kind: 'words'; readonly text: string };
 
 /** Validates the model's reply; null when it is unusable (unknown tool, bad arguments, empty). */
@@ -277,6 +315,10 @@ export function parseToolsReply(res: LlmResponse): ToolsOutcome | null {
     case 'web_search': {
       const r = webSearchArgsSchema.safeParse(args);
       return r.success ? { kind: 'web_search', args: r.data } : null;
+    }
+    case 'write_document': {
+      const r = writeDocumentArgsSchema.safeParse(args);
+      return r.success ? { kind: 'write_document', args: r.data } : null;
     }
     default:
       return null;

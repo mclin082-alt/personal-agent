@@ -52,6 +52,7 @@ import type { Memory } from '../memory/index.ts';
 import type { Tasks } from '../tasks/index.ts';
 import type { Weather } from '../weather/index.ts';
 import type { WebSearch } from '../websearch/index.ts';
+import { DOCUMENT_FAILED_REPLY, type DocumentWriter, documentReply } from './document.ts';
 import { buildModelInput, type ModelInput } from './input.ts';
 import { EXTRACTION_SYSTEM_PROMPT, parseJsonReply } from './prompt.ts';
 import {
@@ -107,6 +108,8 @@ export interface UnderstandingOptions {
    */
   readonly agent?: Pick<Agent, 'startForMessage'> | null;
   readonly agentUserIds?: ReadonlySet<string>;
+  /** Libraries documents (write_document); null means the tool is not offered. */
+  readonly documents?: DocumentWriter | null;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
   readonly now?: () => Date;
 }
@@ -120,6 +123,8 @@ export type ProcessOutcome =
   | 'not_task'
   | 'answer'
   | 'proposal'
+  /** A document was written and saved to the Libraries tab. */
+  | 'document'
   /** Handed to the agent runtime, which replies and finishes the message when its run ends. */
   | 'agent';
 
@@ -216,7 +221,12 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
     const memoryNames = luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [];
     const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
-    const { tools, system } = chatToolsFor({ luckin, webSearch: opts.webSearch !== null, memoryContext });
+    const { tools, system } = chatToolsFor({
+      luckin,
+      webSearch: opts.webSearch !== null,
+      documents: Boolean(opts.documents),
+      memoryContext,
+    });
     return callModel<ToolsOutcome>(
       scope,
       llm,
@@ -322,6 +332,22 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
                 ? LUCKIN_NOT_ENABLED_REPLY
                 : LUCKIN_UNAVAILABLE_REPLY,
         );
+      }
+      case 'write_document': {
+        // Saves the student's own document (Libraries); deletable, nothing outside the app changes.
+        if (!opts.documents) return answer(DOCUMENT_FAILED_REPLY);
+        const r = await opts.documents.write(scope, {
+          messageId,
+          args: chosen.args,
+          at,
+          timeIso: shanghaiIso(at),
+        });
+        if (r.kind === 'limited')
+          return limitedOutcome(scope, messageId, { limited: r.limit, resetsAt: r.resetsAt });
+        if (r.kind === 'failed') return answer(DOCUMENT_FAILED_REPLY);
+        await inbox.reply(scope, documentReply(r.artifact.title, r.searched), null, r.artifact.id);
+        await inbox.finish(scope, messageId, 'processed');
+        return 'document';
       }
       case 'propose_goal': {
         // Creates no task: saves the plan as a card the student confirms (ADR 0024).

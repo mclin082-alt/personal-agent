@@ -2,6 +2,7 @@ import cookie from '@fastify/cookie';
 import multipart from '@fastify/multipart';
 import { MAX_ATTACHMENTS, MAX_FILE_BYTES } from '@pa/domain';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { registerArtifactRoutes } from './modules/artifacts/index.ts';
 import { registerChannelRoutes } from './modules/channels/index.ts';
 import { registerIdentityRoutes } from './modules/identity/index.ts';
 import { registerInboxRoutes } from './modules/inbox/index.ts';
@@ -72,6 +73,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       registerLuckinRoutes(api, { luckin, identity });
       registerChannelRoutes(api, { channels: deps.services.channels, identity });
       registerMemoryRoutes(api, { memory: deps.services.memory, identity });
+      registerArtifactRoutes(api, { artifacts: deps.services.artifacts, identity });
       registerTaskRoutes(api, { tasks, identity, appDb: deps.services.appDb, now });
       registerUsageRoutes(api, { identity, appDb: deps.services.appDb, limits, now });
     },

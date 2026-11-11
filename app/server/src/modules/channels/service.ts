@@ -271,10 +271,13 @@ export function createChannels(opts: ChannelsOptions): Channels {
       } catch {
         return false;
       }
-      // A proposal takes effect only when confirmed in the App (ADR 0031, PRD F05).
-      const text = message.proposalId
-        ? `${message.text}\n\n打开 App 确认或修改：${opts.publicBaseUrl}`
-        : message.text;
+      // A proposal takes effect only when confirmed in the App (ADR 0031, PRD F05); a document is read there.
+      const pointer = message.proposalId
+        ? `\n\n打开 App 确认或修改：${opts.publicBaseUrl}`
+        : message.artifactId
+          ? `\n\n打开 App 查看文档：${opts.publicBaseUrl}`
+          : '';
+      const text = message.text + pointer;
       await client.sendText(cred, row.externalUserRef, context, text);
       return true;
     },

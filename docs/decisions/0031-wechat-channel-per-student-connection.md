@@ -40,7 +40,7 @@ Related: [ADR 0010](0010-wechat-as-one-channel.md) (WeChat is one input channel)
 
 ## Evidence
 
-- `pnpm check` passes (2026-11-11): 24 server test files, 187 tests. `test/wechat.test.ts` (14 tests) covers connect, verification digits, receive, reply, images, redelivery, strangers, expiry, disconnect, two-student isolation and the off switch, **against a scripted WeChat**.
+- `pnpm check` passes (2026-11-11): 25 server test files, 192 tests (after merging main). `test/wechat.test.ts` (14 tests) covers connect, verification digits, receive, reply, images, redelivery, strangers, expiry, disconnect, two-student isolation and the off switch, **against a scripted WeChat**.
 - One real call: from the development container the real WeChat endpoint returned a QR code for our request and the Settings page showed it (2026-11-11).
 - **Not proven:** a real scan, a real inbound message, a real reply, real image download, how long a login lasts, behaviour on the Hong Kong host. See the [S6 record](../delivery/stage1-s6.md).
 

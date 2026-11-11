@@ -77,6 +77,7 @@ describe('chat tools', () => {
       'propose_goal',
       'find_my_tasks',
       'get_weather',
+      'write_document',
     ]);
     expect(call?.user).toContain('<message>\n你好\n</message>');
   });

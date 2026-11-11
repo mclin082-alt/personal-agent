@@ -2,7 +2,7 @@
 
 > Language: English.
 
-**中文摘要：** 微信接入的代码和网页入口已完成，本地 187 个测试通过，并且真实微信服务器给我们返回了二维码。还没有用真实微信号扫码、收消息、收回复。你要做的在下面「Owner steps」：给服务器加一把密钥并更新，然后用自己的微信扫码发几条消息，把结果告诉我。
+**中文摘要：** 微信接入的代码和网页入口已完成，本地 192 个测试通过，并且真实微信服务器给我们返回了二维码。还没有用真实微信号扫码、收消息、收回复。你要做的在下面「Owner steps」：给服务器加一把密钥并更新，然后用自己的微信扫码发几条消息，把结果告诉我。
 
 Date: 2026-11-11. Status: **built, tested against a scripted WeChat; real-account test not run.** Requirements: F03, F10. Decision: [ADR 0031](../decisions/0031-wechat-channel-per-student-connection.md). Protocol: [research note](../research/wechat-ai-channel-protocol.md).
 
@@ -34,7 +34,7 @@ Date: 2026-11-11. Status: **built, tested against a scripted WeChat; real-accoun
 | S6-13 | Which shapes arrive: forwarded group notice, merged chat record, mini-program card, PDF, voice | **Not run** |
 | S6-14 | Works from the Hong Kong host; how long a login lasts | **Not run** |
 
-`pnpm check` on 2026-11-11: lint, typecheck, module boundaries pass; 90 domain tests and 187 server tests pass.
+`pnpm check` on 2026-11-11: lint, typecheck, module boundaries pass; 97 domain tests and 192 server tests pass (after merging main).
 
 ## Owner steps
 
@@ -44,7 +44,7 @@ Run on the host, in the deploy folder. **None of this has been run on the host.*
    ```bash
    echo "CHANNEL_CREDENTIAL_KEY=$(openssl rand -base64 32)" >> deploy/.env
    ```
-2. **Update the host** as in [stage1-s7a.md](stage1-s7a.md) "Updating the running host". The update applies migration 0010. Keep exactly one `worker` container.
+2. **Update the host** as in [stage1-s7a.md](stage1-s7a.md) "Updating the running host". The update applies migration 0011. Keep exactly one `worker` container.
 3. **Connect:** on a computer, open the site, Settings → Connectors → WeChat → 连接, and scan with your WeChat. If WeChat says an existing AI assistant will be replaced, decide whether that is acceptable for this account before confirming.
 4. **Send from WeChat to the AI contact, one at a time,** and note for each whether it showed up in the App chat and what reply came back in WeChat:
    - a typed notice with a deadline;

@@ -88,6 +88,6 @@ export async function openTestDatabases(): Promise<TestDatabases> {
 /** Removes all user data and invites (as owner). */
 export async function resetUserData(owner: Database<Db>): Promise<void> {
   await owner.db.execute(
-    sql`truncate users, sessions, password_resets, invites, messages, attachments, tasks, task_proposals, task_events, llm_usage, luckin_orders, goals, memories, agent_runs, agent_events, channel_connections cascade`,
+    sql`truncate users, sessions, password_resets, invites, messages, attachments, tasks, task_proposals, task_events, llm_usage, luckin_orders, goals, memories, agent_runs, agent_events, artifacts, channel_connections cascade`,
   );
 }

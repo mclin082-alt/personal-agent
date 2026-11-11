@@ -19,6 +19,7 @@ import {
   taskErrorText,
   uploadMessage,
 } from '../api/tasks.ts';
+import { ArtifactCard } from './Artifacts.tsx';
 import { ChatComposer } from './ChatComposer.tsx';
 import { GoalCard } from './GoalCard.tsx';
 import { LuckinCard } from './LuckinCard.tsx';
@@ -107,7 +108,7 @@ export function ChatPage({
         {messages.length === 0 && (
           <p className="muted">
             把收到的通知粘贴到这里，我会整理成任务。也可以直接说：明天下午 2 点到 2 点半 coffee
-            chat、这个月想增重 1 公斤、今天有什么事。
+            chat、这个月想增重 1 公斤、今天有什么事、帮我写一份六级备考调研报告。
           </p>
         )}
         {messages.map((m, i) => {
@@ -179,6 +180,7 @@ function Bubble({
         </button>
       )}
       {m.proposal && <ProposalCard p={m.proposal} act={act} />}
+      {m.artifact && <ArtifactCard a={m.artifact} onDeleted={() => void act(async () => undefined)} />}
       {children}
     </div>
   );

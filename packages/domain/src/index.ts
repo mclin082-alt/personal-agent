@@ -3,6 +3,7 @@ export * from './api/auth.ts';
 export * from './api/channels.ts';
 export * from './api/system.ts';
 export * from './api/tasks.ts';
+export * from './artifacts.ts';
 export * from './attachments.ts';
 export * from './chat-tools.ts';
 export * from './dashboard.ts';
