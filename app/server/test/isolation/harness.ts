@@ -3,8 +3,13 @@ import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, routesOf } from '../../src/app.ts';
 import { AGENT_STEP_QUEUE, handleAgentStepJob } from '../../src/modules/agent/index.ts';
+import type { WechatClient } from '../../src/modules/channels/index.ts';
 import { createIdentitySystemRepo, createInviteCodes } from '../../src/modules/identity/index.ts';
-import { UNDERSTANDING_QUEUE } from '../../src/modules/inbox/index.ts';
+import {
+  CHANNEL_DELIVER_QUEUE,
+  type ChannelDeliverJob,
+  UNDERSTANDING_QUEUE,
+} from '../../src/modules/inbox/index.ts';
 import type { LuckinClient } from '../../src/modules/luckin/index.ts';
 import { handleUnderstandingJob } from '../../src/modules/understanding/index.ts';
 import type { Weather } from '../../src/modules/weather/index.ts';
@@ -13,6 +18,7 @@ import type { AppDb, Db } from '../../src/platform/db.ts';
 import type { JobSender } from '../../src/platform/jobs.ts';
 import type { LlmClient } from '../../src/platform/llm.ts';
 import type { BudgetGuard } from '../../src/platform/llm-budget.ts';
+import { unsafeCreateUserScope } from '../../src/platform/scope.ts';
 import { createServices } from '../../src/services.ts';
 import { type TestConfig, type TestDatabases, testConfig } from '../db.ts';
 
@@ -41,6 +47,8 @@ export interface TestStackOptions {
   readonly webSearch?: WebSearch | null;
   /** Scripted Luckin client; tests default to none so they never reach the network. */
   readonly luckinClient?: LuckinClient | null;
+  /** Scripted WeChat client; tests default to one that fails, so they never reach the network. */
+  readonly wechatClient?: WechatClient;
   /** Caps for one agent run (ADR 0028). */
   readonly runLimits?: RunLimits;
 }
@@ -72,6 +80,7 @@ export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {
     ...(o.weather !== undefined ? { weather: o.weather } : { weather: null }),
     webSearch: o.webSearch ?? null,
     luckinClient: o.luckinClient ?? null,
+    wechatClient: o.wechatClient ?? offlineWechat,
     ...(o.now ? { now: o.now } : {}),
     ...(o.runLimits ? { runLimits: o.runLimits } : {}),
   });
@@ -82,6 +91,10 @@ export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {
       const job = sent.shift() as SentJob;
       if (job.name === UNDERSTANDING_QUEUE) await handleUnderstandingJob(services.understanding, job.data);
       if (job.name === AGENT_STEP_QUEUE && services.agent) await handleAgentStepJob(services.agent, job.data);
+      if (job.name === CHANNEL_DELIVER_QUEUE) {
+        const { userId, messageId } = job.data as ChannelDeliverJob;
+        await services.channels.deliver(unsafeCreateUserScope(userId), messageId);
+      }
     }
   };
   return { app, services, sent, drain };
@@ -90,6 +103,17 @@ export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {
 export async function buildTestApp(dbs: TestDatabases, o: TestStackOptions = {}) {
   return (await buildTestStack(dbs, o)).app;
 }
+
+const offline = async (): Promise<never> => {
+  throw new Error('no WeChat in this test');
+};
+const offlineWechat: WechatClient = {
+  startLogin: offline,
+  pollLogin: offline,
+  getUpdates: offline,
+  sendText: offline,
+  downloadImage: offline,
+};
 
 export const silentLog = { info: () => undefined, warn: () => undefined, error: () => undefined };
 

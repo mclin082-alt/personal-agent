@@ -2,6 +2,15 @@ import { DEFAULT_RUN_LIMITS, type RunLimits } from '@pa/domain';
 import type { Logger } from 'pino';
 import { type Agent, createAgent } from './modules/agent/index.ts';
 import {
+  type Channels,
+  type ChannelsSystemRepo,
+  createChannels,
+  createChannelsSystemRepo,
+  createSealer,
+  createWechatClient,
+  type WechatClient,
+} from './modules/channels/index.ts';
+import {
   createIdentity,
   createIdentitySystemRepo,
   type Identity,
@@ -55,6 +64,8 @@ export type ServiceConfig = Pick<
   readonly LUCKIN_USER_IDS?: readonly string[] | undefined;
   readonly LUCKIN_LOCATION?: { readonly longitude: number; readonly latitude: number } | undefined;
   readonly AGENT_RUNTIME_USER_IDS?: readonly string[] | undefined;
+  readonly CHANNEL_CREDENTIAL_KEY?: string | undefined;
+  readonly PUBLIC_BASE_URL?: string | undefined;
 };
 
 export interface ServiceDeps {
@@ -74,6 +85,8 @@ export interface ServiceDeps {
   readonly webSearch?: WebSearch | null;
   /** Tests pass a scripted Luckin client; otherwise built from LUCKIN_* config (null without a token). */
   readonly luckinClient?: LuckinClient | null;
+  /** Tests pass a scripted WeChat client; production talks to WeChat's AI-contact channel. */
+  readonly wechatClient?: WechatClient;
   readonly budget?: BudgetGuard;
   readonly now?: () => Date;
   readonly rateLimits?: IdentityRateLimits;
@@ -90,6 +103,9 @@ export interface Services {
   readonly agent: Agent | null;
   readonly luckin: Luckin;
   readonly memory: Memory;
+  /** WeChat channel (ADR 0031); off without CHANNEL_CREDENTIAL_KEY. */
+  readonly channels: Channels;
+  readonly channelsSystemRepo: ChannelsSystemRepo;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -213,5 +229,27 @@ export function createServices(deps: ServiceDeps): Services {
     log: deps.log,
     ...timeOpt,
   });
-  return { identity, inbox, tasks, understanding, agent, luckin, memory, limits, appDb: deps.appDb, now };
+  const channels = createChannels({
+    appDb: deps.appDb,
+    inbox,
+    sealer: config.CHANNEL_CREDENTIAL_KEY ? createSealer(config.CHANNEL_CREDENTIAL_KEY) : null,
+    client: deps.wechatClient ?? createWechatClient(),
+    publicBaseUrl: config.PUBLIC_BASE_URL ?? 'http://localhost:5173',
+    log: deps.log,
+    ...timeOpt,
+  });
+  return {
+    identity,
+    inbox,
+    tasks,
+    understanding,
+    agent,
+    luckin,
+    memory,
+    channels,
+    channelsSystemRepo: createChannelsSystemRepo(deps.systemDb),
+    limits,
+    appDb: deps.appDb,
+    now,
+  };
 }

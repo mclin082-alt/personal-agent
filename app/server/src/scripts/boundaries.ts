@@ -34,7 +34,10 @@ export const SYSTEM_DB_ALLOWLIST: Readonly<Record<string, string>> = {
     'pre-session paths: login lookup, invite registration, session lookup, password reset; admin CLI',
   [`${SERVER_SRC}/scripts/admin.ts`]: 'admin CLI: invite codes, reset links, usage report',
   [`${SERVER_SRC}/main-worker.ts`]: 'wiring: creates the pa_system pool for the budget breaker',
-  [`${SERVER_SRC}/services.ts`]: 'wiring: hands the handle to the identity repo and the budget breaker only',
+  [`${SERVER_SRC}/services.ts`]:
+    'wiring: hands the handle to the identity repo, the budget breaker and the channels system repo only',
+  [`${SERVER_SRC}/modules/channels/system-repo.ts`]:
+    'worker receive loops: lists the ids of live WeChat connections across students (ADR 0031)',
   [`${SERVER_SRC}/platform/llm-budget.ts`]:
     'global monthly budget breaker: sums llm_usage across students (ADR 0014)',
 };

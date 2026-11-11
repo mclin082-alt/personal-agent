@@ -124,6 +124,8 @@ export const messages = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     direction: text('direction', { enum: ['in', 'out'] }).notNull(),
     channel: text('channel', { enum: ['webapp', 'wechat'] }).notNull(),
+    /** The channel's own message id (WeChat); a redelivered message is stored once. */
+    externalMessageId: text('external_message_id'),
     /** sha256 of the normalized text; inbound only (message-level dedup, F06). */
     contentHash: text('content_hash'),
     text: text('text').notNull(),
@@ -138,6 +140,42 @@ export const messages = pgTable(
   (t) => [
     index('messages_user_created_idx').on(t.userId, t.createdAt),
     index('messages_user_hash_idx').on(t.userId, t.contentHash),
+    uniqueIndex('messages_user_external_idx').on(t.userId, t.channel, t.externalMessageId),
+  ],
+);
+
+/**
+ * A student's connection to an outside channel (WeChat; PRD F03, ADR 0031). The credential is
+ * the login the channel issued when the student scanned the QR code: stored only as ciphertext,
+ * opened only inside the channels module, never logged and never shown to the model.
+ */
+export const channelConnections = pgTable(
+  'channel_connections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    channel: text('channel', { enum: ['wechat'] }).notNull(),
+    /** active → expired (the channel ended it) | disconnected (the student ended it). */
+    status: text('status', { enum: ['active', 'expired', 'disconnected'] }).notNull(),
+    credentialCiphertext: text('credential_ciphertext'),
+    /** The channel's id for this connection (not a secret; for support and dedup). */
+    externalAccountRef: text('external_account_ref').notNull(),
+    /** The channel's id of the person who scanned; only their messages are accepted. */
+    externalUserRef: text('external_user_ref').notNull(),
+    /** Where the receive loop continues after a restart. */
+    syncCursor: text('sync_cursor'),
+    /** Needed to answer the latest message; encrypted like the credential. */
+    replyContextCiphertext: text('reply_context_ciphertext'),
+    connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
+    lastInboundAt: timestamp('last_inbound_at', { withTimezone: true }),
+    disconnectedAt: timestamp('disconnected_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('channel_connections_user_idx').on(t.userId, t.connectedAt),
+    // One live connection per student and channel.
+    uniqueIndex('channel_connections_active_idx').on(t.userId, t.channel).where(sql`${t.status} = 'active'`),
   ],
 );
 

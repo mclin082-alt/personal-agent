@@ -2,6 +2,9 @@
 export { registerInboxRoutes } from './routes.ts';
 export type { StoredAttachment } from './service.ts';
 export {
+  CHANNEL_DELIVER_QUEUE,
+  type ChannelDeliverJob,
+  type ChannelOrigin,
   contentHash,
   createInbox,
   type Inbox,

@@ -30,6 +30,37 @@ export async function findRecentInboundByHash(
   return rows[0] ?? null;
 }
 
+export async function findByExternalId(
+  scope: UserScope,
+  tx: Tx,
+  channel: MessageRow['channel'],
+  externalMessageId: string,
+): Promise<MessageRow | null> {
+  const rows = await tx
+    .select()
+    .from(messages)
+    .where(
+      and(
+        eq(messages.userId, scope.userId),
+        eq(messages.channel, channel),
+        eq(messages.externalMessageId, externalMessageId),
+      ),
+    )
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** The student's most recent message; a reply goes out through its channel. */
+export async function latestInbound(scope: UserScope, tx: Tx): Promise<MessageRow | null> {
+  const rows = await tx
+    .select()
+    .from(messages)
+    .where(and(eq(messages.userId, scope.userId), eq(messages.direction, 'in')))
+    .orderBy(desc(messages.seq))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
 export async function insertMessage(
   scope: UserScope,
   tx: Tx,

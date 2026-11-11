@@ -10,6 +10,22 @@ import type { PreparedFile } from './uploads.ts';
 
 export const UNDERSTANDING_QUEUE = 'understanding-process';
 
+/** Replies to a message that came in through an outside channel are sent from this queue. */
+export const CHANNEL_DELIVER_QUEUE = 'channel-deliver';
+
+export interface ChannelDeliverJob {
+  readonly userId: string;
+  /** The stored reply (direction out) to send. */
+  readonly messageId: string;
+}
+
+/** Where an inbound message came from when it was not typed in the App (ADR 0031). */
+export interface ChannelOrigin {
+  readonly channel: 'wechat';
+  /** The channel's own id for the message; the same id is stored once. */
+  readonly externalMessageId: string;
+}
+
 /** Job payload: ids only, never message text (architecture §3). */
 export interface UnderstandingJob {
   readonly userId: string;
@@ -34,9 +50,15 @@ export interface Inbox {
     scope: UserScope,
     text: string,
     files?: readonly PreparedFile[],
-  ): Promise<{ message: MessageView; duplicate: boolean }>;
+    origin?: ChannelOrigin,
+  ): Promise<{ message: MessageView; duplicate: boolean; redelivered?: boolean }>;
   /** An attachment and its bytes, only if it belongs to the scoped student. */
   readAttachment(scope: UserScope, attachmentId: string): Promise<StoredAttachment | null>;
+  /**
+   * Stores a reply. It goes out through the channel the student used last: a reply to a WeChat
+   * message is also queued for delivery to WeChat (architecture §8).
+   */
+  reply(scope: UserScope, text: string, proposalId: string | null): Promise<void>;
   /** All attachments of a message with their bytes, in upload order (for understanding). */
   messageAttachments(scope: UserScope, messageId: string): Promise<StoredAttachment[]>;
   reprocess(scope: UserScope, messageId: string): Promise<boolean>;
@@ -49,7 +71,6 @@ export interface Inbox {
     messageId: string,
     status: Exclude<InboundStatus, 'received' | 'processing'>,
   ): Promise<void>;
-  reply(scope: UserScope, text: string, proposalId: string | null): Promise<void>;
 }
 
 /** Dedup hash over the normalized text and the files' content hashes, in order. */
@@ -100,7 +121,19 @@ export function createInbox(opts: {
   }
 
   return {
-    async send(scope, text, files = []) {
+    async send(scope, text, files = [], origin) {
+      if (origin) {
+        const seen = await withUserScope(db, scope, (tx) =>
+          repo.findByExternalId(scope, tx, origin.channel, origin.externalMessageId),
+        );
+        if (seen) {
+          return {
+            message: (await views(scope, [seen]))[0] as MessageView,
+            duplicate: true,
+            redelivered: true,
+          };
+        }
+      }
       const hash = contentHash(
         text,
         files.map((f) => f.sha256),
@@ -120,7 +153,8 @@ export function createInbox(opts: {
         row = await withUserScope(db, scope, async (tx) => {
           const m = await repo.insertMessage(scope, tx, {
             direction: 'in',
-            channel: 'webapp',
+            channel: origin?.channel ?? 'webapp',
+            externalMessageId: origin?.externalMessageId ?? null,
             contentHash: hash,
             text: text.trim(),
             status: 'received',
@@ -185,16 +219,23 @@ export function createInbox(opts: {
     },
 
     async reply(scope, text, proposalId) {
-      await withUserScope(db, scope, (tx) =>
-        repo.insertMessage(scope, tx, {
+      const row = await withUserScope(db, scope, async (tx) => {
+        const last = await repo.latestInbound(scope, tx);
+        return repo.insertMessage(scope, tx, {
           direction: 'out',
-          channel: 'webapp',
+          channel: last?.channel ?? 'webapp',
           text,
           status: null,
           proposalId,
           createdAt: now(),
-        }),
-      );
+        });
+      });
+      if (row.channel !== 'webapp') {
+        await opts.jobs.send(CHANNEL_DELIVER_QUEUE, {
+          userId: scope.userId,
+          messageId: row.id,
+        } satisfies ChannelDeliverJob);
+      }
     },
   };
 }

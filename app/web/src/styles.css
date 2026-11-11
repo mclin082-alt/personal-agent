@@ -642,6 +642,32 @@ button.add {
 .settings-hint {
   display: block;
 }
+/* WeChat connector: the row grows to hold the QR code while connecting. */
+.wechat-card {
+  flex-direction: column;
+  align-items: stretch;
+}
+.wechat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.wechat-connect {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  text-align: center;
+}
+.wechat-connect p,
+.wechat-note {
+  margin: 0;
+}
+.qr {
+  border-radius: 12px;
+  background: #fff;
+}
 .signout {
   margin-top: 16px;
   width: 100%;

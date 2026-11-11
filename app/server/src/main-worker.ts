@@ -1,4 +1,6 @@
 import { registerAgentJobs } from './modules/agent/index.ts';
+import { registerChannelJobs, startChannelManager } from './modules/channels/index.ts';
+
 import { registerSystemJobs } from './modules/system/index.ts';
 import { registerUnderstandingJobs } from './modules/understanding/index.ts';
 import { loadConfig } from './platform/config.ts';
@@ -14,7 +16,7 @@ const log = createLogger(config.LOG_LEVEL);
 // queue), so it still connects as the table owner; revisit before S7 deployment.
 const database = createAppDatabase(config.APP_DATABASE_URL);
 await assertRlsEnforced(database.db);
-// pa_system only for the global budget breaker (ADR 0014).
+// pa_system only for the global budget breaker (ADR 0014) and the list of live WeChat connections (ADR 0031).
 const systemDatabase = createSystemDatabase(config.SYSTEM_DATABASE_URL, { max: 2 });
 const jobs = await startJobs(config.DATABASE_URL);
 jobs.on('error', (err) => log.error({ err: { message: err.message } }, 'job queue error'));
@@ -25,10 +27,17 @@ await registerSystemJobs(jobs, database.db);
 // The agent queue must exist before an understanding job can queue a run's first step.
 if (services.agent) await registerAgentJobs(jobs, services.agent);
 await registerUnderstandingJobs(jobs, services.understanding);
+// WeChat (ADR 0031): reply delivery, and one receive loop per live connection.
+await registerChannelJobs(jobs, services.channels);
+const channelManager = config.CHANNEL_CREDENTIAL_KEY
+  ? startChannelManager({ channels: services.channels, systemRepo: services.channelsSystemRepo, log })
+  : null;
+if (!channelManager) log.warn('CHANNEL_CREDENTIAL_KEY not set: the WeChat channel is off');
 log.info('worker started');
 
 const shutdown = async (signal: string) => {
   log.info({ signal }, 'worker shutting down');
+  await channelManager?.stop();
   await jobs.stop({ graceful: true, timeout: 10_000 });
   await Promise.all([database.close(), systemDatabase.close()]);
   process.exit(0);

@@ -35,7 +35,19 @@ const configSchema = z.object({
     .max(100)
     .optional()
     .transform((v) => v?.trim() || undefined),
-  /** Used by the admin CLI to print password-reset links. */
+  /**
+   * Key that seals WeChat connection logins before they are stored (ADR 0031): 32 random bytes,
+   * base64 (`openssl rand -base64 32`). Without it the WeChat channel is off. Changing it ends
+   * every existing connection (students scan again). Only in the deployment environment.
+   */
+  CHANNEL_CREDENTIAL_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v?.trim() || undefined)
+    .refine((v) => v === undefined || Buffer.from(v, 'base64').length === 32, {
+      message: 'must be 32 bytes, base64-encoded',
+    }),
+  /** Used by the admin CLI to print password-reset links, and in WeChat replies that point to the App. */
   PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
 
   // Model (architecture §7). OpenAI-compatible endpoint; DashScope (Qwen) by default.

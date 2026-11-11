@@ -70,6 +70,9 @@ describe('PostgreSQL row-level security', () => {
       await dbs.owner.db.execute(sql`
         insert into agent_events (user_id, run_id, seq, kind, payload)
         values (${u}, ${run.rows[0]?.id}, 0, 'start', '{}')`);
+      await dbs.owner.db.execute(sql`
+        insert into channel_connections (user_id, channel, status, external_account_ref, external_user_ref)
+        values (${u}, 'wechat', 'active', ${`bot-${tag}`}, ${`wx-${tag}`})`);
     }
     tables = await userTables(dbs.owner.db);
   });
@@ -83,6 +86,7 @@ describe('PostgreSQL row-level security', () => {
         'agent_events',
         'agent_runs',
         'attachments',
+        'channel_connections',
         'goals',
         'llm_usage',
         'luckin_orders',

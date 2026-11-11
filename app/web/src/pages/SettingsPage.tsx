@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { deleteMemory, fetchMemories } from '../api/memory.ts';
 import { useSupportContact } from '../api/site.ts';
 import { BackIcon } from '../Icons.tsx';
+import { WechatCard } from './WechatCard.tsx';
 
 function Row({ label, hint, soon }: { label: string; hint?: string; soon?: boolean }) {
   return (
@@ -85,7 +86,7 @@ export function SettingsPage({
 
       <h3 className="group-title">Connectors</h3>
       <ul className="list-plain settings-group">
-        <Row label="WeChat" soon />
+        <WechatCard />
         <Row label="Luckin" soon />
       </ul>
 

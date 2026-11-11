@@ -55,6 +55,9 @@ export const testConfig: TestConfig = {
   LLM_DAILY_LIMIT: 15,
   LLM_WEEKLY_LIMIT: 50,
   LLM_MONTHLY_BUDGET_FEN: 300_000,
+  // A fixed test-only key (32 zero bytes); never used outside tests.
+  CHANNEL_CREDENTIAL_KEY: Buffer.alloc(32).toString('base64'),
+  PUBLIC_BASE_URL: 'https://app.example.test',
 };
 
 /** One pool per role: owner (fixtures and cleanup only), pa_app and pa_system. */
@@ -85,6 +88,6 @@ export async function openTestDatabases(): Promise<TestDatabases> {
 /** Removes all user data and invites (as owner). */
 export async function resetUserData(owner: Database<Db>): Promise<void> {
   await owner.db.execute(
-    sql`truncate users, sessions, password_resets, invites, messages, attachments, tasks, task_proposals, task_events, llm_usage, luckin_orders, goals, memories, agent_runs, agent_events cascade`,
+    sql`truncate users, sessions, password_resets, invites, messages, attachments, tasks, task_proposals, task_events, llm_usage, luckin_orders, goals, memories, agent_runs, agent_events, channel_connections cascade`,
   );
 }
