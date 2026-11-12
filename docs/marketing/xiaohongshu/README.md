@@ -12,4 +12,4 @@ Rules:
 | # | Date | Topic | Title | Sign-up code label |
 | --- | --- | --- | --- | --- |
 | 01 | 2026-11-11 | Notices → tasks (DDL) | 群通知太多记不住DDL？我做了个小工具 | xhs post 1 |
-| 02 | draft | Goals → daily plan → tracking | (draft) | xhs post 2 (planned) |
+| 02 | draft | Personal Agent: CET-6 30-day countdown (goals) | 距六级30天，AI助理帮我排好每一天 | xhs post 2 (planned) |
