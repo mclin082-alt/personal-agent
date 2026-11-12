@@ -120,7 +120,7 @@ export function WechatCard() {
     <li className="settings-row wechat-card">
       <div className="wechat-head">
         <span>
-          WeChat
+          微信
           <span className="muted small settings-hint">{hint}</span>
         </span>
         {status.state === 'active' ? (

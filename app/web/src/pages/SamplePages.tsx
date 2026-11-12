@@ -23,7 +23,7 @@ const TRY_PROMPTS: readonly { label: string; text: string }[] = [
 export function IdeasPage({ onTry }: { onTry: (text: string) => void }) {
   return (
     <section>
-      <h2 className="page-title">Ideas</h2>
+      <h2 className="page-title">灵感</h2>
       <h3 className="group-title">试试这样问</h3>
       <p className="muted small">点一下，内容会填进聊天框，改一改再发。也可以直接发通知截图或 PDF。</p>
       <ul className="list-plain try-list">

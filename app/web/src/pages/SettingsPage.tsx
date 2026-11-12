@@ -14,7 +14,7 @@ function AboutMe({ saved, onSaved }: { saved: string; onSaved: () => Promise<voi
   return (
     <li className="settings-row about-me">
       <label htmlFor="about-me">
-        About me
+        关于我
         <span className="muted small settings-hint">
           专业、年级、课表、习惯……写什么都行，助理每次聊天都会参考。不要写密码或身份证号。
         </span>
@@ -124,20 +124,20 @@ export function SettingsPage({
         <button type="button" className="icon-btn" aria-label="Back" onClick={onBack}>
           <BackIcon />
         </button>
-        <h2 className="page-title">Settings</h2>
+        <h2 className="page-title">设置</h2>
       </div>
 
-      <h3 className="group-title">Memory</h3>
+      <h3 className="group-title">记忆</h3>
       <ul className="list-plain settings-group">
         <MemoryFiles />
       </ul>
 
-      <h3 className="group-title">Connectors</h3>
+      <h3 className="group-title">连接</h3>
       <ul className="list-plain settings-group">
         <WechatCard />
       </ul>
 
-      <h3 className="group-title">Help</h3>
+      <h3 className="group-title">帮助</h3>
       <ul className="list-plain settings-group">
         <li className="settings-row">
           <span>
@@ -149,7 +149,7 @@ export function SettingsPage({
         </li>
       </ul>
 
-      <h3 className="group-title">Account</h3>
+      <h3 className="group-title">账号</h3>
       <ul className="list-plain settings-group">
         <li className="settings-row">
           <span>{me.displayName ?? me.loginIdentifier}</span>
