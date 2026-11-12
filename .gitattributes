@@ -1,0 +1,2 @@
+# deploy/VERSION gets the commit id and date when `git archive` builds the host package (scripts/pack-host).
+deploy/VERSION export-subst

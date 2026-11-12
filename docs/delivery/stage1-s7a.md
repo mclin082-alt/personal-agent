@@ -26,7 +26,7 @@ docker compose -f deploy/compose.yaml --env-file deploy/.env exec api pnpm admin
 
 **Where the codes go:** keep the codes themselves in your password manager or Feishu, never in this repository. Test codes made on 2026-11-12: 3, expire 2026-11-26.
 
-Other host commands: status `docker compose -f deploy/compose.yaml --env-file deploy/.env ps`; worker log `... logs --tail 100 worker`; restart worker `... restart worker`; backup `./deploy/backup.sh`; update and restart `./deploy/deploy.sh`.
+Other host commands: status `docker compose -f deploy/compose.yaml --env-file deploy/.env ps`; worker log `... logs --tail 100 worker`; restart worker `... restart worker`; backup `./deploy/backup.sh`; **update the code: `~/personal-agent/deploy/update.sh`** (see "Updating the running host"); undo the last update `~/personal-agent/deploy/update.sh --rollback`.
 
 ## Done in the repository (2026-11-06)
 
@@ -46,7 +46,28 @@ Other host commands: status `docker compose -f deploy/compose.yaml --env-file de
 4. Create an invite code with the admin CLI, register on a phone, run the happy path.
 5. Add `deploy/backup.sh` to cron; restore one backup into a scratch database once.
 
-## Updating the running host (added 2026-11-09)
+## Updating the running host (added 2026-11-09; one command since 2026-11-12, B12)
+
+**One command (B12, `deploy/update.sh`).** The agent sends a code package `pa-<date>-<commit>.tar.gz` (made with `pnpm pack:host`, committed files only, never `deploy/.env`). The owner:
+
+1. Uploads it to the home folder on the host (Workbench: file upload; it lands in `~`).
+2. Runs, in the real shell:
+
+```bash
+~/personal-agent/deploy/update.sh
+```
+
+**The very first time only** (the host's code is older than the script), take the script out of the package first:
+
+```bash
+cd ~/personal-agent && tar xzf ~/pa-*.tar.gz deploy/update.sh && ./deploy/update.sh
+```
+
+What it does, in six numbered steps with Chinese messages: (1) checks Docker, disk space and that the package is whole and ours; (2) runs `deploy/backup.sh`; (3) unpacks into `~/personal-agent.new` while the site keeps running; (4) checks `deploy/.env` (line format, Windows line ends, required settings; adds settings new in this version with their example defaults, empty = off; asks only for what is missing, the model key typed hidden; values are never printed); (5) swaps folders (old code kept in `~/personal-agent.prev`), builds, restarts; (6) waits until all four services run, the database answers and the new worker has reported, and the home page loads. If the build fails it puts the old folder back and the old version keeps running. If the start or the check fails it offers to roll back. Log: `~/backups/update-logs/`. Undo: `~/personal-agent/deploy/update.sh --rollback` (code only; the database keeps new tables, which old code ignores). The database is not rolled back automatically; a restore uses the backup from step 2.
+
+Status: tested with a fake Docker (`bash scripts/pack-host/update.test.sh`, 29 checks); **first real host run pending.** The hand steps below stay as the fallback.
+
+### By hand (fallback)
 
 **The cloud agent cannot do this step:** SSH on the host is open only to the owner's IP and Alibaba's console range, and the repository is private, so the host cannot `git pull`. The owner runs it, from Alibaba Cloud Workbench (browser) or from the Mac.
 

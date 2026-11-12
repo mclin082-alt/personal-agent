@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "pnpm lint && pnpm typecheck && pnpm boundaries && pnpm test",
+    "check": "pnpm lint && pnpm typecheck && pnpm boundaries && pnpm test && pnpm test:update",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "pnpm -r typecheck",
@@ -21,7 +21,9 @@
     "dev:web": "pnpm --filter @pa/web dev",
     "model:check": "pnpm --filter @pa/server model:check",
     "eval": "pnpm --filter @pa/server eval",
-    "log:day": "node scripts/daily-log/daily-log.mjs"
+    "log:day": "node scripts/daily-log/daily-log.mjs",
+    "pack:host": "bash scripts/pack-host/pack-host.sh",
+    "test:update": "bash scripts/pack-host/update.test.sh"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
