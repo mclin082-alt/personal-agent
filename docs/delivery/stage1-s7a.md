@@ -65,7 +65,7 @@ cd ~/personal-agent && tar xzf ~/pa-*.tar.gz deploy/update.sh && ./deploy/update
 
 What it does, in six numbered steps with Chinese messages: (1) checks Docker, disk space and that the package is whole and ours; (2) runs `deploy/backup.sh`; (3) unpacks into `~/personal-agent.new` while the site keeps running; (4) checks `deploy/.env` (line format, Windows line ends, required settings; adds settings new in this version with their example defaults, empty = off; asks only for what is missing, the model key typed hidden; values are never printed); (5) swaps folders (old code kept in `~/personal-agent.prev`), builds, restarts; (6) waits until all four services run, the database answers and the new worker has reported, and the home page loads. If the build fails it puts the old folder back and the old version keeps running. If the start or the check fails it offers to roll back. Log: `~/backups/update-logs/`. Undo: `~/personal-agent/deploy/update.sh --rollback` (code only; the database keeps new tables, which old code ignores). The database is not rolled back automatically; a restore uses the backup from step 2.
 
-Status: tested with a fake Docker (`bash scripts/pack-host/update.test.sh`, 29 checks); **first real host run pending.** The hand steps below stay as the fallback.
+Status: tested with a fake Docker (`bash scripts/pack-host/update.test.sh`, 29 checks); **first real host run passed 2026-11-12 17:30** (all six steps, 1 minute, version 583543b; the old version showed as 未知 because it had no `deploy/VERSION`). The hand steps below stay as the fallback.
 
 ### By hand (fallback)
 
