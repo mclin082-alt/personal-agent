@@ -2,6 +2,32 @@
 
 > Language: English. Decision: [ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md). Status: **in progress** (2026-11-06). Deployed on a Hong Kong VM at https://47-86-29-96.sslip.io. **Verified from a phone (21:41):** registration with an invite code, a pasted notice turned into a correct proposal by the real model, confirmation, task on the dashboard, usage counter. **Not yet verified:** backups and a restore, image upload and scanned PDF in the container, the 60 s Corepack download on first admin command, DR01 phone-speed measurements.
 
+## Server command cheat sheet (added 2026-11-12)
+
+**This is the owner's one place to look up server commands.** Run them on the host, in the deploy folder (`cd ~/personal-agent`), in the real shell, not in Workbench's AI input box. Every admin command starts with the same prefix:
+
+```bash
+docker compose -f deploy/compose.yaml --env-file deploy/.env exec api pnpm admin <command>
+```
+
+| What you want | `<command>` | Notes |
+| --- | --- | --- |
+| **Test accounts for yourself** | `invite --count 3 --by "owner test"` | Prints 3 single-use codes, valid 14 days (`--days N`, up to 90). Shown once only; the server keeps just a hash. `stats` counts them under "owner test", apart from real users |
+| Public sign-up code for a post | `signup-code create <CODE> --cap 100 --by "xhs post N"` | One code, up to 100 accounts |
+| Uses per public code | `signup-code list` | used / cap / on, off, full or expired |
+| Stop a public code | `signup-code off <CODE>` (or `off --all`) | New sign-ups with it are refused |
+| Daily look | `stats` | Health, sign-ups per code, activity, failures, cost |
+| Model use per account | `usage` | |
+| More use for a student | `reset-card <phone or email>` | |
+| Password reset link | `reset <phone or email>` | Single use, 60 min |
+| Delete an account | `delete-user <phone or email> --yes` | All its data and files |
+
+`../../.env not found. Continuing without it.` is harmless: in the container, settings come from `deploy/.env` through Compose.
+
+**Where the codes go:** keep the codes themselves in your password manager or Feishu, never in this repository. Test codes made on 2026-11-12: 3, expire 2026-11-26.
+
+Other host commands: status `docker compose -f deploy/compose.yaml --env-file deploy/.env ps`; worker log `... logs --tail 100 worker`; restart worker `... restart worker`; backup `./deploy/backup.sh`; update and restart `./deploy/deploy.sh`.
+
 ## Done in the repository (2026-11-06)
 
 | Item | Where | Evidence |
