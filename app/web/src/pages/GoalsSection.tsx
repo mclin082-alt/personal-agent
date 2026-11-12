@@ -28,10 +28,12 @@ const STARTER: Record<GoalCategory, string> = {
 const endText = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8))}日`;
 
 /**
- * Goals tab, copied from Muse (ADR 0024): Tracking on top, "Create a goal" by category below.
- * A goal is created in chat; its tasks live in Calendar and Tasks like any other.
+ * Goals, at the top of the Tasks page (B05: Goals and Tasks felt like one thing, so the Goals tab
+ * is gone). Goals answer "why and how far", the task list below "what now". Layout from Muse
+ * (ADR 0024): goals being tracked, then "＋ 新目标" opens the categories. A goal is created in chat;
+ * its tasks live in the calendar and the task list like any other.
  */
-export function GoalsPage({
+export function GoalsSection({
   version,
   onChanged,
   startInChat,
@@ -43,6 +45,7 @@ export function GoalsPage({
   const [goals, setGoals] = useState<GoalView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -74,35 +77,37 @@ export function GoalsPage({
   const closed = goals?.filter((g) => g.status === 'done' || g.status === 'dropped') ?? [];
 
   return (
-    <section>
-      <div className="topbar">
-        <h2 className="page-title">Goals</h2>
+    <div className="section goals-section">
+      <div className="goals-head">
+        <h3 className="section-title">目标</h3>
+        <button
+          type="button"
+          className="link"
+          onClick={() => setCreating((v) => !v)}
+          aria-expanded={creating}
+        >
+          {creating ? '收起' : '＋ 新目标'}
+        </button>
       </div>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
+      {goals !== null && active.length > 0 && (
+        <ul className="goal-list">
+          {active.map((g) => (
+            <GoalItem key={g.id} goal={g} act={act} version={version} />
+          ))}
+        </ul>
+      )}
+      {goals !== null && active.length === 0 && !creating && (
+        <p className="muted small">
+          想坚持一件事（健身、考证、早起）？点「＋ 新目标」，我会拆成每天 / 每周要做的事，放进日历。
+        </p>
+      )}
 
-      <div className="section">
-        <h3 className="section-title">Tracking</h3>
-        {goals === null ? (
-          <p className="muted small">加载中…</p>
-        ) : active.length === 0 ? (
-          <p className="muted small">
-            还没有在跟的目标。点下面一个分类，在对话里说出目标，我会拆成每天 / 每周要做的事，放进日历。
-          </p>
-        ) : (
-          <ul className="goal-list">
-            {active.map((g) => (
-              <GoalItem key={g.id} goal={g} act={act} version={version} />
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="section">
-        <h3 className="section-title">Create a goal</h3>
+      {creating && (
         <div className="goal-cats">
           {GOAL_CATEGORIES.map((c) => (
             <button key={c} type="button" className="goal-cat" onClick={() => startInChat(STARTER[c])}>
@@ -113,10 +118,10 @@ export function GoalsPage({
             </button>
           ))}
         </div>
-      </div>
+      )}
 
       {closed.length > 0 && (
-        <div className="section">
+        <div>
           <button
             type="button"
             className="link"
@@ -142,7 +147,7 @@ export function GoalsPage({
           )}
         </div>
       )}
-    </section>
+    </div>
   );
 }
 

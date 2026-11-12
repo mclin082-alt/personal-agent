@@ -3,20 +3,27 @@ import { useState } from 'react';
 import { CalendarIcon, ListIcon } from '../Icons.tsx';
 import { CalendarPage } from './CalendarPage.tsx';
 import { DashboardPage } from './DashboardPage.tsx';
+import { GoalsSection } from './GoalsSection.tsx';
 
-/** Tasks tab: To-do (built) and Scheduled (placeholder), with a list / calendar toggle. */
+/**
+ * Tasks tab: To-do (built) and Scheduled (placeholder), with a list / calendar toggle. The to-do
+ * list starts with the goals being tracked (B05).
+ */
 export function TasksPage({
   dashboard,
   usage,
   version,
   onChanged,
   openChat,
+  startInChat,
 }: {
   dashboard: DashboardResponse | null;
   usage: UsageResponse | null;
   version: number;
   onChanged: () => void;
   openChat: () => void;
+  /** Open chat with this text in the field (a goal category). */
+  startInChat: (text: string) => void;
 }) {
   const [kind, setKind] = useState<'todo' | 'scheduled'>('todo');
   const [calendar, setCalendar] = useState(false);
@@ -58,7 +65,10 @@ export function TasksPage({
       ) : calendar ? (
         <CalendarPage version={version} onChanged={onChanged} />
       ) : (
-        <DashboardPage data={dashboard} usage={usage} onChanged={onChanged} openChat={openChat} />
+        <>
+          <GoalsSection version={version} onChanged={onChanged} startInChat={startInChat} />
+          <DashboardPage data={dashboard} usage={usage} onChanged={onChanged} openChat={openChat} />
+        </>
       )}
     </section>
   );

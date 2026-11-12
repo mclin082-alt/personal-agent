@@ -11,7 +11,7 @@
 3. The chat shows a plan card (确认 / 忽略). No task exists yet.
 4. 确认 → `expandGoalPlan` creates one task per occurrence from now to the end date (type `other`, `goal_id`, `repeat_label`, dedup key prefixed with the goal id), all in one transaction, each with a `confirm` event by the user.
 5. Tasks show in Calendar (block at its time; with an end, from start to end) and in Tasks only on their own day. No reminders (ADR 0016, owner option B).
-6. Ticking is the normal `mark_done`. Goals tab → Tracking shows this week's ticks / planned, the latest done, the next step.
+6. Ticking is the normal `mark_done`. The goals section at the top of Tasks (B05, 2026-11-12; was the Goals tab) shows this week's ticks / planned, the latest done, the next step.
 7. 目标达成 / 放弃目标 → goal `done` / `dropped`; open tasks still ahead are cancelled through the state machine.
 
 ## Appointments
@@ -27,7 +27,7 @@
 | Goal table and task columns, RLS | `app/server/src/db/schema.ts`, `app/server/db/migrations/0005_goals_and_events.sql` |
 | Goal service and routes (`/api/goals…`) | `app/server/src/modules/tasks/service.ts`, `goals-repo.ts`, `routes.ts` |
 | `propose_goal` tool, recent turns | `app/server/src/modules/understanding/tools.ts`, `service.ts` |
-| Goals tab, plan card | `app/web/src/pages/GoalsPage.tsx`, `GoalCard.tsx` |
+| Goals section at the top of Tasks, plan card | `app/web/src/pages/GoalsSection.tsx`, `GoalCard.tsx` |
 | Tests | `packages/domain/src/goals.test.ts`, `app/server/test/goals.test.ts`, RLS harness |
 
 ## Known limits
