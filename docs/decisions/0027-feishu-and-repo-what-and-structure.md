@@ -2,6 +2,8 @@
 
 > Language: English.
 
+> **Amended by [ADR 0034](0034-feedback-and-competitors-in-feishu.md) (2026-11-12):** feedback and competitor features live in the Feishu Base "Feedback & Competitors"; the `user feedback` table is retired.
+
 Date: 2026-11-10 (working day 11-09). Status: **Accepted** (owner, 2026-11-10: "good job, do it"; section names in native English). Applied the same night, page moves included. Would amend [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) for the Personal Agent part; replaces the rejected [ADR 0026](0026-feishu-repo-one-writer-per-fact.md).
 
 **中文摘要：** 两边都是 agent 写，你检查（飞书看得多，偶尔自己加研究）。所以只划 **what** 和 **structure**：**飞书 = 还没定的（想法、竞品、用户、对外、学习）；repo = 定了的和做出来的（决定、设计、实验、状态、证据、代码）。** 同一件事只在一边写正文，另一边一句摘要 + 链接。飞书 Personal Agent 现在 49 页平铺混放，提议整理成 **6 个分区**；repo 结构基本不动。**已采用并完成（2026-11-10）**：飞书已按 7 个分区整理好，规则写进了 AGENTS.md 和飞书首页。只剩你处理 "Some" 页（先换瑞幸 token，再删页）。
