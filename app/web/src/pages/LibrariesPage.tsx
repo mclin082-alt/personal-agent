@@ -22,7 +22,7 @@ export function LibrariesPage({ version, onTry }: { version: number; onTry: (tex
 
   return (
     <section>
-      <h2 className="page-title">Libraries</h2>
+      <h2 className="page-title">资料库</h2>
       <p className="muted small">助理写好的报告和文档都在这里，可以在线看，也可以下载 Word 或 PDF。</p>
       {error && <p className="error">加载失败，请稍后再试。</p>}
       {items && items.length === 0 && (

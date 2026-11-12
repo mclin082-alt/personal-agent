@@ -25,14 +25,14 @@ export type GoalCategory = (typeof GOAL_CATEGORIES)[number];
 
 /** UI text: English names as in Muse; academics also in Chinese. */
 export const GOAL_CATEGORY_LABEL: Record<GoalCategory, string> = {
-  health: 'Health',
-  relationships: 'Relationships',
-  finance: 'Finance',
-  career: 'Career',
-  interests: 'Interests',
-  productivity: 'Productivity',
-  academics: '学业 Academics',
-  other: 'Other',
+  health: '健康',
+  relationships: '人际',
+  finance: '理财',
+  career: '职业',
+  interests: '兴趣',
+  productivity: '效率',
+  academics: '学业',
+  other: '其他',
 };
 
 export const GOAL_CATEGORY_ICON: Record<GoalCategory, string> = {
