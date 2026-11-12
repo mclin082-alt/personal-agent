@@ -1226,3 +1226,19 @@ button.link.danger {
     max-width: 72%;
   }
 }
+/* "About me" (B02): a text box that fills the row. */
+.settings-row.about-me {
+  flex-direction: column;
+  align-items: stretch;
+}
+.about-me textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  resize: vertical;
+}
+.about-me-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

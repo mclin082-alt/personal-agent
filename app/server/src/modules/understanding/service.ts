@@ -1,4 +1,5 @@
 import {
+  ALWAYS_MEMORIES,
   buildProposalDraft,
   type Extraction,
   extractionSchema,
@@ -236,7 +237,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
     const luckin = opts.luckin?.enabledFor(scope) ?? false;
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
-    const memoryNames = luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [];
+    const memoryNames = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
     const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
     const { tools, system } = chatToolsFor({
       luckin,

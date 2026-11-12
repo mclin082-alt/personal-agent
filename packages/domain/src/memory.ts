@@ -3,14 +3,23 @@ import { z } from 'zod';
 /**
  * Memory files (LK01-E03, docs/experiments/LK01-luckin-mcp-order.md). One file per user and topic.
  * Each file has a text body (what the user and the model read) and data (exact ids the server
- * uses). Files are written only from evidence (e.g. a paid order), never by the model, and the
- * user can see and delete them. Before a tool runs, the files matched to that tool are loaded.
+ * uses). Files are written only from evidence (e.g. a paid order) or typed by the student
+ * ("About me", B02), never by the model, and the user can see and delete them. Before a tool runs,
+ * the files matched to that tool are loaded; ALWAYS_MEMORIES are loaded for every chat message.
  */
 
-export const MEMORY_NAMES = ['coffee'] as const;
+export const MEMORY_NAMES = ['coffee', 'about'] as const;
 export type MemoryName = (typeof MEMORY_NAMES)[number];
 
-export const MEMORY_TITLES: Record<MemoryName, string> = { coffee: '咖啡' };
+export const MEMORY_TITLES: Record<MemoryName, string> = { coffee: '咖啡', about: '关于我' };
+
+/** Files given to the model with every chat message, whatever tools are on offer. */
+export const ALWAYS_MEMORIES: readonly MemoryName[] = ['about'];
+
+/** "About me" (B02): free text the student writes in Settings, e.g. major, year, timetable, habits. */
+export const ABOUT_ME_MAX_CHARS = 1000;
+export const aboutMeInputSchema = z.object({ body: z.string().max(ABOUT_ME_MAX_CHARS) });
+export type AboutMeInput = z.infer<typeof aboutMeInputSchema>;
 
 /** Which memory files a chat tool needs as context. Fixed rules, no search. */
 export const TOOL_MEMORIES: Readonly<Record<string, readonly MemoryName[]>> = {

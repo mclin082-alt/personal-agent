@@ -1,4 +1,5 @@
 import {
+  ALWAYS_MEMORIES,
   buildProposalDraft,
   findTasksReply,
   goalProposalReply,
@@ -291,11 +292,15 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
         tools.push(writeDocument(o.documents));
         system += AGENT_DOCUMENT_ADDITION;
       }
-      if (o.luckin?.enabledFor(scope)) {
-        tools.push(orderLuckin(o.luckin));
+      const luckin = o.luckin?.enabledFor(scope) ? o.luckin : null;
+      if (luckin) {
+        tools.push(orderLuckin(luckin));
         system += AGENT_LUCKIN_ADDITION;
-        // Memory files are matched to the tools on offer by fixed rules, as in the one-call chat.
-        if (o.memory) system += await o.memory.contextFor(scope, TOOL_MEMORIES.order_luckin ?? []);
+      }
+      // Memory files are matched to the tools on offer by fixed rules, as in the one-call chat.
+      if (o.memory) {
+        const names = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
+        system += await o.memory.contextFor(scope, names);
       }
       return { system, tools };
     },
