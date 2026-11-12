@@ -158,7 +158,9 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
             }}
           />
         )}
-        {tab === 'chat' && <ChatPage onChanged={reload} draft={chatDraft} />}
+        {tab === 'chat' && (
+          <ChatPage onChanged={reload} draft={chatDraft} onDraftUsed={() => setChatDraft(null)} />
+        )}
       </div>
       <div className="tabbar" role="tablist">
         {tabs.map((t) => (

@@ -37,6 +37,7 @@ export function ChatComposer({
   setError,
   empty,
   draft,
+  onDraftUsed,
   onSend,
 }: {
   busy: boolean;
@@ -47,6 +48,8 @@ export function ChatComposer({
   empty: boolean;
   /** Put this text into the field (a new `at` each time) and focus it. */
   draft?: { text: string; at: number } | null;
+  /** Called once the draft is in the field, so the parent forgets it. */
+  onDraftUsed?: (() => void) | undefined;
   onSend: (text: string) => Promise<void>;
 }) {
   const [text, setText] = useState('');
@@ -58,7 +61,9 @@ export function ChatComposer({
     if (!draft) return;
     setText(draft.text);
     fieldRef.current?.focus();
-  }, [draft]);
+    // Without this the example came back every time Chat was opened again (B13).
+    onDraftUsed?.();
+  }, [draft, onDraftUsed]);
   const Speech = speechCtor();
 
   // Grow with the text, up to about six lines.

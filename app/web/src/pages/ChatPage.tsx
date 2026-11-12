@@ -30,10 +30,13 @@ const PENDING = new Set(['received', 'processing']);
 export function ChatPage({
   onChanged,
   draft,
+  onDraftUsed,
 }: {
   onChanged: () => void;
   /** Text to put into the field, e.g. from a Goals category. */
   draft?: { text: string; at: number } | null;
+  /** The draft is in the field; forget it so it does not come back next visit (B13). */
+  onDraftUsed?: () => void;
 }) {
   const [messages, setMessages] = useState<MessageView[]>([]);
   const [orders, setOrders] = useState<LuckinOrderView[]>([]);
@@ -155,6 +158,7 @@ export function ChatPage({
         setError={setError}
         empty={messages.length === 0}
         draft={draft ?? null}
+        onDraftUsed={onDraftUsed}
         onSend={submit}
       />
     </section>
