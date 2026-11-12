@@ -42,7 +42,7 @@ Owner decision 2026-11-05. Every working day has one file, `docs/delivery/daily/
 
 - **At the start of every session**, after syncing with `main`: read today's and yesterday's daily files. If today's does not exist, create it from `_template.md`. If yesterday's has no Review, write it first (run `pnpm log:day <date> --write`, then fill the Timeline and Review from git, the status log and what you know).
 - **While working**, add a Timeline line at the moment something happens that git cannot show: a finding, a decision, a rejected option, a change of plan, a request from the owner. Plain words a non-engineer can follow, with the reason; no commit ids or jargon as the only content. Never rewrite earlier lines; correct with a new line.
-- **Plans live in the daily file**, not in implementation-plan.md. When the owner asks for a plan for tomorrow or the next days, write it into the daily file of that date as a table (order, task, estimate, what is needed from the owner). Changing a plan: edit the Plan and add a Timeline line "re-planned: ...".
+- **Plans live only in the owner's Feishu daily page** (owner decision 2026-11-12: one plan, one place). The repo daily file has no Plan section; it holds the Timeline and the Review. Write a plan into Feishu only when the owner asks for one. A change of plan that matters for the product still gets a Timeline line "re-planned: ...".
 - **At the end of the day or when the owner says to wrap up**: run `pnpm log:day <date> --write` to refresh the generated commit table, write the Review (planned vs actual, what moved, surprises, open questions), add one short digest entry to `status-log.md` linking to the daily file, and update the Now / Next / Later pointer in implementation-plan.md.
 - Task status (N, S) is still changed only in implementation-plan.md; the daily file links to it and never holds the only copy of a status.
 
@@ -54,7 +54,7 @@ Owner decision 2026-11-05. Every working day has one file, `docs/delivery/daily/
 
 ## 小红书 posts
 
-When the owner works on a 小红书 post, first read `docs/marketing/xiaohongshu/README.md` and follow its "Before every new post" section (ask once whether to make a video version). Every post is kept there (owner decision 2026-11-12).
+When the owner works on a 小红书 post, first read `docs/marketing/xiaohongshu/README.md` Posts are image + text, no video (owner decision 2026-11-12, reason in that README). Every post is kept there.
 
 ## 目录职责
 

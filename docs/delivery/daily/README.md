@@ -4,7 +4,7 @@
 
 One file per working day, `YYYY-MM-DD.md`. Each file holds three things that belong together:
 
-1. **Plan**: what to do that day, in order, with time estimates and what is needed from the owner. Short-lived and allowed to change, which is why it is not in the implementation plan.
+1. **Plan**: not here any more. Since 2026-11-12 (owner decision) the day's plan lives only on the owner's Feishu daily page; files up to 2026-11-13 still have one.
 2. **Timeline**: what actually happened, in time order. Append only. Written in plain words for the owner. Under it, a generated table of the day's commits.
 3. **Review**: planned vs actual, what moved, what surprised us.
 
@@ -13,7 +13,8 @@ One file per working day, `YYYY-MM-DD.md`. Each file holds three things that bel
 | Information | Lives in | Changes how |
 | --- | --- | --- |
 | Direction, task status (N, S), carried-over items | [implementation-plan.md](../implementation-plan.md) | Edited when status changes |
-| This day's detailed plan, timeline, review | `daily/YYYY-MM-DD.md` | Plan edited that day; timeline append-only; closed after the Review |
+| This day's plan | Owner's Feishu daily page | Owner's |
+| This day's timeline, review | `daily/YYYY-MM-DD.md` | Timeline append-only; closed after the Review |
 | One-paragraph digest per day, with a link | [status-log.md](../status-log.md) | Appended once per day |
 | Why a route was chosen | `../../decisions/` (ADR) | New ADR supersedes the old |
 
