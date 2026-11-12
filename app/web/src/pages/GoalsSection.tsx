@@ -1,5 +1,4 @@
 import {
-  GOAL_CATEGORIES,
   GOAL_CATEGORY_ICON,
   GOAL_CATEGORY_LABEL,
   type GoalCategory,
@@ -13,17 +12,38 @@ import { taskErrorText } from '../api/tasks.ts';
 import { formatWhen } from './TaskForm.tsx';
 import { TaskRow } from './TaskRow.tsx';
 
-/** What the "+" of a category puts into the chat field. Product text. */
+/**
+ * What the "+" of a category puts into the chat field: one complete example goal (what, by when,
+ * where they are now, how much time they have), so the assistant can plan at once. The student
+ * edits it before sending. Product text (owner, 2026-11-12).
+ */
 const STARTER: Record<GoalCategory, string> = {
-  health: '我想定一个健康目标：',
-  relationships: '我想定一个人际关系的目标：',
-  finance: '我想定一个理财目标：',
-  career: '我想定一个职业 / 实习的目标：',
-  interests: '我想定一个兴趣爱好的目标：',
-  productivity: '我想定一个效率 / 习惯的目标：',
-  academics: '我想定一个学业目标（考试、证书、课程）：',
-  other: '我想定一个目标：',
+  academics:
+    '我在准备山东省考，这个月想把行测 + 申论的模考总分从 110 分提到 130 分。工作日每天能学 3 小时，周末 6 小时。帮我定个计划。',
+  career:
+    '我想在明年 1 月底前拿到一份暑期实习 offer，方向是互联网产品岗。现在还没有简历，也没投过。每周能花 8 小时。帮我定个计划。',
+  health:
+    '我想一个月内减重 3 公斤，现在 62 公斤。每周一、三、五晚上 7 点能去健身房，饮食在食堂解决。帮我定个计划。',
+  productivity:
+    '我想把作息调成晚上 12 点前睡、早上 7 点起，先坚持 3 周。现在一般 2 点才睡、10 点起。帮我定个计划。',
+  finance: '我每月生活费 2000 元，想在这学期结束前存下 1500 元，还想养成记账的习惯。帮我定个计划。',
+  interests:
+    '我想在寒假前用吉他弹会《晴天》，现在只会 C、G、Am、F 四个和弦。每天晚上能练 30 分钟。帮我定个计划。',
+  relationships: '这学期我想和家里多联系：每周给爸妈打一次电话，每月和室友一起吃一次饭。帮我排进日历。',
+  other: '我想在 12 月底前考过驾照科目一，现在还没开始看题。每天能抽 40 分钟。帮我定个计划。',
 };
+
+/** Category order on the page: the ones students reach for first. */
+const CATEGORY_ORDER: readonly GoalCategory[] = [
+  'academics',
+  'career',
+  'health',
+  'productivity',
+  'finance',
+  'interests',
+  'relationships',
+  'other',
+];
 
 const endText = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8))}日`;
 
@@ -109,7 +129,7 @@ export function GoalsSection({
 
       {creating && (
         <div className="goal-cats">
-          {GOAL_CATEGORIES.map((c) => (
+          {CATEGORY_ORDER.map((c) => (
             <button key={c} type="button" className="goal-cat" onClick={() => startInChat(STARTER[c])}>
               <span aria-hidden="true">{GOAL_CATEGORY_ICON[c]}</span> {GOAL_CATEGORY_LABEL[c]}
               <span className="goal-plus" aria-hidden="true">

@@ -5,18 +5,6 @@ import { useSupportContact } from '../api/site.ts';
 import { BackIcon } from '../Icons.tsx';
 import { WechatCard } from './WechatCard.tsx';
 
-function Row({ label, hint, soon }: { label: string; hint?: string; soon?: boolean }) {
-  return (
-    <li className="settings-row">
-      <span>
-        {label}
-        {hint && <span className="muted small settings-hint">{hint}</span>}
-      </span>
-      {soon && <span className="badge">Coming soon</span>}
-    </li>
-  );
-}
-
 /** "About me" (B02): what the student tells the assistant about themselves; sent with every chat. */
 function AboutMe({ saved, onSaved }: { saved: string; onSaved: () => Promise<void> }) {
   const [text, setText] = useState(saved);
@@ -147,12 +135,6 @@ export function SettingsPage({
       <h3 className="group-title">Connectors</h3>
       <ul className="list-plain settings-group">
         <WechatCard />
-        <Row label="Luckin" soon />
-      </ul>
-
-      <h3 className="group-title">Notifications</h3>
-      <ul className="list-plain settings-group">
-        <Row label="提醒" hint="网页版暂不发送提醒" soon />
       </ul>
 
       <h3 className="group-title">Help</h3>

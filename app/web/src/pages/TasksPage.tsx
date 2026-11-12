@@ -6,8 +6,8 @@ import { DashboardPage } from './DashboardPage.tsx';
 import { GoalsSection } from './GoalsSection.tsx';
 
 /**
- * Tasks tab: To-do (built) and Scheduled (placeholder), with a list / calendar toggle. The to-do
- * list starts with the goals being tracked (B05).
+ * Tasks tab: the to-do list, starting with the goals being tracked (B05), and a list / calendar
+ * toggle. The Scheduled placeholder was removed (owner, 2026-11-12): nothing unbuilt is shown.
  */
 export function TasksPage({
   dashboard,
@@ -25,44 +25,21 @@ export function TasksPage({
   /** Open chat with this text in the field (a goal category). */
   startInChat: (text: string) => void;
 }) {
-  const [kind, setKind] = useState<'todo' | 'scheduled'>('todo');
   const [calendar, setCalendar] = useState(false);
   return (
     <section>
       <div className="topbar">
-        <div className="segmented" role="tablist">
-          <button type="button" role="tab" aria-selected={kind === 'todo'} onClick={() => setKind('todo')}>
-            待办
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={kind === 'scheduled'}
-            onClick={() => setKind('scheduled')}
-          >
-            定时
-          </button>
-        </div>
-        {kind === 'todo' && (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label={calendar ? 'List view' : 'Calendar view'}
-            onClick={() => setCalendar((v) => !v)}
-          >
-            {calendar ? <ListIcon /> : <CalendarIcon />}
-          </button>
-        )}
+        <h2 className="page-title">待办</h2>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={calendar ? 'List view' : 'Calendar view'}
+          onClick={() => setCalendar((v) => !v)}
+        >
+          {calendar ? <ListIcon /> : <CalendarIcon />}
+        </button>
       </div>
-      {kind === 'scheduled' ? (
-        <div className="sample-card">
-          <span className="badge">Coming soon</span>
-          <p className="sample-title">定时任务</p>
-          <p className="muted small">
-            例如每天 8:00 的待办早报。网页版暂时不能主动联系你，需要微信或推送渠道后开放。
-          </p>
-        </div>
-      ) : calendar ? (
+      {calendar ? (
         <CalendarPage version={version} onChanged={onChanged} />
       ) : (
         <>

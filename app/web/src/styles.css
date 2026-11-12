@@ -1251,3 +1251,8 @@ button.link.danger {
 .goals-section .goal-cats {
   margin-top: 10px;
 }
+/* A settings group with nothing in it (e.g. WeChat not open for this account) is hidden. */
+.settings-group:empty,
+.group-title:has(+ .settings-group:empty) {
+  display: none;
+}

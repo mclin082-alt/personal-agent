@@ -106,15 +106,8 @@ export function WechatCard() {
     await load();
   };
 
-  if (!status) return <li className="settings-row">WeChat</li>;
-  if (status.state === 'off') {
-    return (
-      <li className="settings-row">
-        <span>WeChat</span>
-        <span className="badge">Coming soon</span>
-      </li>
-    );
-  }
+  // Not open for this account: show nothing (owner, 2026-11-12: nothing unbuilt is shown).
+  if (!status || status.state === 'off') return null;
 
   const hint =
     status.state === 'active'
