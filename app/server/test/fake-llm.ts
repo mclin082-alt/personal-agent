@@ -7,6 +7,9 @@ export type Step = string | object | Error;
 /** A scripted tool call (used when the request carries `tools`). */
 export const toolCall = (name: string, args: object) => ({ __toolCall: { name, args } });
 
+/** A tool call whose arguments are this exact text, valid JSON or not (B17). */
+export const rawToolCall = (name: string, raw: string) => ({ __rawToolCall: { name, raw } });
+
 /** Several tool calls in one model turn (agent runtime). */
 export const toolCalls = (...calls: { name: string; args: object }[]) => ({ __toolCalls: calls });
 
@@ -24,6 +27,10 @@ export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
       if (typeof step === 'object' && '__toolCall' in step) {
         const { name, args } = (step as ReturnType<typeof toolCall>).__toolCall;
         return { text: '', toolCalls: [{ name, arguments: JSON.stringify(args) }], ...usage };
+      }
+      if (typeof step === 'object' && '__rawToolCall' in step) {
+        const { name, raw } = (step as ReturnType<typeof rawToolCall>).__rawToolCall;
+        return { text: '', toolCalls: [{ name, arguments: raw }], ...usage };
       }
       if (typeof step === 'object' && '__toolCalls' in step) {
         const list = (step as ReturnType<typeof toolCalls>).__toolCalls;

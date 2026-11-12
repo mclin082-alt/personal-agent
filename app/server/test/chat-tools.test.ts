@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { toolArguments } from '../src/modules/understanding/tools.ts';
+import { toolArgumentShape, toolArguments } from '../src/modules/understanding/tools.ts';
 import type { Weather, WeatherOutcome } from '../src/modules/weather/index.ts';
 import { openTestDatabases, resetUserData, type TestDatabases } from './db.ts';
-import { extraction, fakeLlm, toolCall } from './fake-llm.ts';
+import { extraction, fakeLlm, rawToolCall, toolCall } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 
 /** Typed messages: the model picks a tool; data changes still need a confirmed card (chat-input design). */
@@ -139,13 +139,11 @@ describe('chat tools', () => {
     expect(llm.calls).toHaveLength(2);
   });
 
-  it('an empty propose_task (no title, no time) is retried, not shown as a blank card', async () => {
-    llm.push(
-      toolCall('propose_task', { type: 'submit' }),
-      toolCall('propose_task', { ...extraction({ title: '小组讨论' }), is_task: undefined }),
-    );
+  it('an empty propose_task (no title, no time) is extracted again in JSON mode, not shown as a blank card', async () => {
+    llm.push(toolCall('propose_task', { type: 'submit' }), extraction({ title: '小组讨论' }));
     const reply = await ask(a, '后天上午 10 点到 11 点和同学讨论小组作业');
     expect(llm.calls).toHaveLength(2);
+    expect(llm.calls[1]?.tools).toBeUndefined();
     expect(reply.proposal).toMatchObject({ fields: { title: '小组讨论' } });
   });
 
@@ -155,6 +153,51 @@ describe('chat tools', () => {
     expect(toolArguments(JSON.stringify({ arguments: inner }))).toEqual(inner);
     expect(toolArguments(JSON.stringify({ city: '北京' }))).toEqual({ city: '北京' });
     expect(toolArguments('[1,2]')).toBeNull();
+  });
+
+  it('repairs common slips in tool arguments (B17)', () => {
+    const want = { title: '开题报告', due_at: null };
+    expect(toolArguments(`{'title': '开题报告', 'due_at': None}`)).toEqual(want);
+    expect(toolArguments('{"title": "开题报告", "due_at": null,}')).toEqual(want);
+    expect(toolArguments('{"title": "开题报告", // 标题\n "due_at": null}')).toEqual(want);
+    expect(toolArguments('{"title": "开题报告", "due_at": null')).toEqual(want);
+    expect(toolArguments('{}{"title": "开题报告", "due_at": null}')).toEqual(want);
+    expect(toolArguments('完全不是 JSON')).toBeNull();
+  });
+
+  it('logs where broken arguments break, never their text (B17)', () => {
+    const shape = toolArgumentShape(`{'title': '开题报告'}`);
+    expect(shape).toMatchObject({ breaksAt: 1, charThere: "'", first: '{', last: '}', repaired: true });
+    expect(JSON.stringify(shape)).not.toContain('开题');
+    expect(toolArgumentShape('{"a":1}')).toBeUndefined();
+  });
+
+  it('broken propose_task arguments fall back to JSON-mode extraction, not an identical retry (B17)', async () => {
+    llm.push(
+      rawToolCall('propose_task', 'type=attend title=开题报告'),
+      extraction({
+        type: 'attend',
+        title: '开题报告',
+        start_at: '2026-11-05T14:00:00+08:00',
+        due_at: '2026-11-05T15:00:00+08:00',
+      }),
+    );
+    const reply = await ask(a, '明天下午2:00到3:00做开题报告');
+    expect(llm.calls).toHaveLength(2);
+    expect(llm.calls[1]?.tools).toBeUndefined();
+    expect(llm.calls[1]?.system).toContain('start_at');
+    expect(llm.calls[1]?.user).toContain('明天下午2:00到3:00做开题报告');
+    expect(reply.proposal).toMatchObject({
+      status: 'pending',
+      fields: { title: '开题报告', startAt: '2026-11-05T06:00:00.000Z' },
+    });
+  });
+
+  it('broken arguments that can be repaired make a card in one call (B17)', async () => {
+    llm.push(rawToolCall('propose_task', `{'type': 'submit', 'title': '奖学金申请表', 'due_at': None,}`));
+    const reply = await ask(a, '【学院通知】请于本周五 17:00 前把奖学金申请表交到学院 302 办公室');
+    expect(llm.calls).toHaveLength(1);
+    expect(reply.proposal).toMatchObject({ fields: { title: '奖学金申请表' } });
   });
 
   it('a new question sent while a card waits for an answer is answered as chat, not "no task"', async () => {
