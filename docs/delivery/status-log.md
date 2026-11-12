@@ -6,12 +6,12 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
-## 2026-11-12 · First real user; B17 fixed; afternoon product cleanup not yet live
-**中文摘要：** 第一个真实用户（大概率山东应届生）聊上了，她遇到的随机「没能理解」已修好上线。下午做完 5 项界面改动，等 B12 更新服务器后手机测。
-**Done:** B17 on the host; feedback in one Feishu table ([ADR 0034](../decisions/0034-feedback-and-competitors-in-feishu.md)); B13, B02 About me, B05 Goals inside Tasks, a complete example goal per category, nothing unbuilt shown, Chinese labels. Day: [daily/2026-11-12.md](daily/2026-11-12.md)
-**Evidence:** `pnpm check` passes with a local database (209 server tests); pages checked at phone size in a local browser. Afternoon changes not on the host.
-**Not done / blocked:** B12 built later the same day (`deploy/update.sh`, first host run pending), B11 (needs Muse screenshots), target user undecided (about 20 sign-ups).
-**Next:** host update with `deploy/update.sh` (its first real run), phone test; then B07.
+## 2026-11-12 · First real user; B17 fixed; all live; one-week candidate bet
+**中文摘要：** 第一个真实用户聊上了，B17 修好；下午的改动用一键更新上了服务器。晚上定了本周 candidate bet：帮人做计划（先测考试倒计时），11-19 判断。你要做：B19 开不开工、发第 2 帖。
+**Done:** B17 on the host; feedback in one Feishu table ([ADR 0034](../decisions/0034-feedback-and-competitors-in-feishu.md)); B13, B02 About me, B05, example goals, Chinese labels; B12 `deploy/update.sh`, first host run passed; B19 prompt fix live; post 02 drafted. Day: [daily/2026-11-12.md](daily/2026-11-12.md)
+**Evidence:** `pnpm check` passes (209 server tests with a local database); two host updates passed; owner's phone and laptop tests.
+**Not done / blocked:** B19 weekend hours still wrong; B11 (needs Muse screenshots).
+**Next:** candidate bet 11-13 to 11-19 (planning for people); B19 with code checking the hours, if the owner says go; post 02.
 
 ## 2026-11-11 · A1 passed on the host; first 小红书 post live
 **中文摘要：** 上线门槛过了，小红书第一帖 21:30 发出，3 个注册但都不是大学生。你要做：确认 DeepSeek / 瑞幸 key 已换，改帖子标题正文，设宕机提醒。
