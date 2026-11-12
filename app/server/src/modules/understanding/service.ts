@@ -54,7 +54,7 @@ import type { Weather } from '../weather/index.ts';
 import type { WebSearch } from '../websearch/index.ts';
 import { DOCUMENT_FAILED_REPLY, type DocumentWriter, documentReply } from './document.ts';
 import { buildModelInput, type ModelInput } from './input.ts';
-import { EXTRACTION_SYSTEM_PROMPT, parseJsonReply } from './prompt.ts';
+import { EXTRACTION_SYSTEM_PROMPT, extractionUserPrompt, parseJsonReply } from './prompt.ts';
 import {
   BUDGET_REPLY,
   FAILED_REPLY,
@@ -71,6 +71,7 @@ import {
   type RecentTurn,
   type ToolsOutcome,
   toolArgumentKeys,
+  toolArgumentShape,
   toolsUserPrompt,
   WEB_ANSWER_SYSTEM_PROMPT,
   webAnswerUserPrompt,
@@ -139,6 +140,9 @@ export interface Understanding {
 /** Calls the model at most twice (one retry, ADR 0014) and validates the answer. */
 const MAX_ATTEMPTS = 2;
 
+/** `propose_task` was chosen but its arguments could not be used (B17); see `chooseTool`. */
+const TASK_ARGS_UNUSABLE = { kind: 'task_args_unusable' } as const;
+
 export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   const now = opts.now ?? (() => new Date());
   const { inbox, log } = opts;
@@ -180,6 +184,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
             attempt,
             tool: res.toolCalls?.[0]?.name ?? null,
             argKeys: toolArgumentKeys(res.toolCalls?.[0]?.arguments),
+            argShape: toolArgumentShape(res.toolCalls?.[0]?.arguments),
             hasText: res.text.trim().length > 0,
             outputTokens: res.outputTokens,
           },
@@ -239,14 +244,40 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       documents: Boolean(opts.documents),
       memoryContext,
     });
-    return callModel<ToolsOutcome>(
+    return callModel<ToolsOutcome | typeof TASK_ARGS_UNUSABLE>(
       scope,
       llm,
       messageId,
       { system, user: await typedUserPrompt(scope, messageId, text, at), tools },
-      parseToolsReply,
+      (res) => {
+        const parsed = parseToolsReply(res);
+        if (parsed || res.toolCalls?.[0]?.name !== 'propose_task') return parsed;
+        // B17: the model chose the right tool but its arguments cannot be used. Asking again
+        // gives the same reply (temperature 0), so stop here and extract in JSON mode instead.
+        const raw = res.toolCalls[0]?.arguments;
+        log.warn(
+          {
+            messageId,
+            tool: 'propose_task',
+            argKeys: toolArgumentKeys(raw),
+            argShape: toolArgumentShape(raw),
+            outputTokens: res.outputTokens,
+          },
+          'task arguments were not usable; extracting in JSON mode',
+        );
+        return TASK_ARGS_UNUSABLE;
+      },
     );
   };
+
+  /** The typed message as a notice, through the JSON-mode extraction call (B17 fallback). */
+  const extractTyped = (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) =>
+    extract(scope, llm, messageId, {
+      user: extractionUserPrompt({ text, receivedAt: at }),
+      images: [],
+      skippedPages: 0,
+      kinds: new Set(),
+    });
 
   async function limitedOutcome(scope: UserScope, messageId: string, l: Limited): Promise<ProcessOutcome> {
     const max = l.limited === 'daily' ? opts.limits.daily : opts.limits.weekly;
@@ -262,7 +293,14 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     text: string,
     at: Date,
   ): Promise<ProcessOutcome> {
-    const chosen = await chooseTool(scope, llm, messageId, text, at);
+    let chosen: ToolsOutcome | Limited | null;
+    const picked = await chooseTool(scope, llm, messageId, text, at);
+    if (picked && 'kind' in picked && picked.kind === TASK_ARGS_UNUSABLE.kind) {
+      const extraction = await extractTyped(scope, llm, messageId, text, at);
+      chosen = extraction && !('limited' in extraction) ? { kind: 'propose_task', extraction } : extraction;
+    } else {
+      chosen = picked as ToolsOutcome | Limited | null;
+    }
     if (chosen && 'limited' in chosen) return limitedOutcome(scope, messageId, chosen);
     if (!chosen) {
       await inbox.reply(scope, FAILED_REPLY, null);

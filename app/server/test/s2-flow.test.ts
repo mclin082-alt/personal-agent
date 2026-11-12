@@ -243,7 +243,7 @@ describe('S2 notice to task', () => {
     await stack.drain();
     expect((await lastReply(a)).proposal.status).toBe('pending');
 
-    llm.push(httpError(), toolCall('propose_task', { type: 'maybe' }));
+    llm.push(httpError(), toolCall('find_my_tasks', { kind: 'maybe' }));
     const m2 = (await send(a, '另一条通知：周四下午班会')).json().message.id;
     await stack.drain();
     expect(llm.calls).toHaveLength(4);

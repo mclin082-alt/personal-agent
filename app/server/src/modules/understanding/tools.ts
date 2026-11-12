@@ -19,6 +19,7 @@ import {
   webSearchArgsSchema,
   writeDocumentArgsSchema,
 } from '@pa/domain';
+import { jsonrepair } from 'jsonrepair';
 import type { LlmResponse, ToolDefinition } from '../../platform/llm.ts';
 import { parseJsonReply } from './prompt.ts';
 
@@ -275,24 +276,39 @@ export type ToolsOutcome =
   | { readonly kind: 'words'; readonly text: string };
 
 /**
+ * Parses JSON text a model wrote. Plain JSON first; then the object inside surrounding text;
+ * then a repair of common slips (comments, single quotes, trailing commas, Python literals,
+ * missing brackets). B17: the live model sometimes wrote `propose_task` arguments that were
+ * not valid JSON, and every such message failed. Undefined when nothing can be read.
+ */
+function parseLooseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    // fall through
+  }
+  const inner = parseJsonReply(raw);
+  if (inner !== null) return inner;
+  try {
+    return JSON.parse(jsonrepair(raw));
+  } catch {
+    // Two objects back to back ("{}{...}"): the last one holds the arguments.
+    const cut = raw.lastIndexOf('}{');
+    return cut > 0 ? parseLooseJson(raw.slice(cut + 1)) : undefined;
+  }
+}
+
+/**
  * Tool arguments as an object. Some providers send them encoded twice (a JSON string inside the
- * string) or wrapped in one extra key ({"arguments": {...}}); both are unwrapped. Null when they
- * are not an object.
+ * string) or wrapped in one extra key ({"arguments": {...}}); both are unwrapped. Broken JSON is
+ * repaired where possible. Null when they are not an object.
  */
 export function toolArguments(raw: string): Record<string, unknown> | null {
-  let a: unknown;
-  try {
-    a = JSON.parse(raw);
-  } catch {
-    a = parseJsonReply(raw);
-  }
-  if (typeof a === 'string') {
-    try {
-      a = JSON.parse(a);
-    } catch {
-      a = parseJsonReply(a as string);
-    }
-  }
+  let a = parseLooseJson(raw);
+  if (typeof a === 'string') a = parseLooseJson(a);
+  // Two objects back to back ("{}{...}") repair into a list: keep the last non-empty one.
+  if (Array.isArray(a))
+    a = a.findLast((x) => x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length > 0);
   if (!a || typeof a !== 'object' || Array.isArray(a)) return null;
   const o = a as Record<string, unknown>;
   const keys = Object.keys(o);
@@ -310,6 +326,42 @@ export function toolArgumentKeys(raw: string | undefined): string[] {
   } catch {
     return ['(not json)'];
   }
+}
+
+/**
+ * Where arguments that are not valid JSON break, without their content (B17): length, the
+ * position JSON.parse stopped at, and the kind of character there and at both ends. ASCII
+ * punctuation is shown as itself; letters, digits and CJK only as a class. The parser's own
+ * message is never logged because it quotes the text.
+ */
+export function toolArgumentShape(raw: string | undefined): Record<string, unknown> | undefined {
+  if (!raw) return undefined;
+  try {
+    JSON.parse(raw);
+    return undefined;
+  } catch (err) {
+    const m = /position (\d+)/.exec((err as Error).message);
+    const at = m ? Number(m[1]) : null;
+    return {
+      length: raw.length,
+      breaksAt: at,
+      charThere: at === null ? null : charClass(raw[at]),
+      first: charClass(raw.trimStart()[0]),
+      last: charClass(raw.trimEnd().at(-1)),
+      repaired: toolArguments(raw) !== null,
+    };
+  }
+}
+
+function charClass(c: string | undefined): string {
+  if (c === undefined) return 'end';
+  if (/^[!-/:-@[-`{-~]$/.test(c)) return c;
+  if (/^\s$/.test(c)) return 'space';
+  if (/^[0-9]$/.test(c)) return 'digit';
+  if (/^[A-Za-z]$/.test(c)) return 'letter';
+  if (/^[\u3000-\u303f\uff00-\uffef]$/.test(c)) return 'cjk-punct';
+  if (/^[\u4e00-\u9fff]$/.test(c)) return 'cjk';
+  return 'other';
 }
 
 /** Validates the model's reply; null when it is unusable (unknown tool, bad arguments, empty). */

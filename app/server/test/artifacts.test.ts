@@ -113,6 +113,8 @@ describe('artifacts (write_document)', () => {
     expect(writing?.tools).toBeUndefined();
     expect(writing?.user).toContain('[1] 六级报名通知');
     expect(writing?.maxOutputTokens).toBe(3000);
+    // Plain text, not JSON mode: the live provider rejects JSON mode for a Markdown prompt (B17).
+    expect(writing?.output).toBe('text');
     expect(reply.artifact).toMatchObject({ title: '六级备考指南', kind: 'report' });
     expect(reply.text).toContain('《六级备考指南》');
 

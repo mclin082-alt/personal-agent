@@ -17,6 +17,12 @@ export interface LlmRequest {
    */
   readonly tools?: readonly ToolDefinition[];
   /**
+   * Without tools the reply is requested as a JSON object, unless this is `text` (a Markdown
+   * document). B17: the document call was sent in JSON mode with a prompt that asks for
+   * Markdown and never says "JSON", and the live provider rejected every one with HTTP 400.
+   */
+  readonly output?: 'json' | 'text';
+  /**
    * A whole conversation (agent runtime, ADR 0028). When given it replaces the single `user`
    * message; `system` still comes first. Tool results follow the assistant turn that asked for them.
    */
@@ -170,7 +176,9 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions): Llm
                   })),
                   tool_choice: 'auto',
                 }
-              : { response_format: { type: 'json_object' } }),
+              : req.output === 'text'
+                ? {}
+                : { response_format: { type: 'json_object' } }),
           }),
           signal: AbortSignal.timeout(opts.timeoutMs),
         });

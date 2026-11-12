@@ -162,6 +162,7 @@ export function createDocumentWriter(o: {
             results: sources,
           }),
           maxOutputTokens: o.maxOutputTokens,
+          output: 'text',
         });
         await finishModelCall(scope, o.appDb, reserved.usageId, {
           images: 0,
@@ -180,7 +181,11 @@ export function createDocumentWriter(o: {
           costFen: 0,
         });
         o.log.warn(
-          { messageId: input.messageId, kind: err instanceof LlmError ? err.kind : 'unknown' },
+          {
+            messageId: input.messageId,
+            kind: err instanceof LlmError ? err.kind : 'unknown',
+            status: err instanceof LlmError ? err.status : undefined,
+          },
           'document writing failed',
         );
         return { kind: 'failed' };

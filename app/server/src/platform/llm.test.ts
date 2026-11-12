@@ -60,6 +60,13 @@ describe('OpenAI-compatible client tools', () => {
     expect(body.response_format).toEqual({ type: 'json_object' });
     expect(body.tools).toBeUndefined();
   });
+
+  it('asks for plain text when the caller writes a Markdown document (B17)', async () => {
+    const r = recorder(() => ok({ choices: [{ message: { content: '# 标题' } }] }));
+    await mk(r).complete({ system: 's', user: 'u', maxOutputTokens: 100, output: 'text' });
+    const body = JSON.parse(String(r.calls[0]?.init.body));
+    expect(body.response_format).toBeUndefined();
+  });
 });
 
 describe('OpenAI-compatible client', () => {
