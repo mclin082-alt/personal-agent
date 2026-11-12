@@ -10,20 +10,23 @@
 
 ## Before posting (blockers)
 
-1. **B19 hours:** weekend hours are unreliable (owner keeps it as is). Use an example **without a weekend amount** ("工作日每天 2 小时，周末休息"), run it on the live site, and screenshot that real run.
+1. **B19 hours:** weekend hours are unreliable (owner keeps it as is), so the example has **no weekend amount** ("工作日每天 2 小时，周末休息"). Images are done (below); no live-site run needed.
 2. **Editing a confirmed plan is not built** (drop and recreate; changes before confirming work by replying). The post must not promise editing afterwards.
 3. **No reminders.** Say so plainly.
-4. Make a new sign-up code labelled "xhs post 2" so its sign-ups count separately.
+4. Sign-up code for the pinned comment: a new code labelled "xhs post 2" counts sign-ups separately (one host command); reusing "xhs post 1" also works, but then the two posts cannot be told apart.
 
-## Images (3:4, real screenshots from the live site)
+## Images (ready, 2026-11-12)
 
-1. Cover: big "距六级还有 30 天" + "我的 AI 助理把它排成了每一天", over the week calendar full of study blocks.
-2. Chat with the agent: the goal sentence as typed, and its follow-up question.
-3. The plan it proposes (what, which days, how long, until 12-11).
-4. Calendar week: study blocks on weekdays, weekend empty.
-5. Tasks → 目标: progress after a few ticks (e.g. 3/20).
-6. "它现在还能做什么": notice → task, appointment → calendar block, search, reports (one line each), and "接下来：微信转发、提醒、跟进" marked as plans.
-7. Sign-up guide (site + code), in the post itself.
+**Six images, 1080×1440, in [`02-images/`](02-images/)** (`01.png` … `06.png`), made by the agent at the owner's request ("you do the screenshots; a new account is too much hassle"):
+
+1. Cover: "距六级还有 30 天", "我的 AI 助理把它排成了每一天", month calendar with weekday dots and empty weekends.
+2. 一句话说目标: the chat (goal → its two questions → the answer → start of the plan).
+3. 拆成每天具体做的事: the plan card, confirmed.
+4. 排进日历: Monday's day view, 19:00–21:00 blocks.
+5. 做完点一下: goal progress "本周 2 / 4" and the two ticked items.
+6. 它现在还能做什么 + 怎么用 (site and code "在评论区置顶", so no code is printed in the image).
+
+**How they were made (be honest about this):** real app screens from a local copy of the current `main` (the same code as the live site), a fresh demo account, real clicks (send, 确认, tick). **The model's two replies were scripted**: the DeepSeek key in this container is rejected, so a local stand-in returned a fixed question and a fixed `propose_goal` plan in the real format; everything after that (plan card, tasks, calendar, progress) is the app's own work. The real model may word its question differently and choose other items. Source screens, the stand-in (`mock-llm.mjs`) and the layout script (`compose.cjs`) are in `02-images/screens/`. **The cover says 30 days: post on 11-12/13**, or change the number in `compose.cjs` and run it again.
 
 ## Text (draft)
 
