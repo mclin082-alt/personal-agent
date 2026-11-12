@@ -17,6 +17,15 @@ Date: 2026-11-12. Status: **Accepted** (owner, 2026-11-12: "放飞书 … do it"
 5. **The agent reads the Base before choosing backlog work** (views "Backlog (to build)" and "Not decided yet"). New feedback is recorded in Feishu first, not in the repo.
 6. **Guide for both readers:** Feishu page "Feedback & Competitors：使用说明" https://jcn6q1v5652h.feishu.cn/wiki/ErpowLsPJiUltSkCn1WcAzhjnfh , plus a description on every column.
 
+## Simplified the same day (owner, 2026-11-12)
+
+The owner found the first layout too scattered ("先总后分") and too many states to manage. Changes, which replace points 3 and 4 above where they differ:
+
+- **One table, summary first.** First column `Problem` (one line); the original words moved to `Quote`; new attachment columns `User screenshot` (evidence of the problem) and `Fix screenshot` (evidence of the fix). Grouping by `Theme` gives the overview. A separate Issues table (Productboard, Linear and Jira Product Discovery link raw feedback to a summarised item) was proposed and **rejected as extra work for the owner**.
+- **Three states, on our own rows only:** `To do`, `Fixed` (live on the host, users can use it), `Not now`. Columns `Decision` and `Blocks main path` were removed; `For us?`, `Our action`, `Kind`, `Likes` and others are hidden, not deleted.
+- **Build status for B-items lives in Feishu.** The agent updates `Status` as work moves; code done but not on the host stays `To do` with a note. The repo backlog keeps B-ID, one line and the link; its older rows keep their text as history.
+- Views: To do, Ours, Other products' users, By theme, All feedback.
+
 ## Context
 
 On 2026-11-12 the owner said the sources were scattered and hard to manage: our own product, our own tests, our users' feedback, features seen in other products, and other products' users' feedback. They lived in four places: the repo backlog (B01–B17, with decision and reason), a Feishu table `user feedback` that mostly copied the backlog and sat in the job-search Base, the "Competitor Watch" Base (Features, Voices), and the `02 Users` page. The same item was written twice.
@@ -40,5 +49,5 @@ The agent first proposed the repo as the single to-do list. The owner rejected i
 ## Consequences
 
 - Existing backlog rows B01–B17 keep their decision and reason text in the repo as history. New rows are short.
-- The owner cannot see build status in Feishu without opening the repo link. Open question for the owner.
+- Build status of B-items is kept in Feishu (simplification above), an exception to "task status only in implementation-plan.md", which still holds for N and S.
 - Real users' nicknames and screenshots stay in Feishu only.

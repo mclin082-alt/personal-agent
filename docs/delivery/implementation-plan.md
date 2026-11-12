@@ -39,7 +39,7 @@ Also pending: confirm ADR 0008; check the running Alibaba Cloud instances and th
 
 ### Backlog (from feedback)
 
-**Since 2026-11-12 ([ADR 0034](../decisions/0034-feedback-and-competitors-in-feishu.md)) feedback is recorded, discussed and decided in the Feishu Base "Feedback & Competitors", table User Feedback: https://jcn6q1v5652h.feishu.cn/wiki/PQy7wnLroi7u1wkhMpjctcYAnTe . This table holds only items decided "Do" (or parked with a B-ID): B-ID, one line, link, build status. Read the Feishu views "Backlog (to build)" and "Not decided yet" before choosing work. Rows B01–B17 keep their longer text as history.**
+**Since 2026-11-12 ([ADR 0034](../decisions/0034-feedback-and-competitors-in-feishu.md)) feedback is recorded, discussed and decided in the Feishu Base "Feedback & Competitors", table User Feedback: https://jcn6q1v5652h.feishu.cn/wiki/PQy7wnLroi7u1wkhMpjctcYAnTe . Status of B-items is kept there (column Status: To do / Fixed = live on the host / Not now); this table holds only B-ID, one line and the link. Read the Feishu view "To do" before choosing work. Rows B01–B17 keep their longer text as history.**
 
 Original purpose: one place for every product request and defect found in use, so the next session sees them before choosing work. Triage per item: worth doing, doable within budget, safe. A "do" item is **not scheduled** until it appears in a daily file Plan; when work starts it gets an N or S id here or is done inside an existing one. Status is kept only in this table. Add new items at the bottom; never delete one, close it with a status.
 
