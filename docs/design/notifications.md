@@ -156,7 +156,7 @@ The owner's rule: the defaults are only a start; the agent changes them when the
 - **Item's own alert** (`tasks.alert_minutes`, set in the task or by the agent) replaces the defaults with one slot `custom`; `tasks.alert_off` turns the item's notifications off.
 - **Deadline** = only `due_at` set. Anchor = `due_at`. Slots: `deadline_eve`, `deadline_soon` (Q2). A date-only deadline is stored as 23:59 by the understanding step, so it is a deadline like any other.
 - No time at all → no notification.
-- **Skip rule:** a slot whose time is less than 5 minutes after the task was confirmed or last edited is skipped (the student has just seen it).
+- **Skip rule (changed 2026-11-13 after an owner report):** a slot whose time had already passed when the task was confirmed or last edited is skipped (the student was looking at it then). A slot after that is always sent, however soon. The first rule (skip anything within 5 minutes of the edit) silently dropped a 5-minute alert the owner set 4 minutes ahead.
 - **Never late, never a burst:** a notification is never sent after its anchor time. If the worker was down, only the latest slot whose time has come is sent, while the anchor is still ahead.
 - Two deadline slots less than an hour apart: only the later one.
 - Times shown in the text are Asia/Shanghai (same as the rest of the app).
@@ -217,7 +217,7 @@ Each criterion is checked by an automated test (T) or on a device by the owner (
 
 - RR-01 (T) Confirming a task with `start_at` 16:00 at 10:00 gets one notification at 15:50 (Q1: 10 min).
 - RR-02 (T) Confirming a deadline task due Friday 23:59 on Wednesday gets notifications Thursday 21:00 and Friday 21:59 (Q2).
-- RR-03 (T) A slot in the past or under 5 min away is not planned; a task due in 30 min gets no notification.
+- RR-03 (T) A slot already past at the confirm or edit is skipped; a slot after it is sent however soon; a deadline task due in 30 min (both slots past) gets no notification.
 - RR-04 (T) A task with no time gets no notification rows.
 - RR-05 (T) After the time is edited, the notification follows the new time and nothing is sent for the old one.
 - RR-06 (T) A task marked done, failed or cancelled gets no notification. A proposal that is never confirmed gets none.

@@ -92,11 +92,15 @@ describe('dueReminder', () => {
     expect(dueReminder(event, D, t('2026-11-13T16:00:00'), none)).toBeNull();
   });
 
-  it('RR-03 a slot within 5 min of the confirm is skipped', () => {
-    const fresh = task({ startAt: t('2026-11-13T16:00:00'), updatedAt: t('2026-11-13T15:47:00') });
-    expect(dueReminder(fresh, D, t('2026-11-13T15:50:00'), none)).toBeNull();
-    const older = task({ startAt: t('2026-11-13T16:00:00'), updatedAt: t('2026-11-13T15:45:00') });
-    expect(dueReminder(older, D, t('2026-11-13T15:50:00'), none)).not.toBeNull();
+  it('RR-03 a slot already past when the task was confirmed is skipped', () => {
+    const late = task({ startAt: t('2026-11-13T16:00:00'), updatedAt: t('2026-11-13T15:52:00') });
+    expect(dueReminder(late, D, t('2026-11-13T15:53:00'), none)).toBeNull();
+  });
+
+  it('RR-03 a slot after the confirm is sent, however soon (owner report 2026-11-13)', () => {
+    // Confirmed 3 min before the slot: the old 5-minute rule dropped this one.
+    const soon = task({ startAt: t('2026-11-13T16:00:00'), updatedAt: t('2026-11-13T15:47:00') });
+    expect(dueReminder(soon, D, t('2026-11-13T15:50:00'), none)?.slot).toBe('event_before');
   });
 
   it('RR-03 a task due in 30 min, confirmed now, gets nothing', () => {

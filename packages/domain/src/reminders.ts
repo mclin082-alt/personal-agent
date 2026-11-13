@@ -14,8 +14,6 @@ const MINUTE = 60_000;
 
 /** The longest alert the student (or the agent for them) can ask for: 7 days. */
 export const MAX_ALERT_MINUTES = 7 * 24 * 60;
-/** A slot this close after the task was confirmed or edited is skipped: the student has just seen it. */
-export const FRESH_SKIP_MINUTES = 5;
 /** The evening reminder before a deadline day, Asia/Shanghai. */
 export const DEADLINE_EVE_HOUR = 21;
 
@@ -106,7 +104,10 @@ export function reminderKey(r: Pick<PlannedReminder, 'slot' | 'anchor'>): string
 /**
  * The reminder to send now, or null. Only the latest slot whose time has come counts, so a
  * worker that was down sends one late reminder, not a burst. Never after the anchor time; never
- * within a few minutes of the confirm or edit; never twice (`sent` holds `reminderKey`s).
+ * twice (`sent` holds `reminderKey`s). A slot whose time had already passed when the task was
+ * confirmed or edited is skipped (the student was looking at it then); a slot after that is
+ * always sent, however soon (owner report 2026-11-13: a 5-minute alert set 4 minutes ahead was
+ * dropped by the old "within 5 minutes of the edit" rule).
  */
 export function dueReminder(
   task: ReminderTask,
@@ -117,7 +118,7 @@ export function dueReminder(
   const due = reminderSlots(task, s).filter((r) => r.at <= now);
   const latest = due.at(-1);
   if (!latest || latest.anchor <= now) return null;
-  if (latest.at.getTime() < task.updatedAt.getTime() + FRESH_SKIP_MINUTES * MINUTE) return null;
+  if (latest.at < task.updatedAt) return null;
   return sent.has(reminderKey(latest)) ? null : latest;
 }
 
