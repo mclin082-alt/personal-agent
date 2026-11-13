@@ -2,13 +2,13 @@
 
 > Language: English.
 
-中文摘要：任务提醒已做完（2026-11-13），本地所有自动检查通过，还没上服务器。**你要做的：** 下次发版后，在 iPhone 上从桌面图标打开 → 设置 → 提醒 → 打开开关，建一个 20 分钟后开始的「测试会议」，锁屏等 10 分钟前的通知，点开看是否打开那个任务（RR-21）。
+中文摘要：任务通知第一轮已上线并验收通过（2026-11-13 晚，iPad）：测试会议 21:05 开始，通知 20:55 准时到锁屏，点开直接打开该任务，圆圈可勾选完成。**待办：** 锁屏只显示「Notification」没有任务名（疑似 iPad 对本 App 的预览设置），还没在 iPhone 上试。
 
 Date: 2026-11-13. Design and acceptance criteria: [notifications design](../design/notifications.md). Decision: [ADR 0035](../decisions/0035-web-push-notifications-for-home-screen-app.md).
 
 ## State
 
-**Built and checked here; not on the host; not seen on an iPhone.**
+**Live on the host and accepted by the owner on an iPad, 2026-11-13 evening (RR-21 passed). Not yet seen on an iPhone.**
 
 ## What was built
 
@@ -35,7 +35,7 @@ Date: 2026-11-13. Design and acceptance criteria: [notifications design](../desi
 | RR-23 | `pnpm check` | pass |
 | RR-24 to RR-26 | domain and server tests with a scripted model | pass; no real model run |
 | RR-27 | browser check, day timeline | pass in emulation |
-| **RR-21** | **owner's iPhone, locked, after the next release** | **not run** |
+| **RR-21** | owner's iPad, locked, 2026-11-13 20:55 | **pass** (see result below; iPhone still not seen) |
 
 Not checked: a real iPhone, a real model choosing `set_reminder`, sound and Focus mode, Android.
 
@@ -64,3 +64,15 @@ Package `pa-20261113-1231-63b4ec8.tar.gz`, sent 2026-11-13. Upload it to `~` on 
 Send the agent: the time the step-3 notification arrived, a lock-screen screenshot, whether the tap opened the task, and the replies of step 5.
 
 The host already has `VAPID_PRIVATE_KEY` (made for the RM01 test). Phones that used the old 提醒测试 card must turn on the new switch once.
+
+## Result (owner, 2026-11-13 evening, iPad)
+
+"没问题, 验收成功." Three screenshots:
+
+- **On time:** the test meeting 「测试会议」 started 21:05; the notification was on the locked screen at **20:55** (10 minutes before), app 事务助理, label "now".
+- **Tap opens the task (B20 fixed):** the app opened 待办 with 测试会议 expanded and highlighted, showing the 提醒 row (默认) and the edit / cancel buttons.
+- **Tick in place:** the circle marks it done (struck through, 「已完成，点圆圈可撤销」).
+
+**Open point, not a failure:** the lock screen showed the generic text "Notification", not 「测试会议 …」. On 11-13 18:12 the same symptom came from the iPad's Show Previews setting, and the owner changed it then; this time the cause is not confirmed (the setting may apply per app, or the iPad was locked in a state that hides previews). Check Settings → Notifications → 事务助理 → Show Previews. If the text stays hidden with previews on, it is a bug on our side. Q5 (title on the lock screen) is only met when previews are shown.
+
+Not seen: an iPhone, the real model choosing `set_reminder` (steps 5 and 6 were not reported), sound, Focus mode, Android.
