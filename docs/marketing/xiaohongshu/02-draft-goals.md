@@ -1,6 +1,8 @@
 # Post 02 · draft · Personal Agent: CET-6 countdown with goals
 
-**Status: draft for the owner's review (2026-11-12). Not posted.** Promise only what works on the live site.
+**Status: posted 2026-11-12 18:53** (title 「距六级30天，AI助理帮我排好每一天」). Numbers at the end of this file.
+
+~~Status: draft for the owner's review (2026-11-12). Not posted.~~ Promise only what works on the live site.
 
 ## Angle
 
@@ -68,3 +70,9 @@ Title: 距六级30天，AI助理帮我排好每一天
 注册码：<code>（前 100 位）
 群聊在笔记下方，有问题直接问我
 ```
+
+## Numbers
+
+| Read at | Views | Likes | Saves | Comments | Shares | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-13 | 20 | 0 | 0 | 1 | 0 | owner screenshot; post 01 had 28 views and 4 likes at a similar age |
