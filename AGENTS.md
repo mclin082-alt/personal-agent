@@ -25,6 +25,7 @@
 - 同一时间只有一个当前计划（docs/project-map.md §5 计划登记表）。替代旧计划须新 ADR，并在旧文件顶部加状态行、更新登记表；不改写旧文件正文。不要把 Strategy Brief、Task Catalog 等草稿当作已接受的需求。
 - 进度条目写入 docs/delivery/daily/（当天细节，见下节「Daily file」）、docs/delivery/status-log.md（每天一段摘要）与 implementation-plan.md（任务状态），不在 README 顶部追加。
 - 把要求、方案和证据分开；公开文档可用、代码已存在、部署已通过、真实业务已成功是不同状态。
+- **Document first, build after the owner confirms (owner decision 2026-11-13).** For any feature or design change, write or update the design document (and ADR when a route changes) first, show the owner the link and a short summary, and build only after the owner says yes. Reason: only the document shows whether the design is right; building first wastes work when it is not. The design ends with a short file-level build list, so the build is fast once confirmed. Open questions go to the owner before building, not answered by the agent while building.
 - 不确定路线先建 experiment：执行前写 hypothesis、成功条件、停止条件和投入边界；执行后保留失败、证据不足与搁置记录，不用新方案覆盖旧结果。
 - Delivery task 与 experiment attempt 分开：一次尝试失败不自动关闭任务；路线被采用后以 ADR 记录理由，再同步 design。
 - 只知道手机号或品牌会员 ID 不构成操作授权。不得通过内部 API 猜测、抓取其他用户身份或复用他人凭证。

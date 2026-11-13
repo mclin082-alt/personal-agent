@@ -72,6 +72,9 @@ Send the agent: the arrival times of steps 2 and 5, the replies of steps 4 and 6
 - **The real model choosing `write_items`**: the DeepSeek key in this environment is rejected ("invalid key"), and the host's model is reached only from the host.
 - **Delivery to the owner's iPad and the lock-screen text** (step 5): needs the host update and the owner's device.
 
-## Result
+## Result (owner, 2026-11-13 22:12 to 22:15, iPad, on the host)
 
-(owner, after the test)
+- **New item by chat, default alert: pass, first try.** 「测试会议」 22:21: the locked iPad showed 「测试会议 · from 事务助理 · 今天 晚上 10:21 开始 · 还有 10 分钟」 at 22:12 (start − 9 to 10 min). The task detail showed 提醒 「提前 10 分钟」.
+- **Lock-screen text: pass.** The task name and time show on the locked screen (previews on).
+- **Hand-added task: failed on the first try, passed on the second.** First 「手动测试」 at 22:10: **no notification** (owner: "第一次测试好像没过"). Moved to 22:20 with 5 min: the notification arrived at 22:15 「手动测试 · 今天 晚上 10:20 开始 · 还有 5 分钟 · home」. **Cause of the first failure not confirmed.** Most likely the alert time was already past when the task was saved (start 22:10 with a 5 or 10 min alert, saved after 22:05 or 22:00), and the rule skips that notification silently. If so, the bug is that the student is not told. Needs: when the first one was saved and its 提醒 value. Owner may test once more. Feishu feedback row (Status To do), backlog B21.
+- Not run: step 3 (edit by chat), step 4 (default by chat). So the real model choosing an edit through `write_items` is still unseen.
