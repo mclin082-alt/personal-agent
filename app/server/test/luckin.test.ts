@@ -129,19 +129,17 @@ describe('luckin ordering', () => {
     await stack.drain();
     const names = llm.calls.map((c) => c.tools?.map((t) => t.name));
     expect(names).toContainEqual([
-      'propose_task',
+      'write_items',
       'propose_goal',
       'find_my_tasks',
-      'set_reminder',
       'get_weather',
       'write_document',
       'order_luckin',
     ]);
     expect(names).toContainEqual([
-      'propose_task',
+      'write_items',
       'propose_goal',
       'find_my_tasks',
-      'set_reminder',
       'get_weather',
       'write_document',
     ]);

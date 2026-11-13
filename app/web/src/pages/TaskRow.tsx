@@ -2,6 +2,7 @@ import type { TaskFields, TaskView } from '@pa/domain';
 import { useEffect, useRef, useState } from 'react';
 import { putTaskAlert } from '../api/reminders.ts';
 import { cancelTask, completeTask, editTask } from '../api/tasks.ts';
+import { AlertSelect } from './AlertSelect.tsx';
 import { formatWhen, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
 
 /** Seconds a ticked task waits before it is really completed; tapping again undoes it. */
@@ -14,51 +15,9 @@ function due(t: TaskView, now: Date): { text: string; late: boolean } {
   return { text: `${formatWhen(t)}${repeat}`, late: d < now && t.state !== 'completed' };
 }
 
-const ALERT_CHOICES: readonly [string, string][] = [
-  ['default', '默认'],
-  ['0', '准点'],
-  ['5', '提前 5 分钟'],
-  ['10', '提前 10 分钟'],
-  ['15', '提前 15 分钟'],
-  ['30', '提前 30 分钟'],
-  ['60', '提前 1 小时'],
-  ['120', '提前 2 小时'],
-  ['1440', '提前 1 天'],
-  ['2880', '提前 2 天'],
-  ['off', '不提醒'],
-];
-
-function alertValue(t: TaskView): string {
-  if (t.alertOff) return 'off';
-  return t.alertMinutes === null ? 'default' : String(t.alertMinutes);
-}
-
-/** The item's own reminder (ADR 0035), like Apple's "Alert" row. */
+/** The item's alert (ADR 0035 round 2): its real value, never 「默认」. */
 function AlertRow({ task, act }: { task: TaskView; act: (fn: () => Promise<unknown>) => Promise<boolean> }) {
-  const value = alertValue(task);
-  const choices = ALERT_CHOICES.some(([v]) => v === value)
-    ? ALERT_CHOICES
-    : [...ALERT_CHOICES, [value, `提前 ${value} 分钟`] as [string, string]];
-  return (
-    <label className="task-alert small">
-      提醒
-      <select
-        value={value}
-        onChange={(e) => {
-          const v = e.target.value;
-          void act(() =>
-            putTaskAlert(task.id, v === 'default' || v === 'off' ? null : Number(v), v === 'off'),
-          );
-        }}
-      >
-        {choices.map(([v, label]) => (
-          <option key={v} value={v}>
-            {label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  return <AlertSelect value={task.alertMinutes} onChange={(m) => void act(() => putTaskAlert(task.id, m))} />;
 }
 
 /**

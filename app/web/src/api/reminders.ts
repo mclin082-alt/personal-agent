@@ -18,8 +18,8 @@ export const putReminderSettings = (s: ReminderSettings) =>
 export const removeDevice = (id: string) => call<RemindersState>('DELETE', `/api/reminders/devices/${id}`);
 export const sendTestReminder = () => call<{ sent: number; failed: number }>('POST', '/api/reminders/test');
 export const reportOpened = (id: string) => call<null>('POST', `/api/reminders/${id}/opened`);
-export const putTaskAlert = (taskId: string, alertMinutes: number | null, alertOff: boolean) =>
-  call<TaskView>('PUT', `/api/tasks/${taskId}/alert`, { alertMinutes, alertOff });
+export const putTaskAlert = (taskId: string, alertMinutes: number | null) =>
+  call<TaskView>('PUT', `/api/tasks/${taskId}/alert`, { alertMinutes });
 
 /** Where the student is, for the home-screen guide (design: five states). */
 export type DeviceState =

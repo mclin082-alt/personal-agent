@@ -80,8 +80,8 @@ describe('PostgreSQL row-level security', () => {
         insert into push_subscriptions (user_id, endpoint, p256dh, auth, label)
         values (${u}, ${`https://web.push.apple.com/${tag}`}, 'p', 'a', 'iPhone')`);
       await dbs.owner.db.execute(sql`
-        insert into reminder_settings (user_id, event_minutes, deadline_minutes, deadline_eve)
-        values (${u}, 10, 120, true)`);
+        insert into reminder_settings (user_id, default_alert_minutes)
+        values (${u}, 10)`);
       await dbs.owner.db.execute(sql`
         insert into reminders (user_id, task_id, slot, anchor_at, send_at, state)
         values (${u}, ${taskId}, 'deadline_soon', now(), now(), 'sent')`);

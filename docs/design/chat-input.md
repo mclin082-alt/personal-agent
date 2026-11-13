@@ -58,7 +58,7 @@ The model only **chooses** and **fills in arguments**. Running the tool, checkin
 
 ### Safety rules
 
-1. **Tools that change data only make a card.** `propose_task` (and later `propose_update`, `propose_complete`) create a proposal; the task changes only when the student taps Confirm, through the state machine, as today.
+1. *(Changed 2026-11-13 by [ADR 0036](../decisions/0036-alert-as-a-field-and-one-write-tool.md): `propose_task` is now `write_items`; edits the student asks for apply at once, new items still make a card.)* **Tools that change data only make a card.** `propose_task` (and later `propose_update`, `propose_complete`) create a proposal; the task changes only when the student taps Confirm, through the state machine, as today.
 2. **Facts come from tools.** Task rows come from our database; weather comes from the weather service. The screen shows those results as cards. The model's own sentence is never the only source of a deadline or a temperature.
 3. **Outside content is data.** Notice text, weather responses and, later, web pages cannot grant permissions or change rules (AGENTS.md). Even if the model is fooled, rule 1 limits the damage to a card the student can ignore.
 4. **The server is the gate.** Unknown tool names are refused; arguments are validated; every user-data tool takes the `UserScope` and runs under row-level security ([ADR 0015](../decisions/0015-database-row-level-security.md)); at most 3 rounds per message.

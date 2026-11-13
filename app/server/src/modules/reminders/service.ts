@@ -3,19 +3,16 @@ import {
   MAX_ALERT_MINUTES,
   type PlannedReminder,
   type PushSubscriptionInput,
-  planSetReminder,
   type ReminderSettings,
   type RemindersState,
   reminderRuleText,
   reminderText,
-  type SetReminderArgs,
 } from '@pa/domain';
 import type { Logger } from 'pino';
-import { type AppDb, withUserScope } from '../../platform/db.ts';
+import { type AppDb, type Tx, withUserScope } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
 import { scopeForTrustedJob } from '../identity/index.ts';
 import { isGoneStatus, isPushEndpoint, type Push, type PushPayload } from '../push/index.ts';
-import type { Tasks } from '../tasks/index.ts';
 import * as repo from './repo.ts';
 import type { RemindersSystemRepo } from './system-repo.ts';
 
@@ -41,15 +38,11 @@ export interface Reminders {
   test(scope: UserScope): Promise<'off' | 'no_device' | { sent: number; failed: number }>;
   opened(scope: UserScope, reminderId: string): Promise<void>;
   tick(): Promise<{ sent: number; failed: number; noDevice: number }>;
-  /**
-   * The student asked in chat to change when they are reminded (tool `set_reminder`). Changes
-   * only reminder timing, never a task's state; returns the reply (product text).
-   */
-  applyChatRequest(scope: UserScope, args: SetReminderArgs): Promise<string>;
+  /** Whether the student has a device that receives notifications (for the chat's reply). */
+  hasDevice(scope: UserScope): Promise<boolean>;
 }
 
 export const NO_DEVICE_NOTE = '\n这台设备还没开启提醒：在 设置 → 提醒 里打开。';
-export const UNDO_NOTE = '\n想改回来，说一声或在 设置 → 提醒 里改。';
 
 export const TEST_NOTIFICATION = {
   title: '提醒测试',
@@ -57,11 +50,15 @@ export const TEST_NOTIFICATION = {
   url: '/?open=reminders',
 };
 
+/** The student's default alert for new items, read inside the caller's transaction (tasks module). */
+export async function defaultAlertMinutes(scope: UserScope, tx: Tx): Promise<number | null> {
+  return (await repo.getSettings(scope, tx)).defaultAlertMinutes;
+}
+
 export function createReminders(o: {
   readonly appDb: AppDb;
   readonly systemRepo: RemindersSystemRepo;
   readonly push: Push;
-  readonly tasks: Pick<Tasks, 'list' | 'setAlert'>;
   readonly log: Pick<Logger, 'info' | 'warn'>;
   readonly now?: () => Date;
 }): Reminders {
@@ -138,13 +135,12 @@ export function createReminders(o: {
   async function tickFor(userId: string, taskIds: readonly string[], at: Date) {
     const scope = scopeForTrustedJob(userId);
     const claimed = await withUserScope(db, scope, async (tx) => {
-      const settings = await repo.getSettings(scope, tx);
       const rows = await repo.tasksByIds(scope, tx, taskIds);
       const sent = await repo.sentKeys(scope, tx, taskIds);
       const out: { task: repo.ReminderTaskRow; plan: PlannedReminder; row: repo.ReminderRow }[] = [];
       for (const t of rows) {
         if (t.state !== 'planned' && t.state !== 'in_progress') continue;
-        const plan = dueReminder(t, settings, at, sent.get(t.id) ?? new Set());
+        const plan = dueReminder(t, at, sent.get(t.id) ?? new Set());
         if (!plan) continue;
         const row = await repo.claimReminder(scope, tx, {
           taskId: t.id,
@@ -230,36 +226,17 @@ export function createReminders(o: {
       await withUserScope(db, scope, (tx) => repo.markOpened(scope, tx, reminderId, now()));
     },
 
-    async applyChatRequest(scope, args) {
-      const { settings, devices } = await withUserScope(db, scope, async (tx) => ({
-        settings: await repo.getSettings(scope, tx),
-        devices: await repo.activeSubscriptions(scope, tx),
-      }));
-      // Only tasks still ahead can be reminded; follow-ups are past their time.
-      const tasks = (await o.tasks.list(scope, true)).filter((t) => t.state !== 'follow_up');
-      const plan = planSetReminder(
-        args,
-        settings,
-        tasks.map((t) => ({ id: t.id, title: t.title, startAt: t.startAt })),
-      );
-      if (plan.kind === 'ask') return plan.reply;
-      if (plan.kind === 'settings') {
-        await withUserScope(db, scope, (tx) => repo.putSettings(scope, tx, plan.settings, now()));
-      } else {
-        const r = await o.tasks.setAlert(scope, plan.taskId, plan.alert);
-        if (!r.ok) return '没能改这一项的提醒，请在任务里手动改。';
-      }
-      const note = devices.length === 0 && o.push.publicKey ? NO_DEVICE_NOTE : '';
-      return plan.reply + UNDO_NOTE + note;
+    async hasDevice(scope) {
+      if (!o.push.publicKey) return true;
+      return (await withUserScope(db, scope, (tx) => repo.activeSubscriptions(scope, tx))).length > 0;
     },
 
     async tick() {
       const total = { sent: 0, failed: 0, noDevice: 0 };
       if (!o.push.send) return total;
       const at = now();
-      // A reminder is at most MAX_ALERT_MINUTES ahead of its anchor; one more day covers the
-      // evening-before slot.
-      const until = new Date(at.getTime() + (MAX_ALERT_MINUTES + 24 * 60) * 60_000);
+      // A notification is at most MAX_ALERT_MINUTES ahead of its anchor.
+      const until = new Date(at.getTime() + (MAX_ALERT_MINUTES + 1) * 60_000);
       const byUser = new Map<string, string[]>();
       for (const c of await o.systemRepo.candidates(at, until)) {
         byUser.set(c.userId, [...(byUser.get(c.userId) ?? []), c.taskId]);

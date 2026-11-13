@@ -1,5 +1,6 @@
 import {
   type AttachmentView,
+  alertWord,
   type GoalView,
   type LuckinOrderView,
   type MessageView,
@@ -260,6 +261,12 @@ function ProposalCard({ p, act }: { p: ProposalView; act: (fn: () => Promise<unk
           <>
             <dt>要求</dt>
             <dd>{p.fields.requirements}</dd>
+          </>
+        )}
+        {p.fields.alertMinutes !== undefined && (p.fields.dueAt || p.fields.startAt) && (
+          <>
+            <dt>提醒</dt>
+            <dd>{alertWord(p.fields.alertMinutes)}</dd>
           </>
         )}
       </dl>

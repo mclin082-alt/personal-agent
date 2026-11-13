@@ -1,4 +1,4 @@
-import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from '@pa/domain';
+import { DEFAULT_REMINDER_SETTINGS, type ReminderSettings, reminderKey } from '@pa/domain';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { pushSubscriptions, reminderSettings, reminders, tasks } from '../../db/schema.ts';
 import type { Tx } from '../../platform/db.ts';
@@ -11,15 +11,13 @@ export type SubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type ReminderRow = typeof reminders.$inferSelect;
 export type ReminderTaskRow = Pick<
   typeof tasks.$inferSelect,
-  'id' | 'title' | 'startAt' | 'dueAt' | 'location' | 'alertMinutes' | 'alertOff' | 'updatedAt' | 'state'
+  'id' | 'title' | 'startAt' | 'dueAt' | 'location' | 'alertMinutes' | 'updatedAt' | 'state'
 >;
 
 export async function getSettings(scope: UserScope, tx: Tx): Promise<ReminderSettings> {
   const rows = await tx.select().from(reminderSettings).where(eq(reminderSettings.userId, scope.userId));
   const r = rows[0];
-  return r
-    ? { eventMinutes: r.eventMinutes, deadlineMinutes: r.deadlineMinutes, deadlineEve: r.deadlineEve }
-    : DEFAULT_REMINDER_SETTINGS;
+  return r ? { defaultAlertMinutes: r.defaultAlertMinutes } : DEFAULT_REMINDER_SETTINGS;
 }
 
 export async function putSettings(scope: UserScope, tx: Tx, s: ReminderSettings, at: Date): Promise<void> {
@@ -93,7 +91,6 @@ export async function tasksByIds(
       dueAt: tasks.dueAt,
       location: tasks.location,
       alertMinutes: tasks.alertMinutes,
-      alertOff: tasks.alertOff,
       updatedAt: tasks.updatedAt,
       state: tasks.state,
     })
@@ -101,7 +98,7 @@ export async function tasksByIds(
     .where(and(eq(tasks.userId, scope.userId), inArray(tasks.id, [...ids])));
 }
 
-/** Rows already claimed for these tasks, as `slot|anchor` keys per task. */
+/** Rows already claimed for these tasks, as `reminderKey`s (slot, anchor, send time) per task. */
 export async function sentKeys(
   scope: UserScope,
   tx: Tx,
@@ -110,19 +107,24 @@ export async function sentKeys(
   const out = new Map<string, Set<string>>();
   if (taskIds.length === 0) return out;
   const rows = await tx
-    .select({ taskId: reminders.taskId, slot: reminders.slot, anchorAt: reminders.anchorAt })
+    .select({
+      taskId: reminders.taskId,
+      slot: reminders.slot,
+      anchorAt: reminders.anchorAt,
+      sendAt: reminders.sendAt,
+    })
     .from(reminders)
     .where(and(eq(reminders.userId, scope.userId), inArray(reminders.taskId, [...taskIds])));
   for (const r of rows) {
     const set = out.get(r.taskId) ?? new Set<string>();
-    set.add(`${r.slot}|${r.anchorAt.toISOString()}`);
+    set.add(reminderKey({ slot: r.slot, anchor: r.anchorAt, at: r.sendAt }));
     out.set(r.taskId, set);
   }
   return out;
 }
 
 /**
- * Claims one reminder. The unique (task, slot, anchor) index makes a second worker, or a retry
+ * Claims one reminder. The unique (task, slot, anchor, send time) index makes a second worker, or a retry
  * after a crash, get null here instead of sending again (RR-07).
  */
 export async function claimReminder(

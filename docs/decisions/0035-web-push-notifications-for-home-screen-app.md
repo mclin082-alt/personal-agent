@@ -4,7 +4,7 @@
 
 中文摘要：Web 阶段开始发提醒：把网站添加到主屏幕的 iPhone / iPad 学生，在每个已确认任务前收到一条 Web Push 提醒（活动前 10 分钟；待办前一晚 21:00 和截止前 2 小时），学生可以在对话里让助理改时间。Android 暂时没有。**需要你做的：** 下次发版后在 iPhone 上验收（RR-21）。
 
-Date: 2026-11-13. Status: **Accepted** (owner, 2026-11-13: "记好后可以 build 了"). Built the same day. Partly supersedes [ADR 0016](0016-web-phase-dashboard-without-reminders.md): decision 1 ("the Web App sends no notifications") and decision 2 for F07. ADR 0016's dashboard (F14), follow-up (F09) and the native-App notes still stand. F08 (phone calendar) stays deferred.
+Date: 2026-11-13. Status: **Accepted; decisions 2 and 3 partly superseded by [ADR 0036](0036-alert-as-a-field-and-one-write-tool.md) (same day).** (owner, 2026-11-13: "记好后可以 build 了"). Built the same day. Partly supersedes [ADR 0016](0016-web-phase-dashboard-without-reminders.md): decision 1 ("the Web App sends no notifications") and decision 2 for F07. ADR 0016's dashboard (F14), follow-up (F09) and the native-App notes still stand. F08 (phone calendar) stays deferred.
 Related: [design · notifications](../design/notifications.md) · [RM01 part C](../experiments/RM01-reminders-and-channels.md) · [PRD v0.2](../product/prd-v0.2.md) F07, F14 · [ADR 0015](0015-database-row-level-security.md) (RLS).
 
 ## Context

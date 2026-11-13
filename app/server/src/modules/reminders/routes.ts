@@ -69,6 +69,6 @@ export function registerReminderRoutes(
     const p = idParams.safeParse(req.params);
     const b = taskAlertRequestSchema.safeParse(req.body);
     if (!p.success || !b.success) return bad(reply);
-    return sendTaskResult(reply, await deps.tasks.setAlert(scopeOf(req), p.data.id, b.data));
+    return sendTaskResult(reply, await deps.tasks.setAlert(scopeOf(req), p.data.id, b.data.alertMinutes));
   });
 }

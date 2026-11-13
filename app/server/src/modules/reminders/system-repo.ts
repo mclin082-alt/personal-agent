@@ -1,4 +1,4 @@
-import { and, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, gt, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { pushSubscriptions, tasks } from '../../db/schema.ts';
 import type { SystemDb } from '../../platform/db-system.ts';
 
@@ -13,7 +13,7 @@ export interface ReminderCandidate {
 }
 
 export interface RemindersSystemRepo {
-  /** Open, not muted tasks whose start or deadline lies in (now, until], of students with a device. */
+  /** Open tasks with an alert whose start or deadline lies in (now, until], of students with a device. */
   candidates(now: Date, until: Date): Promise<ReminderCandidate[]>;
 }
 
@@ -31,7 +31,7 @@ export function createRemindersSystemRepo(db: SystemDb): RemindersSystemRepo {
         .where(
           and(
             inArray(tasks.state, ['planned', 'in_progress']),
-            sql`${tasks.alertOff} = false`,
+            isNotNull(tasks.alertMinutes),
             or(gt(tasks.startAt, now), and(isNull(tasks.startAt), gt(tasks.dueAt, now))),
             sql`${anchor} < ${until.toISOString()}`,
             inArray(tasks.userId, withDevice),

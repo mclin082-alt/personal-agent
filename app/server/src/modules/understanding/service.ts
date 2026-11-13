@@ -78,6 +78,7 @@ import {
   WEB_ANSWER_SYSTEM_PROMPT,
   webAnswerUserPrompt,
 } from './tools.ts';
+import { applyWriteItems } from './write-items.ts';
 
 /** Context for typed messages: the last few turns of the last two hours (goal questions and answers). */
 const RECENT_TURNS = 6;
@@ -87,8 +88,8 @@ export interface UnderstandingOptions {
   readonly appDb: AppDb;
   readonly inbox: Inbox;
   readonly tasks: Tasks;
-  /** Reminder timing changes asked for in chat (ADR 0035); null means the tool is not offered. */
-  readonly reminders?: Pick<Reminders, 'applyChatRequest'> | null;
+  /** The student's default alert, changed in chat through `write_items` (ADR 0035 round 2). */
+  readonly reminders?: Pick<Reminders, 'setSettings' | 'hasDevice'> | null;
   /** Real-time weather for the `get_weather` tool; null disables the tool's answer. */
   readonly weather: Weather | null;
   /** Live web search for the `web_search` tool (N15); null means the tool is not offered. */
@@ -144,7 +145,7 @@ export interface Understanding {
 /** Calls the model at most twice (one retry, ADR 0014) and validates the answer. */
 const MAX_ATTEMPTS = 2;
 
-/** `propose_task` was chosen but its arguments could not be used (B17); see `chooseTool`. */
+/** `write_items` was chosen but its arguments could not be used (B17); see `chooseTool`. */
 const TASK_ARGS_UNUSABLE = { kind: 'task_args_unusable' } as const;
 
 export function createUnderstanding(opts: UnderstandingOptions): Understanding {
@@ -255,14 +256,14 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       { system, user: await typedUserPrompt(scope, messageId, text, at), tools },
       (res) => {
         const parsed = parseToolsReply(res);
-        if (parsed || res.toolCalls?.[0]?.name !== 'propose_task') return parsed;
+        if (parsed || res.toolCalls?.[0]?.name !== 'write_items') return parsed;
         // B17: the model chose the right tool but its arguments cannot be used. Asking again
         // gives the same reply (temperature 0), so stop here and extract in JSON mode instead.
         const raw = res.toolCalls[0]?.arguments;
         log.warn(
           {
             messageId,
-            tool: 'propose_task',
+            tool: 'write_items',
             argKeys: toolArgumentKeys(raw),
             argShape: toolArgumentShape(raw),
             outputTokens: res.outputTokens,
@@ -297,11 +298,11 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     text: string,
     at: Date,
   ): Promise<ProcessOutcome> {
-    let chosen: ToolsOutcome | Limited | null;
+    let chosen: ToolsOutcome | { kind: 'extracted'; extraction: Extraction } | Limited | null;
     const picked = await chooseTool(scope, llm, messageId, text, at);
     if (picked && 'kind' in picked && picked.kind === TASK_ARGS_UNUSABLE.kind) {
       const extraction = await extractTyped(scope, llm, messageId, text, at);
-      chosen = extraction && !('limited' in extraction) ? { kind: 'propose_task', extraction } : extraction;
+      chosen = extraction && !('limited' in extraction) ? { kind: 'extracted', extraction } : extraction;
     } else {
       chosen = picked as ToolsOutcome | Limited | null;
     }
@@ -319,11 +320,18 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     switch (chosen.kind) {
       case 'words':
         return answer(chosen.text);
-      case 'set_reminder':
-        // Changes only when the student is reminded, for their own tasks (ADR 0035).
-        return answer(
-          opts.reminders ? await opts.reminders.applyChatRequest(scope, chosen.args) : '提醒功能还没开启。',
+      case 'write_items': {
+        // The one write tool (ADR 0035 round 2): new items as a card, asked-for edits applied.
+        const r = await applyWriteItems(
+          { tasks: opts.tasks, inbox, reminders: opts.reminders ?? null },
+          scope,
+          chosen.args,
+          { messageId, messageTime: at, cardShown: false },
         );
+        if (!r.shown) return answer(r.notTask ? NOT_TASK_REPLY : FAILED_REPLY);
+        await inbox.finish(scope, messageId, 'processed');
+        return r.notTask ? 'answer' : 'proposal';
+      }
       case 'find_my_tasks':
         // Read-only, the student's own tasks; the text comes from our data, not from the model.
         return answer(findTasksReply(chosen.args, await opts.tasks.list(scope, true), now()));
@@ -415,7 +423,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         await opts.tasks.createGoalProposal(scope, { messageId, plan });
         return answer(goalProposalReply(plan));
       }
-      case 'propose_task': {
+      case 'extracted': {
         const draft = buildProposalDraft(chosen.extraction, at);
         if (draft.kind === 'not_task') return answer(NOT_TASK_REPLY);
         const proposal = await opts.tasks.createProposal(scope, { messageId, draft, supersedes: null });

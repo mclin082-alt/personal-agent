@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { toolArgumentShape, toolArguments } from '../src/modules/understanding/tools.ts';
 import type { Weather, WeatherOutcome } from '../src/modules/weather/index.ts';
 import { openTestDatabases, resetUserData, type TestDatabases } from './db.ts';
-import { extraction, fakeLlm, rawToolCall, toolCall } from './fake-llm.ts';
+import { extraction, fakeLlm, newItem, rawToolCall, toolCall } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 
 /** Typed messages: the model picks a tool; data changes still need a confirmed card (chat-input design). */
@@ -74,10 +74,9 @@ describe('chat tools', () => {
     await ask(a, '你好');
     const call = llm.calls[0];
     expect(call?.tools?.map((t) => t.name)).toEqual([
-      'propose_task',
+      'write_items',
       'propose_goal',
       'find_my_tasks',
-      'set_reminder',
       'get_weather',
       'write_document',
     ]);
@@ -124,8 +123,8 @@ describe('chat tools', () => {
     expect((await ask(a, '火星天气')).text).toContain('没找到这个城市');
   });
 
-  it('propose_task from a typed request makes a card; the task exists only after confirm', async () => {
-    llm.push(toolCall('propose_task', { ...extraction({ title: '实验报告' }), is_task: undefined }));
+  it('write_items from a typed request makes a card; the task exists only after confirm', async () => {
+    llm.push(toolCall('write_items', newItem({ ...extraction({ title: '实验报告' }), is_task: undefined })));
     const reply = await ask(a, '明天下午三点前交实验报告');
     expect(reply.proposal).toMatchObject({ status: 'pending', fields: { title: '实验报告' } });
     expect((await req(a, 'GET', '/api/tasks')).json().tasks).toEqual([]);
@@ -140,8 +139,8 @@ describe('chat tools', () => {
     expect(llm.calls).toHaveLength(2);
   });
 
-  it('an empty propose_task (no title, no time) is extracted again in JSON mode, not shown as a blank card', async () => {
-    llm.push(toolCall('propose_task', { type: 'submit' }), extraction({ title: '小组讨论' }));
+  it('an empty new item (no title, no time) is extracted again in JSON mode, not shown as a blank card', async () => {
+    llm.push(toolCall('write_items', newItem({ type: 'submit' })), extraction({ title: '小组讨论' }));
     const reply = await ask(a, '后天上午 10 点到 11 点和同学讨论小组作业');
     expect(llm.calls).toHaveLength(2);
     expect(llm.calls[1]?.tools).toBeUndefined();
@@ -173,9 +172,9 @@ describe('chat tools', () => {
     expect(toolArgumentShape('{"a":1}')).toBeUndefined();
   });
 
-  it('broken propose_task arguments fall back to JSON-mode extraction, not an identical retry (B17)', async () => {
+  it('broken write_items arguments fall back to JSON-mode extraction, not an identical retry (B17)', async () => {
     llm.push(
-      rawToolCall('propose_task', 'type=attend title=开题报告'),
+      rawToolCall('write_items', 'type=attend title=开题报告'),
       extraction({
         type: 'attend',
         title: '开题报告',
@@ -195,7 +194,7 @@ describe('chat tools', () => {
   });
 
   it('broken arguments that can be repaired make a card in one call (B17)', async () => {
-    llm.push(rawToolCall('propose_task', `{'type': 'submit', 'title': '奖学金申请表', 'due_at': None,}`));
+    llm.push(rawToolCall('write_items', `{'type': 'submit', 'title': '奖学金申请表', 'due_at': None,}`));
     const reply = await ask(a, '【学院通知】请于本周五 17:00 前把奖学金申请表交到学院 302 办公室');
     expect(llm.calls).toHaveLength(1);
     expect(reply.proposal).toMatchObject({ fields: { title: '奖学金申请表' } });
@@ -203,10 +202,13 @@ describe('chat tools', () => {
 
   it('a new question sent while a card waits for an answer is answered as chat, not "no task"', async () => {
     llm.push(
-      toolCall('propose_task', {
-        ...extraction({ due_at: null, confidence: { type: 0.9, title: 0.9, due_at: 0, location: 0 } }),
-        is_task: undefined,
-      }),
+      toolCall(
+        'write_items',
+        newItem({
+          ...extraction({ due_at: null, confidence: { type: 0.9, title: 0.9, due_at: 0, location: 0 } }),
+          is_task: undefined,
+        }),
+      ),
     );
     const card = await ask(a, '高数作业记得交');
     expect(card.proposal).toMatchObject({ needsInfo: true });

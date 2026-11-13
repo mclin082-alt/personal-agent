@@ -1,4 +1,5 @@
 import {
+  DEFAULT_ALERT_MINUTES,
   dedupeKey,
   expandGoalPlan,
   type FieldConfidence,
@@ -51,14 +52,10 @@ export interface Tasks {
   createManual(scope: UserScope, fields: TaskFields): Promise<TaskResult<TaskView>>;
   edit(scope: UserScope, taskId: string, fields: TaskFields): Promise<TaskResult<TaskView>>;
   /**
-   * The item's own reminder (ADR 0035). Not a state change: it only says when to remind, so it
-   * does not go through the state machine. Open tasks only.
+   * When to notify for this item (ADR 0035 round 2): an ordinary field, set from the task's
+   * 提醒 row. Not a state change, so not through the state machine. Open tasks only.
    */
-  setAlert(
-    scope: UserScope,
-    taskId: string,
-    alert: { alertMinutes: number | null; alertOff: boolean },
-  ): Promise<TaskResult<TaskView>>;
+  setAlert(scope: UserScope, taskId: string, alertMinutes: number | null): Promise<TaskResult<TaskView>>;
   apply(
     scope: UserScope,
     taskId: string,
@@ -89,7 +86,6 @@ export function taskView(t: repo.TaskRow): TaskView {
     goalId: t.goalId,
     repeat: t.repeatLabel,
     alertMinutes: t.alertMinutes,
-    alertOff: t.alertOff,
     state: t.state,
     evidenceLevel: t.evidenceLevel,
     createdAt: t.createdAt.toISOString(),
@@ -139,6 +135,8 @@ function mergeUpdate(existing: TaskFields, incoming: TaskFields): TaskFields {
     startAt: incoming.dueAt ? incoming.startAt : existing.startAt,
     location: incoming.location ?? existing.location,
     requirements: incoming.requirements ?? existing.requirements,
+    // Only a notice that says when to notify changes it.
+    alertMinutes: incoming.alertMinutes !== undefined ? incoming.alertMinutes : existing.alertMinutes,
   };
 }
 
@@ -163,9 +161,30 @@ export class Abort extends Error {
   }
 }
 
-export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
+export function createTasks(opts: {
+  appDb: AppDb;
+  now?: () => Date;
+  /**
+   * The student's default alert for new items (ADR 0035 round 2), read in the same transaction.
+   * Absent (tests, notifications off) = DEFAULT_ALERT_MINUTES.
+   */
+  defaultAlert?: (scope: UserScope, tx: Tx) => Promise<number | null>;
+}): Tasks {
   const db = opts.appDb;
   const now = opts.now ?? (() => new Date());
+  const defaultAlert = opts.defaultAlert ?? (async () => DEFAULT_ALERT_MINUTES);
+
+  /** Fields with the alert filled in: what the input said, else the student's default. */
+  async function withAlert(
+    scope: UserScope,
+    tx: Tx,
+    fields: TaskFields,
+  ): Promise<TaskFields & { alertMinutes: number | null }> {
+    return {
+      ...fields,
+      alertMinutes: fields.alertMinutes !== undefined ? fields.alertMinutes : await defaultAlert(scope, tx),
+    };
+  }
 
   /** Runs fn; Abort becomes a result, a dedup race becomes duplicate_task. */
   async function run<T>(scope: UserScope, fn: (tx: Tx) => Promise<T>): Promise<TaskResult<T>> {
@@ -210,7 +229,7 @@ export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
     if (!initial.ok) throw new Abort('invalid_transition');
     const at = now();
     const task = await repo.insertTask(scope, tx, {
-      fields,
+      fields: await withAlert(scope, tx, fields),
       state: initial.to,
       dedupeKey: dedupeKey(fields),
       sourceMessageId,
@@ -233,12 +252,17 @@ export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
         const existing = await repo.getProposalByMessage(scope, tx, p.messageId);
         if (existing) return proposalView(existing);
         const target = await repo.findOpenTaskByKey(scope, tx, dedupeKey(p.draft.fields));
-        let fields = p.draft.fields;
+        let fields: TaskFields = p.draft.fields;
         let status: repo.ProposalRow['status'] = 'pending';
         if (target) {
           const current = repo.fieldsOf(target);
           fields = mergeUpdate(current, fields);
-          if (sameTaskFields(fields, current)) status = 'duplicate';
+          if (sameTaskFields(fields, current) && fields.alertMinutes === current.alertMinutes) {
+            status = 'duplicate';
+          }
+        } else {
+          // A new item shows on its card when it will notify (the student's default if not said).
+          fields = await withAlert(scope, tx, fields);
         }
         if (p.supersedes) {
           const old = await repo.getProposal(scope, tx, p.supersedes, true);
@@ -336,12 +360,12 @@ export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
       });
     },
 
-    async setAlert(scope, taskId, alert) {
+    async setAlert(scope, taskId, alertMinutes) {
       return run(scope, async (tx) => {
         const task = await repo.getTask(scope, tx, taskId, true);
         if (!task) throw new Abort('not_found');
         if (task.open === null) throw new Abort('invalid_transition');
-        return taskView(await repo.setTaskAlert(scope, tx, task.id, alert));
+        return taskView(await repo.setTaskAlert(scope, tx, task.id, { alertMinutes, updatedAt: now() }));
       });
     },
 
@@ -413,14 +437,16 @@ export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
         const initial = initialStateOnConfirm('user');
         if (!initial.ok) throw new Abort('invalid_transition');
         const created: TaskView[] = [];
+        const alert = await defaultAlert(scope, tx);
         for (const i of instances) {
-          const fields: TaskFields = {
-            type: 'other',
+          const fields = {
+            type: 'other' as const,
             title: i.title,
             dueAt: i.dueAt,
             startAt: i.startAt,
             location: null,
             requirements: null,
+            alertMinutes: alert,
           };
           const task = await repo.insertTask(scope, tx, {
             fields,

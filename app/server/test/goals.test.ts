@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDatabases, resetUserData, type TestDatabases } from './db.ts';
-import { extraction, fakeLlm, toolCall } from './fake-llm.ts';
+import { extraction, fakeLlm, newItem, toolCall } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 
 /** Goals and calendar appointments (ADR 0024): nothing is created until the student confirms. */
@@ -51,16 +51,19 @@ describe('goals and appointments', () => {
 
   it('an appointment with start and end goes into the calendar as a time block', async () => {
     llm.push(
-      toolCall('propose_task', {
-        ...extraction({
-          type: 'attend',
-          title: 'coffee chat',
-          start_at: '2026-11-10T14:00:00+08:00',
-          due_at: '2026-11-10T14:30:00+08:00',
-          requirements: null,
+      toolCall(
+        'write_items',
+        newItem({
+          ...extraction({
+            type: 'attend',
+            title: 'coffee chat',
+            start_at: '2026-11-10T14:00:00+08:00',
+            due_at: '2026-11-10T14:30:00+08:00',
+            requirements: null,
+          }),
+          is_task: undefined,
         }),
-        is_task: undefined,
-      }),
+      ),
     );
     const reply = await ask(a, '明天下午2点到2点半 coffee chat');
     expect(reply.text).toContain('时间 11月10日 周二 14:00–14:30');

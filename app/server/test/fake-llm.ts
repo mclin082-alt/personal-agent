@@ -6,6 +6,8 @@ export type Step = string | object | Error;
 
 /** A scripted tool call (used when the request carries `tools`). */
 export const toolCall = (name: string, args: object) => ({ __toolCall: { name, args } });
+/** The model writes one new item with `write_items` (ADR 0035 round 2). */
+export const newItem = (item: object) => ({ items: [{ match: null, ...item }] });
 
 /** A tool call whose arguments are this exact text, valid JSON or not (B17). */
 export const rawToolCall = (name: string, raw: string) => ({ __rawToolCall: { name, raw } });
@@ -40,10 +42,11 @@ export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
           ...usage,
         };
       }
-      // With tools, a scripted extraction means "the model called propose_task".
+      // With tools, a scripted extraction means "the model called write_items" for one new item.
       if (req.tools && typeof step === 'object' && (step as { is_task?: unknown }).is_task === true) {
-        const { is_task: _t, answers_previous: _a, ...args } = step as Record<string, unknown>;
-        return { text: '', toolCalls: [{ name: 'propose_task', arguments: JSON.stringify(args) }], ...usage };
+        const { is_task: _t, answers_previous: _a, ...item } = step as Record<string, unknown>;
+        const args = { items: [{ match: null, ...item }] };
+        return { text: '', toolCalls: [{ name: 'write_items', arguments: JSON.stringify(args) }], ...usage };
       }
       const text = typeof step === 'string' ? step : JSON.stringify(step);
       return { text, ...usage };

@@ -88,10 +88,8 @@ export const taskViewSchema = z.object({
   goalId: z.uuid().nullable(),
   /** Display label of the goal plan item's repeat rule, e.g. "每天". */
   repeat: z.string().nullable(),
-  /** Own reminder in minutes before (ADR 0035); null = the student's defaults. */
+  /** When to notify, minutes before the start or deadline (ADR 0035 round 2); null = off. */
   alertMinutes: z.number().int().nullable(),
-  /** No reminders for this item. */
-  alertOff: z.boolean(),
   state: z.enum(TASK_STATES),
   evidenceLevel: z.enum(EVIDENCE_LEVELS).nullable(),
   createdAt: z.iso.datetime(),

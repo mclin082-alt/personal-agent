@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { alertMinutesSchema } from './reminders.ts';
 import { shanghaiDate } from './time.ts';
 
 /**
@@ -81,6 +82,12 @@ export const taskFieldsSchema = z
     startAt: z.iso.datetime({ offset: true }).nullable().default(null),
     location: z.string().trim().max(120).nullable(),
     requirements: z.string().trim().max(500).nullable(),
+    /**
+     * When to notify, minutes before the start or deadline; null = off (round 2, ADR 0035). An
+     * ordinary field like the title. Absent = not said: a new item gets the student's default,
+     * an edit keeps the current value.
+     */
+    alertMinutes: alertMinutesSchema.nullable().optional(),
   })
   .refine((f) => validTimeRange(f.startAt, f.dueAt), {
     message: 'startAt needs an end (dueAt) after it',

@@ -1,4 +1,5 @@
 import {
+  alertWord,
   formatShanghai,
   shanghaiIso,
   TASK_TYPES,
@@ -7,6 +8,7 @@ import {
   validTimeRange,
 } from '@pa/domain';
 import { type FormEvent, useState } from 'react';
+import { AlertSelect } from './AlertSelect.tsx';
 
 export const TYPE_LABEL: Record<TaskType, string> = {
   submit: '提交',
@@ -46,6 +48,9 @@ export function TaskForm({
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // When to notify is an ordinary field (ADR 0035 round 2). A new item typed by hand starts
+  // without a value: the server then gives it the student's default.
+  const [alert, setAlert] = useState<number | null | undefined>(initial.alertMinutes);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -57,6 +62,7 @@ export function TaskForm({
       startAt: fromLocalInput(text('startAt')),
       location: text('location') || null,
       requirements: text('requirements') || null,
+      ...(alert !== undefined ? { alertMinutes: alert } : {}),
     };
     if (!validTimeRange(fields.startAt, fields.dueAt)) {
       setProblem('有开始时间时，结束时间要填，并且晚于开始时间。');
@@ -94,6 +100,25 @@ export function TaskForm({
         截止 / 结束时间
         <input name="dueAt" type="datetime-local" defaultValue={toLocalInput(initial.dueAt)} />
       </label>
+      {alert === undefined ? (
+        <label className="task-alert small">
+          提醒
+          <select
+            value="default"
+            onChange={(e) => setAlert(e.target.value === 'off' ? null : Number(e.target.value))}
+          >
+            <option value="default">按默认</option>
+            {[0, 5, 10, 15, 30, 60, 120, 1440, 2880].map((m) => (
+              <option key={m} value={String(m)}>
+                {alertWord(m)}
+              </option>
+            ))}
+            <option value="off">不提醒</option>
+          </select>
+        </label>
+      ) : (
+        <AlertSelect value={alert} onChange={setAlert} />
+      )}
       <label>
         地点
         <input name="location" maxLength={120} defaultValue={initial.location ?? ''} />

@@ -18,9 +18,11 @@ export function fieldsOf(t: TaskRow): TaskFields {
     startAt: t.startAt ? t.startAt.toISOString() : null,
     location: t.location,
     requirements: t.requirements,
+    alertMinutes: t.alertMinutes,
   };
 }
 
+/** Columns for these fields; an absent alert leaves the stored one as it is. */
 export function fieldColumns(f: TaskFields) {
   return {
     type: f.type,
@@ -29,6 +31,7 @@ export function fieldColumns(f: TaskFields) {
     startAt: f.startAt ? new Date(f.startAt) : null,
     location: f.location || null,
     requirements: f.requirements || null,
+    ...(f.alertMinutes !== undefined ? { alertMinutes: f.alertMinutes } : {}),
   };
 }
 
@@ -62,7 +65,8 @@ export async function insertTask(
   scope: UserScope,
   tx: Tx,
   v: {
-    fields: TaskFields;
+    /** The alert must be resolved (the student's default filled in) before a task is stored. */
+    fields: TaskFields & { alertMinutes: number | null };
     state: TaskRow['state'];
     dedupeKey: string;
     sourceMessageId: string | null;
@@ -115,7 +119,7 @@ export async function setTaskAlert(
   scope: UserScope,
   tx: Tx,
   id: string,
-  set: { alertMinutes: number | null; alertOff: boolean },
+  set: { alertMinutes: number | null; updatedAt: Date },
 ): Promise<TaskRow> {
   const rows = await tx
     .update(tasks)

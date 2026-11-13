@@ -5,11 +5,13 @@ import {
   type DeviceState,
   deviceState,
   fetchReminders,
+  putReminderSettings,
   removeDevice,
   sendTestReminder,
   turnOff,
   turnOn,
 } from '../api/reminders.ts';
+import { AlertSelect } from './AlertSelect.tsx';
 
 /** The home-screen guide: one message per place the student can be (design, five states). */
 function Guide({ state, onOn, busy }: { state: DeviceState; onOn: () => void; busy: boolean }) {
@@ -68,8 +70,8 @@ function Guide({ state, onOn, busy }: { state: DeviceState; onOn: () => void; bu
 }
 
 /**
- * Settings → 提醒 (ADR 0035): the switch for this device, the guide to get there, the rule in
- * force (the student changes it by talking to the assistant), and the devices that get reminders.
+ * Settings → 提醒 (ADR 0035): the switch for this device, the guide to get there, the default
+ * alert for new items (also changed by talking to the assistant), and the devices.
  */
 export function RemindersCard() {
   const [info, setInfo] = useState<RemindersState | null>(null);
@@ -133,9 +135,25 @@ export function RemindersCard() {
             <Guide state={place} onOn={() => void switchOn()} busy={busy} />
           )}
           <p className="small muted wechat-note">
-            想改提醒时间，直接在对话里说，比如「以后提前 20 分钟提醒我」。
+            每一项的提醒时间在它的详情里改，或者直接在对话里说，比如「这个考试提前一天提醒我」。
           </p>
+          {on && (
+            <p className="small muted wechat-note">
+              想在锁屏直接看到是什么事：iPhone 设置 → 通知 → 事务助理 → 显示预览 → 始终。
+            </p>
+          )}
           {note && <p className="small wechat-note">{note}</p>}
+        </li>
+        <li className="settings-row">
+          <span>
+            新事项默认
+            <span className="muted small settings-hint">没说什么时候提醒时用它；已有的事项不变</span>
+          </span>
+          <AlertSelect
+            label=""
+            value={info.settings.defaultAlertMinutes}
+            onChange={(m) => void run(() => putReminderSettings({ defaultAlertMinutes: m }))}
+          />
         </li>
         {info.devices.map((d) => (
           <li key={d.id} className="settings-row">

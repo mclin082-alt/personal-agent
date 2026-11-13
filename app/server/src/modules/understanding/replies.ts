@@ -1,4 +1,4 @@
-import { formatShanghai, type ProposalView, type TaskType } from '@pa/domain';
+import { alertWord, formatShanghai, type ProposalView, type TaskType } from '@pa/domain';
 
 /** Student-facing reply texts (product text, Chinese). */
 const TYPE_LABEL: Record<TaskType, string> = {
@@ -21,6 +21,9 @@ export function proposalReply(p: ProposalView): string {
   parts.push(when(f));
   if (f.location) parts.push(`地点 ${f.location}`);
   if (f.requirements) parts.push(`要求：${f.requirements}`);
+  // When to notify is an ordinary field: shown so the student sees it before confirming.
+  if (f.alertMinutes !== undefined && (f.dueAt || f.startAt))
+    parts.push(`提醒：${alertWord(f.alertMinutes)}`);
   const summary = parts.join('，');
   if (p.status === 'duplicate') return `这个任务已经在列表里了：${summary}。`;
   const lead = p.targetTaskId ? '这看起来是对已有任务的更新：' : '我理解为：';

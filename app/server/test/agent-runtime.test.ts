@@ -6,7 +6,7 @@ import { handleAgentStepJob } from '../src/modules/agent/index.ts';
 import type { Weather } from '../src/modules/weather/index.ts';
 import type { WebSearch } from '../src/modules/websearch/index.ts';
 import { openTestDatabases, resetUserData, type TestDatabases, testConfig } from './db.ts';
-import { extraction, fakeLlm, httpError, toolCall, toolCalls } from './fake-llm.ts';
+import { extraction, fakeLlm, httpError, newItem, toolCall, toolCalls } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 
 /**
@@ -163,11 +163,10 @@ describe('agent runtime', () => {
     expect(new Set(llm.calls.map((c) => c.system)).size).toBe(1);
     expect(llm.calls.map((c) => c.tools?.map((t) => t.name))).toEqual(
       Array(3).fill([
-        'propose_task',
+        'write_items',
         'propose_goal',
         'find_my_tasks',
         'get_weather',
-        'set_reminder',
         'web_search',
         'write_document',
       ]),
@@ -197,8 +196,8 @@ describe('agent runtime', () => {
   it('shows a card and saves nothing until it is confirmed; a second card for the same message is refused', async () => {
     llm.push(
       toolCalls(
-        { name: 'propose_task', args: extraction({ title: '高数作业' }) },
-        { name: 'propose_task', args: extraction({ title: '英语演讲稿' }) },
+        { name: 'write_items', args: newItem(extraction({ title: '高数作业' })) },
+        { name: 'write_items', args: newItem(extraction({ title: '英语演讲稿' })) },
       ),
       '高数作业的任务卡在上面。英语演讲稿请单独再发一条。',
     );
@@ -210,11 +209,11 @@ describe('agent runtime', () => {
     expect((await req(a, 'GET', '/api/tasks')).json().tasks).toEqual([]);
     const results = (await events(a.id)).filter((e) => e.kind === 'tool_result');
     expect(results.map((r) => r.status)).toEqual(['ok', 'error']);
-    expect(results[0]?.data).toEqual({ shown: true });
+    expect(results[0]?.data).toEqual({ shown: true, card: true });
   });
 
   it('adds no extra message when the model has nothing to say after a card', async () => {
-    llm.push(toolCall('propose_task', extraction()), '');
+    llm.push(toolCall('write_items', newItem(extraction())), '');
     const messages = await ask(a, '明天交高数作业');
     expect(messages.filter((m) => m.direction === 'out')).toHaveLength(1);
     expect(messages.at(-1)?.proposal?.fields.title).toBe('高数作业第三章');
@@ -332,7 +331,7 @@ describe('agent runtime', () => {
     await resetUserData(dbs.owner);
     a = await registerUser(app, dbs, 'alice');
     await build([a]);
-    llm.push(toolCall('propose_task', extraction()));
+    llm.push(toolCall('write_items', newItem(extraction())));
     await req(a, 'POST', '/api/messages', { text: '明天交高数作业' });
     await handleUnderstandingJob(stack.services.understanding, stack.sent.shift()?.data);
     if (!stack.services.agent) throw new Error('no agent');
@@ -340,7 +339,7 @@ describe('agent runtime', () => {
     const [second] = await runs(a.id);
     await dbs.owner.db.execute(sql`
       insert into agent_events (user_id, run_id, seq, kind, payload)
-      values (${a.id}, ${second?.id}, 2, 'tool_started', ${JSON.stringify({ kind: 'tool_started', callId: 'c1_0', name: 'propose_task' })}::jsonb)`);
+      values (${a.id}, ${second?.id}, 2, 'tool_started', ${JSON.stringify({ kind: 'tool_started', callId: 'c1_0', name: 'write_items' })}::jsonb)`);
     llm.push('我不确定任务卡有没有生成，请看一下列表。');
     await stack.drain();
     const cardRun = await events(a.id);

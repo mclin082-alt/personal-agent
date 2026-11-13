@@ -21,7 +21,12 @@ import { createInbox, type Inbox } from './modules/inbox/index.ts';
 import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from './modules/luckin/index.ts';
 import { createMemory, type Memory } from './modules/memory/index.ts';
 import { createPush, type PushSend, vapidKeys } from './modules/push/index.ts';
-import { createReminders, createRemindersSystemRepo, type Reminders } from './modules/reminders/index.ts';
+import {
+  createReminders,
+  createRemindersSystemRepo,
+  defaultAlertMinutes,
+  type Reminders,
+} from './modules/reminders/index.ts';
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import {
   createChatAgentHost,
@@ -156,7 +161,7 @@ export function createServices(deps: ServiceDeps): Services {
     ...timeOpt,
     ...(deps.rateLimits ? { rateLimits: deps.rateLimits } : {}),
   });
-  const tasks = createTasks({ appDb: deps.appDb, ...timeOpt });
+  const tasks = createTasks({ appDb: deps.appDb, defaultAlert: defaultAlertMinutes, ...timeOpt });
   const reminders = createReminders({
     appDb: deps.appDb,
     systemRepo: createRemindersSystemRepo(deps.systemDb),
@@ -166,7 +171,6 @@ export function createServices(deps: ServiceDeps): Services {
         : null,
       deps.pushSend,
     ),
-    tasks,
     log: deps.log,
     ...timeOpt,
   });

@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
-  boolean,
   check,
   index,
   integer,
@@ -231,10 +230,8 @@ export const tasks = pgTable(
     }).notNull(),
     evidenceLevel: text('evidence_level', { enum: ['verified', 'user_confirmed', 'unverified'] }),
     sourceMessageId: uuid('source_message_id').references(() => messages.id, { onDelete: 'set null' }),
-    /** This item's own reminder, minutes before (ADR 0035); null = the student's defaults. */
+    /** When to notify, minutes before the start or deadline (ADR 0035 round 2); null = off. */
     alertMinutes: integer('alert_minutes'),
-    /** No reminders for this item (ADR 0035). */
-    alertOff: boolean('alert_off').notNull().default(false),
     dedupeKey: text('dedupe_key').notNull(),
     open: text('open').generatedAlwaysAs(
       sql`case when state in ('planned', 'in_progress', 'follow_up') then 'open' else null end`,
@@ -508,9 +505,8 @@ export const reminderSettings = pgTable('reminder_settings', {
   userId: uuid('user_id')
     .primaryKey()
     .references(() => users.id, { onDelete: 'cascade' }),
-  eventMinutes: integer('event_minutes'),
-  deadlineMinutes: integer('deadline_minutes'),
-  deadlineEve: boolean('deadline_eve').notNull(),
+  /** Minutes before, for new items (ADR 0035 round 2); null = new items get no notification. */
+  defaultAlertMinutes: integer('default_alert_minutes'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -525,8 +521,10 @@ export const reminders = pgTable(
     taskId: uuid('task_id')
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
-    slot: text('slot', { enum: ['event_before', 'deadline_eve', 'deadline_soon', 'custom'] }).notNull(),
-    /** The start or deadline it pointed at; a new time gives a new row. */
+    slot: text('slot', {
+      enum: ['alert', 'event_before', 'deadline_eve', 'deadline_soon', 'custom'],
+    }).notNull(),
+    /** The start or deadline it pointed at; a new time or a new alert gives a new row. */
     anchorAt: timestamp('anchor_at', { withTimezone: true }).notNull(),
     sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
     state: text('state', { enum: ['sending', 'sent', 'failed', 'no_device'] }).notNull(),
@@ -537,7 +535,7 @@ export const reminders = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    uniqueIndex('reminders_task_slot_anchor_idx').on(t.taskId, t.slot, t.anchorAt),
+    uniqueIndex('reminders_task_slot_anchor_send_idx').on(t.taskId, t.slot, t.anchorAt, t.sendAt),
     index('reminders_user_created_idx').on(t.userId, t.createdAt),
   ],
 );

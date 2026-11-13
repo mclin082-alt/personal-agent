@@ -92,7 +92,7 @@ describe('reminders', () => {
     const before = (await req(a, 'GET', '/api/reminders')).json();
     expect(before).toMatchObject({
       devices: [],
-      rule: '活动开始前 10 分钟；待办前一晚 21:00、截止前 2 小时',
+      rule: '新事项默认提前 10 分钟提醒',
     });
     expect(before.publicKey).toEqual(expect.any(String));
     const on = (await req(a, 'POST', '/api/reminders/subscribe', sub('a1'))).json();
@@ -139,13 +139,13 @@ describe('reminders', () => {
     expect(devices[0].lastSentAt).not.toBeNull();
   });
 
-  it('RR-07 two workers ticking at once still send once', async () => {
+  it('RR-07 two workers ticking at once still send once; a deadline uses the same default', async () => {
     await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
     await create(a, { title: '交报告', dueAt: '2026-11-13T23:59:00' });
-    at('2026-11-13T21:59:00');
+    at('2026-11-13T23:49:00');
     await Promise.all([tick(), tick(), tick()]);
     expect(pushes).toHaveLength(1);
-    expect(pushes[0]?.payload.body).toBe('今天 晚上 11:59 截止 · 还有 2 小时');
+    expect(pushes[0]?.payload.body).toBe('今天 晚上 11:59 截止 · 还有 10 分钟');
   });
 
   it('RR-05 an edited time is reminded at the new time; RR-06 a done task is not', async () => {
@@ -173,7 +173,7 @@ describe('reminders', () => {
     expect(pushes).toEqual([]);
     at('2026-11-13T17:50:00');
     await tick();
-    at('2026-11-13T21:59:00');
+    at('2026-11-13T23:49:00');
     await tick();
     expect(pushes.map((p) => p.payload.title)).toEqual(['开会']);
   });
@@ -207,33 +207,38 @@ describe('reminders', () => {
     expect(await tick()).toEqual({ sent: 0, failed: 0, noDevice: 0 });
   });
 
-  it('settings and an item alert change the timing; alert off stops it', async () => {
+  it('RR-28/31 the default is copied into new items only; an item alert is its own value', async () => {
     await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
-    const s = await req(a, 'PUT', '/api/reminders/settings', {
-      eventMinutes: 20,
-      deadlineMinutes: null,
-      deadlineEve: false,
+    const before = await create(a, {
+      title: '早会',
+      startAt: '2026-11-13T15:00:00',
+      dueAt: '2026-11-13T16:00:00',
     });
-    expect(s.json().rule).toBe('活动开始前 20 分钟；待办不提醒');
-    const e = await create(a, { title: '会', startAt: '2026-11-13T15:00:00', dueAt: '2026-11-13T16:00:00' });
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks[0]).toMatchObject({ alertMinutes: 10 });
+    const s = await req(a, 'PUT', '/api/reminders/settings', { defaultAlertMinutes: 20 });
+    expect(s.json().rule).toBe('新事项默认提前 20 分钟提醒');
+    const e = await create(a, { title: '会', startAt: '2026-11-13T16:00:00', dueAt: '2026-11-13T17:00:00' });
     const d = await create(a, { title: '考试报名', dueAt: '2026-11-15T12:00:00' });
     const muted = await create(a, {
       title: '静音',
       startAt: '2026-11-13T15:00:00',
       dueAt: '2026-11-13T15:30:00',
     });
-    const alert = await req(a, 'PUT', `/api/tasks/${d.id}/alert`, { alertMinutes: 1440, alertOff: false });
-    expect(alert.json()).toMatchObject({ alertMinutes: 1440, alertOff: false });
-    await req(a, 'PUT', `/api/tasks/${muted.id}/alert`, { alertMinutes: null, alertOff: true });
-    // Bob cannot touch Alice's task.
-    expect(
-      (await req(b, 'PUT', `/api/tasks/${e.id}/alert`, { alertMinutes: 5, alertOff: false })).statusCode,
-    ).toBe(404);
-    at('2026-11-13T14:40:00');
+    const alert = await req(a, 'PUT', `/api/tasks/${d.id}/alert`, { alertMinutes: 1440 });
+    expect(alert.json()).toMatchObject({ alertMinutes: 1440 });
+    await req(a, 'PUT', `/api/tasks/${muted.id}/alert`, { alertMinutes: null });
+    // Bob cannot touch Alice's task; the range is checked.
+    expect((await req(b, 'PUT', `/api/tasks/${e.id}/alert`, { alertMinutes: 5 })).statusCode).toBe(404);
+    expect((await req(a, 'PUT', `/api/tasks/${e.id}/alert`, { alertMinutes: 20_000 })).statusCode).toBe(400);
+    at('2026-11-13T14:50:00');
+    await tick();
+    at('2026-11-13T15:40:00');
     await tick();
     at('2026-11-14T12:00:00');
     await tick();
-    expect(pushes.map((p) => p.payload.title)).toEqual(['会', '考试报名']);
+    // The earlier item keeps its 10 min; the new one has 20; the muted one sends nothing.
+    expect(pushes.map((p) => p.payload.title)).toEqual(['早会', '会', '考试报名']);
+    expect(before.id).toBeTruthy();
   });
 
   it('RR-18 opening records the tap once; the test notification reaches every device', async () => {
@@ -279,26 +284,61 @@ describe('reminders', () => {
     });
     await create(b, { title: '高数考试', startAt: '2026-11-20T09:00:00', dueAt: '2026-11-20T11:00:00' });
 
-    llm.push(toolCall('set_reminder', { target: 'default', kind: 'event', minutes: 20 }));
-    expect(await ask(a, '以后提前 20 分钟提醒我')).toBe(
-      '好，提醒改为：活动开始前 20 分钟；待办前一晚 21:00、截止前 2 小时。\n想改回来，说一声或在 设置 → 提醒 里改。',
+    llm.push(toolCall('write_items', { items: [], default_alert_minutes: 20 }));
+    expect(await ask(a, '以后默认提前 20 分钟提醒我')).toBe(
+      '好，以后新事项默认提前 20 分钟提醒。已有的事项不变。',
     );
-    expect((await req(a, 'GET', '/api/reminders')).json().settings.eventMinutes).toBe(20);
+    expect((await req(a, 'GET', '/api/reminders')).json().settings.defaultAlertMinutes).toBe(20);
     // Bob's settings are untouched.
-    expect((await req(b, 'GET', '/api/reminders')).json().settings.eventMinutes).toBe(10);
+    expect((await req(b, 'GET', '/api/reminders')).json().settings.defaultAlertMinutes).toBe(10);
 
-    llm.push(toolCall('set_reminder', { target: 'item', keyword: '高数考试', minutes: 1440 }));
-    expect(await ask(a, '考试提前一天提醒我')).toContain('好，「高数考试」会在开始前 1 天提醒你。');
+    // RR-30: an edit of one item, applied and listed old → new; the state is not touched.
+    llm.push(toolCall('write_items', { items: [{ match: '高数考试', alert_minutes: 1440 }] }));
+    expect(await ask(a, '考试提前一天提醒我')).toBe('已修改「高数考试」：提醒：提前 10 分钟 → 提前 1 天。');
     const mine = (await req(a, 'GET', '/api/tasks')).json().tasks;
     expect(mine.find((t: { id: string }) => t.id === exam.id)).toMatchObject({
       alertMinutes: 1440,
       state: 'planned',
     });
     const bobs = (await req(b, 'GET', '/api/tasks')).json().tasks;
-    expect(bobs[0]).toMatchObject({ alertMinutes: null });
+    expect(bobs[0]).toMatchObject({ alertMinutes: 10 });
 
-    // Without a device the reply says how to turn reminders on.
-    llm.push(toolCall('set_reminder', { target: 'default', off: true }));
-    expect(await ask(b, '别提醒我了')).toContain('这台设备还没开启提醒');
+    // An edit can move the time too, keeping the length; an unknown item is said plainly.
+    llm.push(
+      toolCall('write_items', {
+        items: [
+          { match: '高数考试', start_at: '2026-11-20T10:00:00+08:00' },
+          { match: '物理', alert_off: true },
+        ],
+      }),
+    );
+    const moved = await ask(a, '高数考试改到十点，物理不用提醒');
+    expect(moved).toContain(
+      '已修改「高数考试」：开始：11月20日 09:00 → 11月20日 10:00；结束：11月20日 11:00 → 11月20日 12:00。',
+    );
+    expect(moved).toContain('没有找到和「物理」有关的待办。');
+
+    // RR-29: a new item with its own alert shows it on the card; nothing is saved before confirm.
+    llm.push(
+      toolCall('write_items', {
+        items: [
+          {
+            match: null,
+            type: 'attend',
+            title: '班会',
+            start_at: '2026-11-21T15:00:00+08:00',
+            due_at: '2026-11-21T16:00:00+08:00',
+            alert_minutes: 1440,
+            confidence: { type: 0.9, title: 0.9, due_at: 0.9, location: 0.9 },
+          },
+        ],
+      }),
+    );
+    expect(await ask(a, '明天下午三点班会，提前一天提醒我')).toContain('提醒：提前 1 天');
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toHaveLength(1);
+
+    // Without a device the reply says how to turn notifications on.
+    llm.push(toolCall('write_items', { items: [], default_alert_off: true }));
+    expect(await ask(b, '以后都不用提醒')).toContain('这台设备还没开启提醒');
   });
 });
