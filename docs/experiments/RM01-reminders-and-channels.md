@@ -76,3 +76,9 @@ Reactivated by the owner on 2026-11-13: the candidate bet is now "remember and r
 2. Open the app **from the home-screen icon**, go to 设置 → 提醒 → 提醒测试.
 3. Tap **10 秒后**, allow notifications. Wait for it. Then tap **1 分钟后**, lock the phone and put it down. Then **5 分钟后** the same way.
 4. Send the agent: the line at the bottom of the card (iOS version), the card's "sent" time, and the time you saw each notification (a screenshot of the lock screen is enough).
+
+#### 2026-11-13 18:06 · First result (owner's iPad, partial)
+
+- **The 1-minute test notification arrived on the locked iPad** at 18:06, from the Hong Kong host through Apple's push service. The lock screen showed the app name 事务助理 with the text "Notification", then folded into "1 Notification". No sound was noticed.
+- **Reading (agent, not yet confirmed):** "Notification" in place of our text is most likely iPadOS hiding previews while the device is locked (Settings → Notifications → Show Previews, often "When Unlocked"). If the text still reads "Notification" after unlocking, our service worker did not show our message, and that is a bug on our side. Sound is a per-app switch in Settings → Notifications → 事务助理.
+- **Still open:** the card's "sent" time (to measure delay), the 5-minute test, the text after unlocking, sound, an iPhone rather than an iPad. The pass rule is not judged yet.
