@@ -9,6 +9,19 @@ Related: [RM01 part C](../experiments/RM01-reminders-and-channels.md) (delivery 
 
 A student who added the site to the home screen turns reminders on once. From then on, **every confirmed task with a time gets a notification before it**, named by the task and the time, e.g. 「小组会议 · 下午 3:00 开始 · 还有 15 分钟」. Tapping it opens that task. Nothing is sent for a task that is done, cancelled, or has no time. The worker checks once a minute; no model is called.
 
+## Two kinds of items: events and tasks (added 2026-11-13, owner question)
+
+We build neither a Calendar app nor a Reminders app. We build the step before both: a notice becomes the right kind of item, then we remind. Common practice (Apple Calendar vs Reminders, Google Calendar events vs Google Tasks): an **event** holds a fixed time block and simply ends; a **task** has a deadline and stays until it is checked off. Since iOS 18 Apple also shows dated reminders inside Calendar, so one view with both kinds is normal.
+
+| | Event (日程, like a class timetable) | Task (待办, a deadline) |
+| --- | --- | --- |
+| Example | 周三 14:00–15:00 开会 | 周五 14:00 前交报告 |
+| In our data | `start_at` set (end in `due_at`) | only `due_at` |
+| Reminder | before the start, then nothing more | before the deadline; the task stays open |
+| Done? | never asked: we cannot know if the student went (PRD: a class ending ≠ attended) | the student ticks it; after the deadline we ask once (F09, S5) |
+
+Consequence for S5 (not built yet): the "Did you finish?" follow-up applies to tasks only, not to events.
+
 ## Owner decisions needed before code (Q1–Q5)
 
 Agent proposal in **bold**; reply with a letter or your own rule.
