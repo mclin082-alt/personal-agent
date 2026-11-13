@@ -117,6 +117,10 @@ The old essay on the home page (agent history, watch list) moves to a page under
 3. AGENTS.md: new test, statuses, home-page duty at wrap-up; mark ADR 0027 §1 and §2 as replaced; add this ADR to `decisions/README.md` and the plan register.
 4. Check: `pnpm check`; a link check over `docs/`; read the Feishu tree back and compare it with the home page.
 
+## Applied on 2026-11-13
+
+All build-list items done except `pnpm check` (dependencies not installed in this environment; documents only; a link check over `docs/` found no new broken links). Differences from §4: the old home-page essay stays at the bottom of the Feishu home instead of moving to 01; the project card is kept as the owner wrote it, under a note. Status lines on pages in 01, 02 and 05 are added when each is next edited.
+
 ## Validation / Revisit
 
 One week after it is applied, the owner names from memory where five random topics live. Fewer than four right → revisit.
