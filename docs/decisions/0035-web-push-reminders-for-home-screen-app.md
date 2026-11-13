@@ -1,0 +1,46 @@
+# ADR 0035 · Web Push reminders for students who add the site to the home screen
+
+> Language: English.
+
+中文摘要：Web 阶段开始发提醒：把网站添加到主屏幕的 iPhone / iPad 学生，在每个已确认任务前收到一条 Web Push 提醒。Android 暂时没有。**需要你做的：** 在设计文档里确认默认提醒时间（Q1–Q3），然后把本 ADR 改为 Accepted。
+
+Date: 2026-11-13. Status: **Proposed** (agent draft, waiting for the owner). Partly supersedes [ADR 0016](0016-web-phase-dashboard-without-reminders.md): decision 1 ("the Web App sends no reminders") and decision 2 for F07. ADR 0016's dashboard (F14), follow-up (F09) and the native-App notes still stand. F08 (phone calendar) stays deferred.
+Related: [design · reminders](../design/reminders.md) · [RM01 part C](../experiments/RM01-reminders-and-channels.md) · [PRD v0.2](../product/prd-v0.2.md) F07, F14 · [ADR 0015](0015-database-row-level-security.md) (RLS).
+
+## Context
+
+- ADR 0016 (2026-11-04) made the Web phase a dashboard without reminders, because testing Web Push on real phones cost time and a native App would remind reliably later.
+- On 2026-11-13 the candidate bet became "remember and remind" (AGENTS.md). Without a reminder the student must remember to open the app, which is the very thing the product promises to remove.
+- RM01 part C passed on the owner's iPad on 2026-11-13: a notification sent from the Hong Kong host through Apple's push service showed on the locked screen with our text. Delivery is no longer the unknown it was on 11-04.
+
+## Decision
+
+1. **The Web App sends reminders by Web Push** to students who added the site to the home screen and allowed notifications (iPhone / iPad, iOS 16.4 or newer).
+2. **One rule set for everyone, no per-task settings in round 1.** Default timings are in the design doc and are chosen by the owner.
+3. **A reminder is only sent for a confirmed, open task with a time.** The model never schedules or sends a reminder; it only proposes tasks, and the student confirms (unchanged).
+4. **Subscriptions and reminders are stored per student, with RLS** (new tables `push_subscriptions` and `reminders`). Finding due reminders across students is one allowlisted `pa_system` path; each send runs under the owner's scope (ADR 0015).
+5. **Android and desktop browsers get no reminders in round 1**, even where Web Push would work; the app says so plainly. Revisit after 10 returning users.
+6. **PRD F07 comes back into the Web phase** for home-screen iOS students, with the acceptance criteria in the design doc. PRD text is updated when this ADR is accepted.
+
+## Alternatives
+
+- **Keep ADR 0016 (no reminders):** the bet cannot be tested.
+- **ICS file per task:** no trust or install step, but one tap per task and unknown on Chinese Android; kept as a fallback (Feishu bet page).
+- **iCloud Calendar write:** needs an Apple app-specific password from the student; step 2 of the bet, only if students come back.
+- **Native App:** needs 备案 (app filing) and store review; later.
+
+## Evidence
+
+RM01 part C result of 2026-11-13 (iPad, locked screen, our text). Not yet seen: an iPhone, Focus mode, sound, delay measured to the second.
+
+## Consequences
+
+- The student must add the site to the home screen from Safari; many will not. The guide in the app is part of this feature, not an extra.
+- Task titles appear on the lock screen. The data notice must say so.
+- A wrong date now produces a wrong reminder, which is worse than none. The confirm step and the visible date on the card stay mandatory.
+- New owner-visible counts (subscriptions, reminders sent / failed / tapped) in `pnpm admin stats`, counts only (ADR 0033).
+
+## Validation / Revisit
+
+- Pass: the owner's iPhone receives a real task reminder on the locked screen at the planned minute, and a tap opens that task.
+- Revisit on 2026-11-19 (bet review) and when Android students ask for reminders.
