@@ -341,4 +341,80 @@ describe('reminders', () => {
     llm.push(toolCall('write_items', { items: [], default_alert_off: true }));
     expect(await ask(b, '以后都不用提醒')).toContain('这台设备还没开启提醒');
   });
+
+  it("owner's round-2 test, steps 1 to 4 (2026-11-13, simulated clock, scripted model)", async () => {
+    const ask = async (text: string) => {
+      await req(a, 'POST', '/api/messages', { text });
+      await stack.drain();
+      return (await req(a, 'GET', '/api/conversation')).json().messages as {
+        text: string;
+        proposal: { id: string } | null;
+      }[];
+    };
+    await req(a, 'POST', '/api/reminders/subscribe', sub('ipad'));
+    const minute = async (iso: string) => {
+      at(iso);
+      await tick();
+    };
+
+    // Step 1: added by hand at 21:00, starts 21:08, alert 5 min → one notification at 21:03.
+    at('2026-11-13T21:00:00');
+    const manual = await req(a, 'POST', '/api/tasks', {
+      fields: {
+        ...fields({ title: '手动测试', startAt: '2026-11-13T21:08:00', dueAt: '2026-11-13T21:38:00' }).fields,
+        alertMinutes: 5,
+      },
+    });
+    expect(manual.json()).toMatchObject({ alertMinutes: 5 });
+    await minute('2026-11-13T21:02:00');
+    expect(pushes).toHaveLength(0);
+    await minute('2026-11-13T21:03:00');
+    expect(pushes.map((p) => [p.payload.title, p.payload.body])).toEqual([
+      ['手动测试', '今天 晚上 9:08 开始 · 还有 5 分钟'],
+    ]);
+
+    // Step 2: 「15 分钟后开测试会议，开半小时」 at 21:05 → card shows 提前 10 分钟; confirm.
+    at('2026-11-13T21:05:00');
+    llm.push(
+      toolCall('write_items', {
+        items: [
+          {
+            match: null,
+            type: 'attend',
+            title: '测试会议',
+            start_at: '2026-11-13T21:20:00+08:00',
+            due_at: '2026-11-13T21:50:00+08:00',
+            confidence: { type: 0.9, title: 0.9, due_at: 0.95, location: 0.9 },
+          },
+        ],
+      }),
+    );
+    const card = (await ask('15 分钟后开测试会议，开半小时')).at(-1);
+    expect(card?.text).toContain('提醒：提前 10 分钟');
+    expect((await req(a, 'POST', `/api/proposals/${card?.proposal?.id}/confirm`, {})).statusCode).toBe(200);
+
+    // Step 3: 「测试会议提前 12 分钟提醒我」 → reply old → new; notification at 21:08.
+    at('2026-11-13T21:06:00');
+    llm.push(toolCall('write_items', { items: [{ match: '测试会议', alert_minutes: 12 }] }));
+    expect((await ask('测试会议提前 12 分钟提醒我')).at(-1)?.text).toBe(
+      '已修改「测试会议」：提醒：提前 10 分钟 → 提前 12 分钟。',
+    );
+    await minute('2026-11-13T21:07:00');
+    await minute('2026-11-13T21:08:00');
+    await minute('2026-11-13T21:10:00');
+    expect(pushes.map((p) => [p.payload.title, p.payload.body])).toEqual([
+      ['手动测试', '今天 晚上 9:08 开始 · 还有 5 分钟'],
+      ['测试会议', '今天 晚上 9:20 开始 · 还有 12 分钟'],
+    ]);
+
+    // Step 4: 「以后默认提前 20 分钟提醒我」 → Settings shows 20; set back to 10 in Settings.
+    llm.push(toolCall('write_items', { items: [], default_alert_minutes: 20 }));
+    expect((await ask('以后默认提前 20 分钟提醒我')).at(-1)?.text).toBe(
+      '好，以后新事项默认提前 20 分钟提醒。已有的事项不变。',
+    );
+    expect((await req(a, 'GET', '/api/reminders')).json().settings).toEqual({ defaultAlertMinutes: 20 });
+    expect((await req(a, 'PUT', '/api/reminders/settings', { defaultAlertMinutes: 10 })).json().rule).toBe(
+      '新事项默认提前 10 分钟提醒',
+    );
+  });
 });

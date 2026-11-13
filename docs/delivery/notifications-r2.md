@@ -59,6 +59,19 @@ Upload the package to `~` on the host and run `~/personal-agent/deploy/update.sh
 
 Send the agent: the arrival times of steps 2 and 5, the replies of steps 4 and 6, and one lock-screen screenshot.
 
+## Agent's run of the owner test (2026-11-13 night; owner asked the agent to test)
+
+**Steps 1 to 4 pass in a simulation**: the real server code and database, a simulated clock and a scripted model (server test "owner's round-2 test"). Hand-added task with 5 min → one notification at start − 5 min; chat card shows 「提醒：提前 10 分钟」; 「测试会议提前 12 分钟提醒我」 → 「已修改「测试会议」：提醒：提前 10 分钟 → 提前 12 分钟。」 and one notification at start − 12 min; default to 20 and back to 10.
+
+**Screens on a local server (emulated iPad):** the task detail shows 提醒 「提前 5 分钟」 for a hand-added task; a task without a value got 10 min; Settings shows 「新事项默认 提前 10 分钟」.
+
+- Task detail: ![task](notifications-r2-task.png)
+- Settings → 提醒: ![settings](notifications-r2-settings.png)
+
+**Not tested by the agent, and why:**
+- **The real model choosing `write_items`**: the DeepSeek key in this environment is rejected ("invalid key"), and the host's model is reached only from the host.
+- **Delivery to the owner's iPad and the lock-screen text** (step 5): needs the host update and the owner's device.
+
 ## Result
 
 (owner, after the test)
