@@ -58,3 +58,21 @@ Related: [PRD v0.2](../product/prd-v0.2.md) F03 / F07 / F08, [ADR 0010](../decis
 - Reason (user decision): the owner already uses a personal agent connected through the WeChat AI channel; messages sent to it from WeChat arrive and get replies. ADR 0010 also records the owner's earlier tests with OpenClaw and TODAY.
 - Evidence boundary: this is the owner's prior experience with other products, not a test in this project. It covers ordinary messages (at least text). **Not verified:** PDFs, merged chat-history forwards, mini-program cards, size limits, and the exact format each type arrives in.
 - Next: S6 connects real accounts anyway; record the message types actually received there (in the S6 delivery record). No separate test page.
+
+### 2026-11-13 · C reactivated: Web Push on an iPhone home-screen app
+
+Reactivated by the owner on 2026-11-13: the candidate bet is now "remember and remind" (AGENTS.md), and delivery is the open part. Step 1 is Web Push on iPhone; iCloud Calendar is step 2, only if students come back.
+
+- **Hypothesis:** a notification our server sends through Apple's push service reaches an iPhone that has the site on its home screen, on time, with the screen locked and the app closed, from the Hong Kong host to a phone in mainland China.
+- **What was built (test only, not a reminder feature):** Settings → 提醒 → 提醒测试. The student allows notifications and picks 10 s, 1 min or 5 min; the server sends one test notification after that delay and the card shows when it was sent and what Apple answered (201 = accepted). Subscriptions are kept in memory only; there is no table and nothing is stored. Only Apple, Google, Mozilla and Microsoft push hosts are accepted, so the server cannot be made to call other addresses. Code: `app/server/src/modules/push/`, `app/web/src/pages/PushTestCard.tsx`, `app/web/public/push-sw.js`. The key `VAPID_PRIVATE_KEY` is created by `deploy/update.sh` on the next update.
+- **Success:** on the owner's iPhone, the 1 min and 5 min tests show on the locked screen within 1 minute of the "sent" time on the card, and tapping the notification opens the app. Record iOS version (shown on the card), sent time, seen time.
+- **Stop:** the card shows a failure from Apple that we cannot fix by changing our request, or the notification does not arrive in 3 tries with a 201 from Apple. Then record "fails" and do not work around it with other services.
+- **Budget:** about half a day of agent work (done) and about 10 minutes of the owner's time after the next server update. No model calls.
+- **Checked here (2026-11-13):** `pnpm check` passes (unit tests for the push module: allowed hosts, delays, one pending test per user, recorded status and refusal, key derivation). The web build includes the push handler in the service worker. A request signed with our method reached `web.push.apple.com` from this dev container and got `400 BadWebPushToken` for a fake device, which is the expected answer: Apple is reachable and reads the request. **Not checked:** a real iPhone, the Hong Kong host, Android. The card's layout was not looked at in a browser.
+
+#### Owner steps (after the next server update)
+
+1. On the iPhone, open the site in **Safari** (not inside WeChat), tap Share → **添加到主屏幕**.
+2. Open the app **from the home-screen icon**, go to 设置 → 提醒 → 提醒测试.
+3. Tap **10 秒后**, allow notifications. Wait for it. Then tap **1 分钟后**, lock the phone and put it down. Then **5 分钟后** the same way.
+4. Send the agent: the line at the bottom of the card (iOS version), the card's "sent" time, and the time you saw each notification (a screenshot of the lock screen is enough).

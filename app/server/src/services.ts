@@ -20,6 +20,7 @@ import {
 import { createInbox, type Inbox } from './modules/inbox/index.ts';
 import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from './modules/luckin/index.ts';
 import { createMemory, type Memory } from './modules/memory/index.ts';
+import { createPushTest, type PushTest, vapidKeys } from './modules/push/index.ts';
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import {
   createChatAgentHost,
@@ -69,6 +70,7 @@ export type ServiceConfig = Pick<
   readonly CHANNEL_CREDENTIAL_KEY?: string | undefined;
   readonly WECHAT_USER_IDS?: readonly string[] | 'all' | undefined;
   readonly PUBLIC_BASE_URL?: string | undefined;
+  readonly VAPID_PRIVATE_KEY?: string | undefined;
   readonly DOCUMENTS_ENABLED?: boolean | undefined;
   readonly DOCUMENT_MAX_OUTPUT_TOKENS?: number | undefined;
   readonly DOCUMENT_TIMEOUT_MS?: number | undefined;
@@ -113,6 +115,8 @@ export interface Services {
   readonly channels: Channels;
   readonly channelsSystemRepo: ChannelsSystemRepo;
   readonly artifacts: Artifacts;
+  /** Web Push test (RM01 C); off without VAPID keys. */
+  readonly push: PushTest;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -279,6 +283,13 @@ export function createServices(deps: ServiceDeps): Services {
     channels,
     channelsSystemRepo: createChannelsSystemRepo(deps.systemDb),
     artifacts,
+    push: createPushTest({
+      vapid: config.VAPID_PRIVATE_KEY
+        ? vapidKeys(config.VAPID_PRIVATE_KEY, config.PUBLIC_BASE_URL ?? 'http://localhost:5173')
+        : null,
+      log: deps.log,
+      ...timeOpt,
+    }),
     limits,
     appDb: deps.appDb,
     now,

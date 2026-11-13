@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { deleteMemory, fetchMemories, saveAboutMe } from '../api/memory.ts';
 import { useSupportContact } from '../api/site.ts';
 import { BackIcon } from '../Icons.tsx';
+import { PushTestCard } from './PushTestCard.tsx';
 import { WechatCard } from './WechatCard.tsx';
 
 /** "About me" (B02): what the student tells the assistant about themselves; sent with every chat. */
@@ -136,6 +137,8 @@ export function SettingsPage({
       <ul className="list-plain settings-group">
         <WechatCard />
       </ul>
+
+      <PushTestCard />
 
       <h3 className="group-title">帮助</h3>
       <ul className="list-plain settings-group">

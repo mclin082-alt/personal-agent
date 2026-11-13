@@ -220,6 +220,11 @@ while IFS= read -r line; do
   printf '%s\n' "$line" >> "$envf"; added="$added $k"
 done < "$staging/deploy/.env.example"
 [ -z "$added" ] || ok "新版本新增的设置，已按默认值加上（空 = 功能关闭）：$added"
+# Web Push test key (RM01 C): any 32 random bytes; not tied to stored data, so safe to create here.
+[ -n "$(env_get "$envf" VAPID_PRIVATE_KEY)" ] || {
+  env_set "$envf" VAPID_PRIVATE_KEY "$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
+  ok "VAPID_PRIVATE_KEY 已生成（提醒测试用）"
+}
 [ -n "$(env_get "$envf" SUPPORT_CONTACT)" ] || warn "SUPPORT_CONTACT 是空的：登录页不显示联系方式"
 compose "$staging" config -q 2>"$staging/compose-error.txt" || {
   sed 's/^/   /' "$staging/compose-error.txt"

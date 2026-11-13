@@ -69,6 +69,18 @@ const configSchema = z.object({
       }
       return ids;
     }),
+  /**
+   * Web Push test (RM01 part C): the VAPID private key, 32 random bytes in base64url
+   * (deploy/update.sh makes one when empty). The public key is derived from it. Empty = the test
+   * is off. Changing it only means phones subscribe again.
+   */
+  VAPID_PRIVATE_KEY: z
+    .string()
+    .optional()
+    .transform((v) => v?.trim() || undefined)
+    .refine((v) => v === undefined || Buffer.from(v, 'base64url').length === 32, {
+      message: 'must be 32 bytes, base64url-encoded',
+    }),
   /** Used by the admin CLI to print password-reset links, and in WeChat replies that point to the App. */
   PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
 

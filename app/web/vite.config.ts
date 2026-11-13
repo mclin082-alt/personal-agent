@@ -22,6 +22,8 @@ export default defineConfig({
       workbox: {
         // API responses never enter the service worker cache.
         navigateFallbackDenylist: [/^\/api\//],
+        // Web Push handlers (RM01 part C), kept in a plain file under public/.
+        importScripts: ['push-sw.js'],
       },
     }),
   ],
