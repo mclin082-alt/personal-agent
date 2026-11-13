@@ -6,6 +6,10 @@
 
 **Posts are image + text; no video version, and the agent does not ask about video any more.** Owner's reason: video is scrolled past and forgotten; people who stop to read images and text are more active and more willing to try, so they convert better from reader to real user. Early on we need **fewer, higher-quality users**, not likes. (Replaces the 11-12 afternoon rule "ask once whether to make a video". The agent can still make a screen-recording video if the owner asks.)
 
+## Cadence: one post every 2 days (owner decision, 2026-11-13)
+
+**Post every 2 days, not daily.** Owner's reason: a post a day is too tiring alongside building and outreach.
+
 Also check before posting: **no links in the body or comments** (小红书 throttles outside links); site and sign-up code go in the group announcement, if the owner confirms that route (open since 2026-11-12, see post 02).
 
 Rules:

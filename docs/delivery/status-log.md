@@ -6,6 +6,14 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-13 · Bet changed to remember and remind; notifications live on iPad; outward 0
+
+**中文摘要：** 赌注换成「记住 + 按时提醒」，提醒做到第 2 版并在 iPad 上测通；对外为零。你要做：明天先对外；给 agent 环境一个能用的 DeepSeek key。
+**Done:** bet changed (planning and B19 parked); RM01 C passed; notifications round 1 and round 2 on the host and accepted on iPad ([ADR 0035](../decisions/0035-web-push-notifications-for-home-screen-app.md)). New rules: document first; releases every 2–3 days; agent tests before the owner; posts every 2 days. Day: [daily/2026-11-13.md](daily/2026-11-13.md)
+**Evidence:** `pnpm check` passes; round-2 owner test as a simulation; owner's iPad tests 20:55 and 22:15–22:20.
+**Not done / blocked:** outward 0; B21 (hand-added task missed once); no iPhone yet; real-model tests here (DeepSeek key rejected).
+**Next:** outward first on 11-14; post 03 (forgetting) on 11-15; B21.
+
 ## 2026-11-12 · First real user; B17 fixed; all live; one-week candidate bet
 **中文摘要：** 第一个真实用户聊上了，B17 修好；下午的改动用一键更新上了服务器。晚上定了本周 candidate bet：帮人做计划（先测考试倒计时），11-19 判断。你要做：B19 开不开工、发第 2 帖。
 **Done:** B17 on the host; feedback in one Feishu table ([ADR 0034](../decisions/0034-feedback-and-competitors-in-feishu.md)); B13, B02 About me, B05, example goals, Chinese labels; B12 `deploy/update.sh`, first host run passed; B19 prompt fix live; post 02 drafted. Day: [daily/2026-11-12.md](daily/2026-11-12.md)
