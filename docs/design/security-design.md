@@ -10,7 +10,7 @@
 
 保护产品账号标识与会话、手机号（若外部流程需要）、品牌凭证、memory、位置、订单、支付入口和取餐码；保护用户对实际下单的决定权。
 
-边界：用户设备与服务器；Agent Runtime 与可信业务服务；业务服务与凭证存储；本产品与瑞幸；用户 A 与用户 B。平台职责见 [整体系统架构](system-architecture.md)；瑞幸业务关系见 [System Architecture](technical-design.md#system-architecture)。本文件当前覆盖瑞幸 v0.1 的安全设计，平台完整威胁模型仍待补齐。外部商品文本、工具返回和模型生成内容都不能自行授予权限。
+边界：用户设备与服务器；Agent Runtime 与可信业务服务；业务服务与凭证存储；本产品与瑞幸；用户 A 与用户 B。平台职责见 [整体系统架构](archive/system-architecture.md)；瑞幸业务关系见 [System Architecture](archive/technical-design.md#system-architecture)。本文件当前覆盖瑞幸 v0.1 的安全设计，平台完整威胁模型仍待补齐。外部商品文本、工具返回和模型生成内容都不能自行授予权限。
 
 模型服务可能接收完成对话所需的信息，首次使用说明数据流与提供方。具体保留与训练政策按所选模型服务实际条款确认。
 

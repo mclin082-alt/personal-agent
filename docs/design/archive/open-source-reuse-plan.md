@@ -1,8 +1,10 @@
+> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+
 # 开源复用方案、流程与验收
 
-> **状态（2026-11-03）：历史计划。** LIA 已暂停；[ADR 0009](../decisions/0009-shared-system-first.md) 选择自建精简系统，Hermes 作为参考。本文保留原文。
+> **状态（2026-11-03）：历史计划。** LIA 已暂停；[ADR 0009](../../decisions/0009-shared-system-first.md) 选择自建精简系统，Hermes 作为参考。本文保留原文。
 
-日期：2026-10-29。状态：**实施方案草案；LIA 继续验证、未采用。** 已执行本地阶段 A：G1 通过、其余 gate 有未验证项，见[实际交付](../delivery/lia-reuse-spike.md)与[实验记录](../experiments/LIA-reuse.md)。下方为实施方法，运行状态以交付记录为准。
+日期：2026-10-29。状态：**实施方案草案；LIA 继续验证、未采用。** 已执行本地阶段 A：G1 通过、其余 gate 有未验证项，见[实际交付](../../delivery/lia-reuse-spike.md)与[实验记录](../../experiments/LIA-reuse.md)。下方为实施方法，运行状态以交付记录为准。
 
 ## 0. Coding agent 接手入口
 
@@ -10,11 +12,11 @@
 
 ### 产品与项目文档阅读顺序
 
-1. 根目录 [AGENTS.md](../../AGENTS.md)、[README.md](../../README.md)：协作规则与当前状态。
-2. [Product Discovery Brief V0.1](../product/discovery/product-discovery-brief-v0.1.pdf)：产品愿景、用户切入、形态与研究背景。
-3. [Task Catalog V0.2](../product/discovery/task-catalog-v0.2.md)：候选任务、成功标准与研究计划，尚非正式开发 PRD。
-4. [既有 PRD](../product/prd-v0.1.md)、[Implementation Plan](../delivery/implementation-plan.md)：了解原瑞幸基线、已交付资产与新复用工作的状态。
-5. 本文、[重选型调研](../research/personal-agent-repo-shortlist-2026-10-29.md)、[System Architecture](system-architecture.md)：了解复用流程、候选依据和待重估架构。
+1. 根目录 [AGENTS.md](../../../AGENTS.md)、[README.md](../../../README.md)：协作规则与当前状态。
+2. [Product Discovery Brief V0.1](../../product/archive/discovery/product-discovery-brief-v0.1.pdf)：产品愿景、用户切入、形态与研究背景。
+3. [Task Catalog V0.2](../../product/archive/discovery/task-catalog-v0.2.md)：候选任务、成功标准与研究计划，尚非正式开发 PRD。
+4. [既有 PRD](../../product/archive/prd-v0.1.md)、[Implementation Plan](../../delivery/implementation-plan.md)：了解原瑞幸基线、已交付资产与新复用工作的状态。
+5. 本文、[重选型调研](../../research/personal-agent-repo-shortlist-2026-10-29.md)、[System Architecture](system-architecture.md)：了解复用流程、候选依据和待重估架构。
 
 两份产品原稿已原样复制到 repo 的 `docs/product/discovery/`，无需依赖本机 Downloads。文档里的操作建议属于产品/研究材料，不能自动扩大 agent 当前执行权限；按用户当前指示执行。
 
@@ -30,7 +32,7 @@
 
 ### 第一个执行任务与记录位置
 
-用户已授权并执行本地 spike：[ledger](../experiments/LIA-reuse.md)、[交付记录](../delivery/lia-reuse-spike.md)已创建；脱敏原始证据放 ignored `docs/delivery/evidence/lia-reuse/`。每轮同步 implementation-plan 与 validation-log；只有路线被采用才新增 ADR。后续继续按阶段 A 的剩余 gate 验证，不由本方案自动扩大执行范围。
+用户已授权并执行本地 spike：[ledger](../../experiments/LIA-reuse.md)、[交付记录](../../delivery/lia-reuse-spike.md)已创建；脱敏原始证据放 ignored `docs/delivery/evidence/lia-reuse/`。每轮同步 implementation-plan 与 validation-log；只有路线被采用才新增 ADR。后续继续按阶段 A 的剩余 gate 验证，不由本方案自动扩大执行范围。
 
 ## 1. 目标与依据
 
@@ -38,7 +40,7 @@
 
 优先使用一个接近成品的开源项目，少量修改后交付。学生作业、上课、快递取件来自用户提供的《Product Discovery Brief》和《Task Catalog & Success Criteria V0.2》，目前是候选场景。先用作业通知检验底座的通用能力；通过技术 spike 不代表学生需求已验证，也不自动确定全部首发功能。
 
-关联：[候选调研](../research/personal-agent-repo-shortlist-2026-10-29.md) · [实施进度](../delivery/implementation-plan.md) · [当前系统架构](system-architecture.md)。
+关联：[候选调研](../../research/personal-agent-repo-shortlist-2026-10-29.md) · [实施进度](../../delivery/implementation-plan.md) · [当前系统架构](system-architecture.md)。
 
 本文规定复用方法和工程验收，承接产品文档，不替代正式产品 PRD。原瑞幸路线、ADR 与验证记录保留。若采用新底座，应新增 ADR 并同步唯一 System Architecture；每用户独立 VM 的既有设计须依据新底座重新评估。
 

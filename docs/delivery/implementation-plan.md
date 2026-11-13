@@ -167,13 +167,13 @@ Things later steps depend on that were only in code or in conversation, not in a
 
 ## REUSE-DOC01 · 开源复用方案（2026-10-29）
 
-状态：**已完成（文档范围）**。用户要求先交付复用方法、实施流程和验收标准，见 [开源复用方案](../design/open-source-reuse-plan.md)。下一项是 LIA 原版本地 spike：仅做过本机预检，Docker socket 访问受 sandbox 限制；尚未 clone/构建/启动 LIA，候选未采用。当前新方向先按此方案验证；下方瑞幸路线与既有交付保留，正式采用后通过 ADR 同步路线和架构。
+状态：**已完成（文档范围）**。用户要求先交付复用方法、实施流程和验收标准，见 [开源复用方案](../design/archive/open-source-reuse-plan.md)。下一项是 LIA 原版本地 spike：仅做过本机预检，Docker socket 访问受 sandbox 限制；尚未 clone/构建/启动 LIA，候选未采用。当前新方向先按此方案验证；下方瑞幸路线与既有交付保留，正式采用后通过 ADR 同步路线和架构。
 
 ## Prioritized Roadmap · 当前开发优先级与交付路线图（2026-10-28）
 
 本节是当前执行顺序，优先于下方历史“下一步”与 M0–M4 的排列。专业名称：**Prioritized Roadmap（按优先级排列的交付路线图）**。任务依赖决定先后；原 milestone 用于能力与证据追踪，不要求先完成整个平台骨架再做业务。
 
-**上线目标：真实支持 1,000 用户注册、20 个用户环境同时执行。** 首版允许排队、较长 cold start、明确失败及人工恢复；用户归属、凭证保护、订单确认与防重复外部操作保持正确。先完成本人及朋友闭环，再通过容量验收开放注册。依据：[ADR 0005](../decisions/0005-launch-priorities.md)；产品范围见 [PRD](../product/prd-v0.1.md#上线规模与体验边界)。
+**上线目标：真实支持 1,000 用户注册、20 个用户环境同时执行。** 首版允许排队、较长 cold start、明确失败及人工恢复；用户归属、凭证保护、订单确认与防重复外部操作保持正确。先完成本人及朋友闭环，再通过容量验收开放注册。依据：[ADR 0005](../decisions/0005-launch-priorities.md)；产品范围见 [PRD](../product/archive/prd-v0.1.md#上线规模与体验边界)。
 
 | 顺序 / ID | 交付内容 | 完成条件 | 依赖 / 当前状态 |
 | --- | --- | --- | --- |
@@ -206,11 +206,11 @@ L01 本轮按用户要求缩短为最小 implementation + focused smoke；本地
 
 ## DOC02 · Multi-user System Architecture（2026-10-28）
 
-状态：**已完成（文档范围）**。检查记录见 [DOC02 validation](validation-log.md#doc02--multi-user-system-architecture)。唯一 architecture 入口为 [System Architecture](../design/system-architecture.md)。本轮重组为一张 fleet-level Main Diagram，明确 Shared Control Plane、User A / B / C 的不同 lifecycle、Persistent Storage、state authority、component evidence 和 production gates；新增 [ADR 0004 · Proposed](../decisions/0004-multi-user-control-plane.md)。
+状态：**已完成（文档范围）**。检查记录见 [DOC02 validation](validation-log.md#doc02--multi-user-system-architecture)。唯一 architecture 入口为 [System Architecture](../design/archive/system-architecture.md)。本轮重组为一张 fleet-level Main Diagram，明确 Shared Control Plane、User A / B / C 的不同 lifecycle、Persistent Storage、state authority、component evidence 和 production gates；新增 [ADR 0004 · Proposed](../decisions/0004-multi-user-control-plane.md)。
 
 本轮范围为设计和文档；没有执行新云实验。Automatic start/stop、multi-user routing、scheduler 和 capacity 仍未实现或验证。当前 runtime milestone 进度见下方 Roadmap；DOC02 不关闭 M1–M4。
 
-2026-10-28 补充：工程工时估算已写入 [Architecture · Engineering Effort Estimate](../design/system-architecture.md#engineering-effort-estimate)，包含阶段范围、预算、前提、外部依赖与重估节点；本次文档更新已完成，运行验收状态不变。检查见 [估算文档记录](validation-log.md#estimate01--工程工时估算文档)。
+2026-10-28 补充：工程工时估算已写入 [Architecture · Engineering Effort Estimate](../design/archive/system-architecture.md#engineering-effort-estimate)，包含阶段范围、预算、前提、外部依赖与重估节点；本次文档更新已完成，运行验收状态不变。检查见 [估算文档记录](validation-log.md#estimate01--工程工时估算文档)。
 
 ## 当前执行：VM01 独立个人 VM（2026-10-28）
 
@@ -260,7 +260,7 @@ GH01 已完成：项目已初始化 Git 并上传 private repository [mclin082-a
 
 | 任务 | 范围 | 状态 | 完成条件与证据 |
 | --- | --- | --- | --- |
-| M0-A 组件位置 | Client / Server、共享平台 / 个人 VM、执行区 / 可信侧、持久存储及外部服务；标明现有资源与目标差距 | 已完成（文档范围） | [位置基线](../design/system-architecture.md#m0-a--组件运行位置基线)；[静态验证](validation-log.md#m0-a--组件运行位置文档) |
+| M0-A 组件位置 | Client / Server、共享平台 / 个人 VM、执行区 / 可信侧、持久存储及外部服务；标明现有资源与目标差距 | 已完成（文档范围） | [位置基线](../design/archive/system-architecture.md#m0-a--组件运行位置基线)；[静态验证](validation-log.md#m0-a--组件运行位置文档) |
 | M0-B 选型与最小验证 | LibreChat 适配、runtime / 模型工具循环、VM 与持久化、接口、安全及资源成本 | 待验证 | 本机必要5组检查通过，独立LangGraph路线已记ADR；成本模型与M1清单已交付，云VM与当前账号具体报价未验证；见[M0交付](runtime-m0.md)与[ledger](../experiments/M0-runtime.md) |
 
 M0 整体状态：进行中。M0-A文档完成，M0-B本地接口 / runtime必要实验通过；云VM与具体报价待验证。M1本轮最小云链路已完成（见顶部），原阶段其余gate待验证，M2—M4尚未开工；不以本机容器代替个人VM，不把预算假设当作实际账单。
@@ -278,11 +278,11 @@ M0 整体状态：进行中。M0-A文档完成，M0-B本地接口 / runtime必�
 
 | 你想知道什么 | 现在的答案 | 去哪里看 |
 | --- | --- | --- |
-| 唯一 System Architecture 在哪里？ | Main Diagram、component boundaries、multi-user flows 与 evidence snapshot 都在同一文件 | [System Architecture](../design/system-architecture.md) |
+| 唯一 System Architecture 在哪里？ | Main Diagram、component boundaries、multi-user flows 与 evidence snapshot 都在同一文件 | [System Architecture](../design/archive/system-architecture.md) |
 | 我现在应该做什么？ | L01 本地通过；下一轮 cloud deployment / smoke 后进入 L02；按 L01–L06 推进 | [Roadmap 总览](#roadmap-总览) |
 | 我现在在哪个阶段？ | M1 进行中：最小云任务链路、单用户 VM 已通过；M0 完整 runtime 验收仍未关闭 | [Roadmap 总览](#roadmap-总览) |
 | 我已经做了什么？ | C01 双账号聊天、M0 本地循环、M1 云任务链路、VM01 独立 ECS / 正常重启保留 / 手动 economical stop | [C01](cloud-chat-c01.md)；[M0](runtime-m0.md)；[M1](runtime-m1.md)；[VM01](personal-vm-vm01.md) |
-| 我还要做什么？ | M1 剩余能力、multi-user routing / isolation、automatic lifecycle、可靠后台、两人真实瑞幸闭环及 production capacity / operations | [Architecture gates](../design/system-architecture.md#delivery-gates)；[Roadmap](#roadmap-总览) |
+| 我还要做什么？ | M1 剩余能力、multi-user routing / isolation、automatic lifecycle、可靠后台、两人真实瑞幸闭环及 production capacity / operations | [Architecture gates](../design/archive/system-architecture.md#delivery-gates)；[Roadmap](#roadmap-总览) |
 | 什么阻碍了下一步？ | C01 没有剩余阻碍；瑞幸工作线的账号归属、官方撤销、托管规则及朋友独立连接仍缺证据，订单恢复也待后续 | [当前主要阻碍](#当前主要阻碍) |
 
 使用方法：日常进度以本文件为入口。任务开始时把状态改为 `进行中`；实现完成后改为 `待验证`；完成条件通过并在 Validation Log 留下证据后改为 `已完成`。探索性任务的每次尝试写入 experiments；一次尝试失败时，若仍有合理候选，本任务保持 `进行中`。阶段表的状态随所属任务和 exit gate 更新。
@@ -391,7 +391,7 @@ R01：负责人 Codex，开始日期 2026-10-24。项目发起者完成手机号
 
 ### 平台架构文档基线（2026-10-26）
 
-本轮完成范围为文档整理：新增 [Muse 整体架构研究](../research/meta-muse-architecture.md) 和 [Personal Agent 平台架构草案](../design/system-architecture.md)，同步愿景、目录导航与瑞幸业务设计职责。平台方向与 1,000 注册用户 / 20 并发环境目标已获用户确认；具体技术选择、workload、容量与平台能力均未验收。
+本轮完成范围为文档整理：新增 [Muse 整体架构研究](../research/meta-muse-architecture.md) 和 [Personal Agent 平台架构草案](../design/archive/system-architecture.md)，同步愿景、目录导航与瑞幸业务设计职责。平台方向与 1,000 注册用户 / 20 并发环境目标已获用户确认；具体技术选择、workload、容量与平台能力均未验收。
 
 文档任务 DOC01 已完成，静态检查与边界见 [验证记录](validation-log.md#doc01--平台架构文档基线)。本轮没有代码、云部署或运行测试；R01、D02 及业务阶段状态保持原有口径。平台建设的任务拆分及与瑞幸 v0.1 的阶段映射待后续规划。
 

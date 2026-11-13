@@ -21,13 +21,13 @@
 | 我在做什么、走过哪些阶段、现在停在哪里 | [项目地图](docs/project-map.md) |
 | 产品长期做什么 | [产品愿景](docs/product/vision.md) |
 | 当前产品要交付什么 | [PRD v0.2](docs/product/prd-v0.2.md) |
-| 旧的瑞幸 v0.1 验收（历史） | [PRD v0.1](docs/product/prd-v0.1.md) |
-| 学生方向的候选任务与成功标准 | [Task Catalog V0.2](docs/product/discovery/task-catalog-v0.2.md) |
-| 外部 AI 讨论得到的战略建议（草稿，部分采纳） | [Strategy Brief](docs/product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md) |
+| 旧的瑞幸 v0.1 验收（历史） | [PRD v0.1](docs/product/archive/prd-v0.1.md) |
+| 学生方向的候选任务与成功标准 | [Task Catalog V0.2](docs/product/archive/discovery/task-catalog-v0.2.md) |
+| 外部 AI 讨论得到的战略建议（草稿，部分采纳） | [Strategy Brief](docs/product/archive/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md) |
 | 任务状态、做了什么、还剩什么 | [Implementation Plan](docs/delivery/implementation-plan.md) |
 | 某个方案试过什么、为什么失败 | [Experiments](docs/experiments/README.md) |
-| 每用户环境架构（后续分层参考） | [System Architecture](docs/design/system-architecture.md) |
-| 瑞幸 v0.1 怎样实现（历史） | [技术设计](docs/design/technical-design.md) |
+| 每用户环境架构（后续分层参考） | [System Architecture](docs/design/archive/system-architecture.md) |
+| 瑞幸 v0.1 怎样实现（历史） | [技术设计](docs/design/archive/technical-design.md) |
 | 怎样处理安全 | [安全设计](docs/design/security-design.md) |
 | Muse 的架构与参考产品 | [Muse 架构研究](docs/research/meta-muse-architecture.md)、[参考产品](docs/research/reference-products.md) |
 | 为什么做了每个选择 | [Decisions / ADR](docs/decisions/README.md) |

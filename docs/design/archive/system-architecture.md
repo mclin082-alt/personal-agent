@@ -1,16 +1,18 @@
+> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+
 # Personal Agent · System Architecture
 
-> **状态（2026-11-03）：不再是首版目标架构。** [ADR 0009](../decisions/0009-shared-system-first.md) 确定首版为共享系统；本文描述的每用户个人环境保留为后续 Tier 2 / 3 参考。Stage 1 system design 尚未编写。见 [项目地图 · 计划登记表](../project-map.md#5-计划登记表)。
+> **状态（2026-11-03）：不再是首版目标架构。** [ADR 0009](../../decisions/0009-shared-system-first.md) 确定首版为共享系统；本文描述的每用户个人环境保留为后续 Tier 2 / 3 参考。Stage 1 system design 尚未编写。见 [项目地图 · 计划登记表](../../project-map.md#5-计划登记表)。
 
-**Update 2026-11-05:** [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) makes the per-user cloud environment the long-term target again (the first release stays the shared system). The new section [Direction update 2026-11-05](#direction-update-2026-11-05-adr-0018) at the end of this file adds the four-layer view and the open questions. The VM-based design below remains one option for the environment, not the requirement.
+**Update 2026-11-05:** [ADR 0018](../../decisions/0018-cloud-resident-agent-no-gui.md) makes the per-user cloud environment the long-term target again (the first release stays the shared system). The new section [Direction update 2026-11-05](#direction-update-2026-11-05-adr-0018) at the end of this file adds the four-layer view and the open questions. The VM-based design below remains one option for the environment, not the requirement.
 
 更新：2026-10-28。Status：**Target architecture / implementation in progress**。
 
-**本文件是整个产品 System Architecture 的 single source of truth。** Main diagram、component boundaries、state ownership 和 deployment direction 都在这里维护。README 只提供入口；[Implementation Plan](../delivery/implementation-plan.md)维护 task status；[Validation Log](../delivery/validation-log.md)维护验证证据。
+**本文件是整个产品 System Architecture 的 single source of truth。** Main diagram、component boundaries、state ownership 和 deployment direction 都在这里维护。README 只提供入口；[Implementation Plan](../../delivery/implementation-plan.md)维护 task status；[Validation Log](../../delivery/validation-log.md)维护验证证据。
 
 阅读顺序：先看 Main Diagram，再看 Multi-user Walkthrough 和 Implementation Status。Diagram 表示 target，所有 component 的完成程度以下方 evidence 为准。
 
-2026-10-31 personal deployment: the existing second Alibaba VM also hosts the user's native Hermes installation. Browser → Caddy HTTPS → loopback Hermes dashboard; owner-only Nous OAuth controls dashboard access, Qwen provides inference, and Hermes state remains under the dedicated VM user. Gateway, dashboard and HTTPS frontend use systemd supervision. This personal always-on deployment is scoped by [ADR 0007](../decisions/0007-personal-hermes-cloud-access.md); its [delivery evidence](../delivery/hermes-cloud.md) does not establish the multi-user target below.
+2026-10-31 personal deployment: the existing second Alibaba VM also hosts the user's native Hermes installation. Browser → Caddy HTTPS → loopback Hermes dashboard; owner-only Nous OAuth controls dashboard access, Qwen provides inference, and Hermes state remains under the dedicated VM user. Gateway, dashboard and HTTPS frontend use systemd supervision. This personal always-on deployment is scoped by [ADR 0007](../../decisions/0007-personal-hermes-cloud-access.md); its [delivery evidence](../../delivery/hermes-cloud.md) does not establish the multi-user target below.
 
 ## Architecture Decision
 
@@ -23,15 +25,15 @@
 
 初期复用 LibreChat 作为 Web Client / identity / chat history，沿用独立 LangGraph JS runtime 路线；单用户 ECS 可行性已有证据。**On-demand lifecycle 是本次 target design，automatic start/stop、multi-user routing 和 fleet capacity 尚未验证。** 具体 VM / microVM provider、storage product、queue implementation 和 idle timeout 保持待选。
 
-依据：[ADR 0002](../decisions/0002-independent-runtime.md)、[ADR 0003](../decisions/0003-personal-vm-feasibility.md)；新增设计与 trade-offs 见 [ADR 0004 · Proposed](../decisions/0004-multi-user-control-plane.md)。
+依据：[ADR 0002](../../decisions/0002-independent-runtime.md)、[ADR 0003](../../decisions/0003-personal-vm-feasibility.md)；新增设计与 trade-offs 见 [ADR 0004 · Proposed](../../decisions/0004-multi-user-control-plane.md)。
 
 ## 首版实现范围与交付顺序
 
-2026-10-28 范围调整，依据 [ADR 0005](../decisions/0005-launch-priorities.md)：首版真实支持 1,000 注册 / 20 个 active environments；接受排队、较长 cold start 和人工故障恢复。下方 Main Diagram 与 walkthrough 保留长期 target；scheduled work、external triggers、通用自动恢复、高可用及复杂调度属于后续能力。
+2026-10-28 范围调整，依据 [ADR 0005](../../decisions/0005-launch-priorities.md)：首版真实支持 1,000 注册 / 20 个 active environments；接受排队、较长 cold start 和人工故障恢复。下方 Main Diagram 与 walkthrough 保留长期 target；scheduled work、external triggers、通用自动恢复、高可用及复杂调度属于后续能力。
 
 首版 shared modules 合并部署，复用现有数据库实现 durable task / queue / registry，单 dispatcher、FIFO、每用户一项执行。保留 per-user ECS / persistent storage 候选与受限 runtime / trusted services 边界；账号注册时不创建 VM。20 个容量名额覆盖 starting / running / warm idle，超额任务排队。最小自动启停仍是开放注册前的 gate。
 
-先完成可信任务基础、本人真实业务与朋友独立使用，再做最小 lifecycle 与容量验收。原 Delivery Gates 用于追踪能力依赖，编号不再表示执行顺序；single-user lifecycle 的首版验收为 stop → wake → 原 state 可读 → 接收任务 → idle stop，scheduled execution 后移。详细任务、状态和排期只维护在 [Implementation Plan](../delivery/implementation-plan.md)。
+先完成可信任务基础、本人真实业务与朋友独立使用，再做最小 lifecycle 与容量验收。原 Delivery Gates 用于追踪能力依赖，编号不再表示执行顺序；single-user lifecycle 的首版验收为 stop → wake → 原 state 可读 → 接收任务 → idle stop，scheduled execution 后移。详细任务、状态和排期只维护在 [Implementation Plan](../../delivery/implementation-plan.md)。
 
 权限、approval、操作去重、未知外部结果和必要并发控制随能力实现。故障可显示失败 / 待核查，由人工处理；不得自动重放结果不明的外部操作。20 真实并发 / 1,000 owners、overflow、隔离与基本恢复 / 成本验证仍是规模发布门槛。原 production gate 中完整 SLO / fleet HA 等要求留待后续，不以延期部分为由免除首版这些验收。
 
@@ -218,7 +220,7 @@ Provisioning、startup latency、provider inventory shortage、storage attachmen
 
 ## Implementation Status
 
-下表是 2026-10-28 的 evidence snapshot，component ID 对应 Main Diagram。具体 task status 的唯一来源是 [Implementation Plan](../delivery/implementation-plan.md#当前看板)；更新交付状态时同步本摘要。
+下表是 2026-10-28 的 evidence snapshot，component ID 对应 Main Diagram。具体 task status 的唯一来源是 [Implementation Plan](../../delivery/implementation-plan.md#当前看板)；更新交付状态时同步本摘要。
 
 | Components | Evidence today | Remaining work / milestone |
 | --- | --- | --- |
@@ -233,7 +235,7 @@ Provisioning、startup latency、provider inventory shortage、storage attachmen
 | S6 · Operations | 手动部署、实验 evidence 和目录报价 | Fleet health、alerting、redacted audit、backup restore、release / rollback；M3 + production gate |
 | Fleet capacity | 单用户 VM 可行性通过；双账号聊天通过 | 双用户独立 environment、100 / 1,000 ownership scale、20 active capacity 和负载测试；M2 + production gate |
 
-Evidence：[C01](../delivery/cloud-chat-c01.md) · [M0](../delivery/runtime-m0.md) · [M1](../delivery/runtime-m1.md) · [VM01](../delivery/personal-vm-vm01.md) · [R01](../delivery/connection-r01-e03.md)。
+Evidence：[C01](../../delivery/cloud-chat-c01.md) · [M0](../../delivery/runtime-m0.md) · [M1](../../delivery/runtime-m1.md) · [VM01](../../delivery/personal-vm-vm01.md) · [R01](../../delivery/connection-r01-e03.md)。
 
 ### Current Deployment
 
@@ -252,9 +254,9 @@ Evidence：[C01](../delivery/cloud-chat-c01.md) · [M0](../delivery/runtime-m0.m
 
 ## Engineering Effort Estimate
 
-**范围提示（2026-10-28）：以下保留原较广范围估算，尚未按 ADR 0005 的精简首版重新拆解。140–240h 不作为当前上线排期；也没有证据承诺更小的新总工时。当前顺序、首轮 timebox 与重估节点见 [Implementation Plan](../delivery/implementation-plan.md)。**
+**范围提示（2026-10-28）：以下保留原较广范围估算，尚未按 ADR 0005 的精简首版重新拆解。140–240h 不作为当前上线排期；也没有证据承诺更小的新总工时。当前顺序、首轮 timebox 与重估节点见 [Implementation Plan](../../delivery/implementation-plan.md)。**
 
-估算日期：2026-10-28。依据本文件 Implementation Status、[Implementation Plan](../delivery/implementation-plan.md)、M1 / VM01 / R01 现有实验记录。以下均为**从当前状态起的增量有效工程小时**，包含 AI 辅助实现、人工 review、测试、部署和 Debug；外部等待另计。属于工程判断，尚未用项目实际开发速度校准，区间没有统计置信度含义。
+估算日期：2026-10-28。依据本文件 Implementation Status、[Implementation Plan](../../delivery/implementation-plan.md)、M1 / VM01 / R01 现有实验记录。以下均为**从当前状态起的增量有效工程小时**，包含 AI 辅助实现、人工 review、测试、部署和 Debug；外部等待另计。属于工程判断，尚未用项目实际开发速度校准，区间没有统计置信度含义。
 
 | 阶段 | 交付范围 | 新增投入 | 从现在起累计 |
 | --- | --- | --- | --- |
@@ -267,7 +269,7 @@ Evidence：[C01](../delivery/cloud-chat-c01.md) · [M0](../delivery/runtime-m0.m
 
 - 继续复用 LibreChat、LangGraph JS、既有 ECS 与部署脚本；shared modules 初期合并部署，个人环境沿用同一 ECS 的 start / stop，暂不扩展 replacement / migration。
 - Coding Agent 高效承担常规实现和检查；发起者及时参与架构决策、登录授权、真实业务确认与验收。人工 review 和联调计入工程时间。
-- “基本可用”指受邀少量用户可完成一个真实业务闭环，task state 可保存，关键权限和用户隔离有效，常见故障有明确恢复方式。具体产品验收以 [PRD](../product/prd-v0.1.md) 为准。
+- “基本可用”指受邀少量用户可完成一个真实业务闭环，task state 可保存，关键权限和用户隔离有效，常见故障有明确恢复方式。具体产品验收以 [PRD](../../product/archive/prd-v0.1.md) 为准。
 - 1,000-user production、20 active environments 容量测试、完整安全加固、生产级备份恢复与运维另行估算；在这些 gate 通过前保留相应规模与可靠性边界。
 
 ### Main Uncertainties
@@ -286,18 +288,18 @@ Evidence：[C01](../delivery/cloud-chat-c01.md) · [M0](../delivery/runtime-m0.m
 ## Document Ownership and Maintenance
 
 - 本文件维护唯一 platform architecture 和 Main Diagram。其他文档链接它；导出的 SVG / PNG / HTML 是可再生 view，不另建手工维护的 architecture。
-- [Technical Design](technical-design.md#system-architecture) 是瑞幸业务 detail view；[Security Design](security-design.md) 是专项 threat / control detail，后续需要补齐 platform threat model。
-- [Muse Research](../research/meta-muse-architecture.md)保存外部事实；本文件中的 Shared Control Plane 是我们自己的 design。
+- [Technical Design](technical-design.md#system-architecture) 是瑞幸业务 detail view；[Security Design](../security-design.md) 是专项 threat / control detail，后续需要补齐 platform threat model。
+- [Muse Research](../../research/meta-muse-architecture.md)保存外部事实；本文件中的 Shared Control Plane 是我们自己的 design。
 - Architecture change 写 ADR；候选实现写 experiment；实现进展写 delivery，并更新上面的 component evidence snapshot。重大变更时保留旧 ADR / experiment 的历史。
 
 <a id="m0-a--组件运行位置基线"></a>
 ### M0-A · Historical Baseline Reference
 
-2026-10-26 的 M0-A 建立了 Client / Shared Platform / Per-user VM / Trusted Services / Persistent Storage 的位置基线；原证据见 [M0-A validation](../delivery/validation-log.md#m0-a--组件运行位置文档)。2026-10-28 DOC02 将该基线统一为本文件的 fleet-level Main Diagram 和 Component Boundaries，保留本 anchor 兼容原链接。M0-B / M1 / VM01 的失败与结果分别保留在原 experiment / delivery 文档中。
+2026-10-26 的 M0-A 建立了 Client / Shared Platform / Per-user VM / Trusted Services / Persistent Storage 的位置基线；原证据见 [M0-A validation](../../delivery/validation-log.md#m0-a--组件运行位置文档)。2026-10-28 DOC02 将该基线统一为本文件的 fleet-level Main Diagram 和 Component Boundaries，保留本 anchor 兼容原链接。M0-B / M1 / VM01 的失败与结果分别保留在原 experiment / delivery 文档中。
 
 ## Direction update 2026-11-05 (ADR 0018)
 
-Status: **target design, nothing built, nothing verified.** Source: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md), [Muse standard](../product/muse-standard.md). The sections above were written for the earlier per-user VM plan (ADR 0004) and are not rewritten; read them as one candidate for layer L2 below.
+Status: **target design, nothing built, nothing verified.** Source: [ADR 0018](../../decisions/0018-cloud-resident-agent-no-gui.md), [Muse standard](../../product/muse-standard.md). The sections above were written for the earlier per-user VM plan (ADR 0004) and are not rewritten; read them as one candidate for layer L2 below.
 
 ### Four layers
 
@@ -316,7 +318,7 @@ Input capture and display, the user's own confirmation (login codes, payment, ap
 
 Requirements: one persistent environment per user; isolated from others; woken by schedule or event; affordable when idle. Candidates to compare: full VM (the earlier VM01 design), microVM (reported for Claude Duet), container with a sandbox runtime, a rented managed-agent service, and a lighter "state plus short-lived workers" design where the long-lived part is data and a scheduler, and compute starts only when there is work. With actions going through interfaces and no screen operation (ADR 0018), a desktop is probably not needed, which makes the lighter forms realistic. Not decided.
 
-Where to look for L2: **not in the Muse clones** (they lack this layer or rent it, see the [desk review](../research/muse-clone-repos-2026-11.md)). Open-source platforms built to run one isolated sandbox per user or session are the natural source, for example E2B, Daytona, and setups built on Firecracker or Kata Containers. These names come from general knowledge; their licences, maturity, wake-on-schedule support and cost have **not been checked**. That check is the first part of N12.
+Where to look for L2: **not in the Muse clones** (they lack this layer or rent it, see the [desk review](../../research/muse-clone-repos-2026-11.md)). Open-source platforms built to run one isolated sandbox per user or session are the natural source, for example E2B, Daytona, and setups built on Firecracker or Kata Containers. These names come from general knowledge; their licences, maturity, wake-on-schedule support and cost have **not been checked**. That check is the first part of N12.
 
 How heavy the environment must be depends on how the agent acts: if most actions are API or MCP calls and public-page reads, a light sandbox is enough; if many need a full browser, it is heavier. N11 (interface inventory) informs this.
 

@@ -14,7 +14,7 @@ Supersedes：[ADR 0004](0004-multi-user-control-plane.md) 作为首版目标架�
 
 ## Decision
 
-1. **Q2：一个共享系统服务所有学生。** 每条记录带 `user_id`，数据库层隔离与归属校验；计算共享。每用户独立容器 / VM 留作后续 Tier 2 / 3，仅在某个任务确需执行环境时引入（分层见 [Strategy Brief D3](../product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md)）。
+1. **Q2：一个共享系统服务所有学生。** 每条记录带 `user_id`，数据库层隔离与归属校验；计算共享。每用户独立容器 / VM 留作后续 Tier 2 / 3，仅在某个任务确需执行环境时引入（分层见 [Strategy Brief D3](../product/archive/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md)）。
 2. **Q3：自建精简系统，由 AI coding agent 编写代码。** 模块：渠道接入、任务库与状态机、理解（Qwen，含视觉）、提醒与跟进、确认与操作记录、App 界面。
 3. **复用已验证的资产：** L01 任务契约规则（持久接收、去重、claim lease、取消、owner 校验、中断 → needs_review，[ADR 0006](0006-l01-single-broker-task-contract.md)）；C01 / E07 的邀请、可信会话与 tenant 归属做法；M0 / M1 的模型代理（执行区不持有 key）。复用方式（搬代码或按规则重写）在 design 中确定。
 4. **Hermes 保留为本人助理与参考**，借鉴 memory、cron、渠道 gateway 设计；日后可作为 Tier 2 sandbox runtime 候选。不作为多用户产品底座。
@@ -35,7 +35,7 @@ Supersedes：[ADR 0004](0004-multi-user-control-plane.md) 作为首版目标架�
 
 - 收益：单一系统、成本低、交付快；正确的截止时间与完成状态由我们自己的显式状态机保证。
 - 代价：渠道接入、提醒、界面需自建；共享系统的数据隔离必须在每个读写路径上验证。
-- 新增义务：写 Stage 1 system design（含多微信连接承载，即原「测试 3」）；更新 [System Architecture](../design/system-architecture.md) 的定位。
+- 新增义务：写 Stage 1 system design（含多微信连接承载，即原「测试 3」）；更新 [System Architecture](../design/archive/system-architecture.md) 的定位。
 
 ## Validation / Revisit
 

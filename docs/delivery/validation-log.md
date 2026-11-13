@@ -175,7 +175,7 @@ Evidence: ignored `evidence/hermes-reuse/e07/real-routing.json`, `mobile-390.jpg
 ## DOC01 · 平台架构文档基线
 
 - 日期：2026-10-26；执行者：Codex；文档任务已完成。
-- 交付：[Muse 架构研究](../research/meta-muse-architecture.md)、[平台架构草案](../design/system-architecture.md)，以及愿景、README、目录职责和业务设计的交叉引用。
+- 交付：[Muse 架构研究](../research/meta-muse-architecture.md)、[平台架构草案](../design/archive/system-architecture.md)，以及愿景、README、目录职责和业务设计的交叉引用。
 - 来源：本轮重新读取 Meta 安全文章、产品发布与产品设计文章，均可访问；这是官方公开自述，不是内部部署审计。
 - 静态检查通过：检查 11 份文档的 113 个本地链接目标，均存在；Markdown 围栏闭合，两份新文档均有标题与 Mermaid 图源。已检索并修正旧架构唯一来源表述，区分平台总览与瑞幸业务视图。此检查不等于 Mermaid 渲染验证。
 - 未执行：代码测试、Mermaid 渲染、环境隔离测试、云部署、1,000 用户 / 20 并发压测。
@@ -200,7 +200,7 @@ Evidence: ignored `evidence/hermes-reuse/e07/real-routing.json`, `mobile-390.jpg
 
 - 日期：2026-10-26；执行者：Codex；状态：已完成，仅文档范围。
 - 用户授权：开展 M0 前半段，确定组件运行位置。本轮未开展 M0 后半段选型、成本调查或运行实验。
-- 交付：[位置基线](../design/system-architecture.md#m0-a--组件运行位置基线)，包含组件位置 / 数据归属 / 现状表、部署边界 Mermaid 图、唯一状态来源及待验证范围；同步 README 与 implementation-plan 的当前优先级，保留 C01 / R01 历史结果。
+- 交付：[位置基线](../design/archive/system-architecture.md#m0-a--组件运行位置基线)，包含组件位置 / 数据归属 / 现状表、部署边界 Mermaid 图、唯一状态来源及待验证范围；同步 README 与 implementation-plan 的当前优先级，保留 C01 / R01 历史结果。
 - 证据依据：本轮读取现有 C01 Compose（LibreChat / Mongo / Caddy）及项目设计、需求和进度；云端现状沿用 C01 既有验收，本轮没有重新连接 ECS。目标位置属于设计，不作为运行证据。
 - 静态检查：Python 检查修改文档的本地链接目标存在、Markdown 围栏闭合；检查 client、共享平台、个人执行区、可信侧、持久存储、外部服务及 M0 后半段边界已覆盖。
 - 未执行：Mermaid 渲染、源码 / 容器测试、真实工具循环、安全隔离测试、云端部署、VM 分配、容量与费用实测。
@@ -237,7 +237,7 @@ Evidence: ignored `evidence/hermes-reuse/e07/real-routing.json`, `mobile-390.jpg
 ## DOC02 · Multi-user System Architecture
 
 - 日期：2026-10-28；状态：已完成（文档范围）。
-- 交付：[唯一 System Architecture](../design/system-architecture.md)；一张 fleet-level Main Diagram、S1–S6 / P1–P4 component mapping、multi-user walkthrough、state authority、on-demand lifecycle、capacity 和 evidence snapshot；[ADR 0004](../decisions/0004-multi-user-control-plane.md)保持 Proposed。
+- 交付：[唯一 System Architecture](../design/archive/system-architecture.md)；一张 fleet-level Main Diagram、S1–S6 / P1–P4 component mapping、multi-user walkthrough、state authority、on-demand lifecycle、capacity 和 evidence snapshot；[ADR 0004](../decisions/0004-multi-user-control-plane.md)保持 Proposed。
 - 同步 README、Design README、Implementation Plan 的入口与当前看板；保留 M0-A anchor 和历史 experiment / delivery 记录。
 - 静态检查：5 份主文档的本地链接目标存在、Markdown fences 闭合；唯一 Mermaid main diagram 和所有 component IDs / 三个 user states / 历史 anchor 均存在；git diff --check 通过。
 - 未执行：Mermaid visual rendering（本地无 Mermaid renderer / Chromium，CDN DNS 不可达）、代码或云端运行测试、automatic lifecycle、multi-user isolation 和 capacity tests。Diagram 的 visual rendering 尚待实际 viewer 检查。
@@ -245,7 +245,7 @@ Evidence: ignored `evidence/hermes-reuse/e07/real-routing.json`, `mobile-390.jpg
 ## ESTIMATE01 · 工程工时估算文档
 
 - 日期：2026-10-28；状态：已完成（文档范围）。用户要求将本次工时估算写入 System Architecture。
-- 交付：[Engineering Effort Estimate](../design/system-architecture.md#engineering-effort-estimate)，记录从当前状态起骨架 50–80h、基本可用再加 90–160h、累计 140–240h；建议累计预算约 180h，保留至 240h。补充交付范围、估算前提、外部依赖、日历时间口径和重估节点；Implementation Plan 已链接本节与估算。
+- 交付：[Engineering Effort Estimate](../design/archive/system-architecture.md#engineering-effort-estimate)，记录从当前状态起骨架 50–80h、基本可用再加 90–160h、累计 140–240h；建议累计预算约 180h，保留至 240h。补充交付范围、估算前提、外部依赖、日历时间口径和重估节点；Implementation Plan 已链接本节与估算。
 - 静态检查：Python 检查 Architecture / Implementation Plan 的本地链接目标存在、Markdown fences 闭合、估算区间与唯一章节存在，通过；git diff --check 通过。估算属于工程判断，未以实际开发速度校准。
 - 未执行：代码测试、云部署、运行实验或真实业务验收；M1–M4 和现有实验状态不变。
 

@@ -3,8 +3,8 @@
 > Language: English (translated 2026-11-03 from the Chinese original; content unchanged except where noted). See the language rule in [AGENTS.md](../../AGENTS.md).
 
 Status: **Requirements baseline (direction accepted, details in draft)**. Date: 2026-11-03. Updated 2026-11-04: F13 usage limits added ([ADR 0014](../decisions/0014-model-usage-limits.md)); Web phase has no reminders, F07 / F08 deferred to the native App, F14 dashboard added ([ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md)). Updated 2026-11-13: F07 back for home-screen iPhone / iPad students ([ADR 0035](../decisions/0035-web-push-notifications-for-home-screen-app.md)).
-Replaces: [PRD v0.1 Luckin ordering](prd-v0.1.md) as the current formal acceptance baseline; v0.1 is kept as history.
-Basis: user discussion confirmed on 2026-11-03 (Q1–Q4, see [project map](../project-map.md#4-方向决定2026-11-03)); candidate tasks from [Task Catalog V0.2](discovery/task-catalog-v0.2.md).
+Replaces: [PRD v0.1 Luckin ordering](archive/prd-v0.1.md) as the current formal acceptance baseline; v0.1 is kept as history.
+Basis: user discussion confirmed on 2026-11-03 (Q1–Q4, see [project map](../project-map.md#4-方向决定2026-11-03)); candidate tasks from [Task Catalog V0.2](archive/discovery/task-catalog-v0.2.md).
 Related: [ADR 0009 architecture and foundation](../decisions/0009-shared-system-first.md) · [ADR 0010 WeChat channel](../decisions/0010-wechat-as-one-channel.md) · [ADR 0011 platform and reminders](../decisions/0011-web-first-and-phone-native-reminders.md) · [ADR 0016 Web dashboard, no reminders](../decisions/0016-web-phase-dashboard-without-reminders.md) · [RM01 experiment](../experiments/RM01-reminders-and-channels.md).
 
 Long-term standard we grow toward: [Muse standard](muse-standard.md); long-term direction: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md).

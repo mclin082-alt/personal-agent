@@ -24,5 +24,5 @@ Common shape (five of six; Today unknown): **a cloud computer per user (or per a
 - The seven properties used to compare them: [Muse standard](../product/muse-standard.md).
 - Scores of the open-source copies: [desk review](muse-clone-repos-2026-11.md).
 - Why GUI operation is not used, and what platforms did: [GUI agents and platform openness](gui-agents-and-platform-openness.md).
-- What we decided from this: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md); how the layers map to our design: [system architecture](../design/system-architecture.md#direction-update-2026-11-05-adr-0018).
+- What we decided from this: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md); how the layers map to our design: [system architecture](../design/archive/system-architecture.md#direction-update-2026-11-05-adr-0018).
 - Not found in public sources: Today's architecture; official pages for Dots, Duet and Cue (all facts above are from news and blogs).

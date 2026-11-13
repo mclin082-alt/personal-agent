@@ -2,9 +2,9 @@
 
 > Language: English.
 
-中文摘要：现在的规则按「定没定」分（没定放飞书，定了搬进 repo），所以同一件事两边都有，你记不住哪边放了什么。建议改成按「问题」分：**为什么做、给谁做 → 飞书（PM）；具体做什么、怎么做、做成没有 → repo（工程师）**，一件事永远只在一边。再加一个入口页，列出你必须知道的约 15 个标题。需要你回答文末 4 个问题，说 yes 后我才动飞书和 repo。
+中文摘要（已接受）：现在的规则按「定没定」分（没定放飞书，定了搬进 repo），所以同一件事两边都有，你记不住哪边放了什么。建议改成按「问题」分：**为什么做、给谁做 → 飞书（PM）；具体做什么、怎么做、做成没有 → repo（工程师）**，一件事永远只在一边。再加一个入口页，列出你必须知道的约 15 个标题。需要你回答文末 4 个问题，说 yes 后我才动飞书和 repo。
 
-Date: 2026-11-13. Status: **Proposed** (waiting for the owner). If accepted it replaces the content test of [ADR 0027](0027-feishu-and-repo-what-and-structure.md) §1 and §2; the three homes of [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) and the feedback tables of [ADR 0034](0034-feedback-and-competitors-in-feishu.md) stay.
+Date: 2026-11-13. Status: **Accepted** (owner: "行, 做吧", 2026-11-13; all four recommendations taken: split as in §1, 小红书 files stay in the repo, competitor research stays in `research/`, the list of 8 repo titles as in §3). If accepted it replaces the content test of [ADR 0027](0027-feishu-and-repo-what-and-structure.md) §1 and §2; the three homes of [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) and the feedback tables of [ADR 0034](0034-feedback-and-competitors-in-feishu.md) stay.
 
 ## Context
 

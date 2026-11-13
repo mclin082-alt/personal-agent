@@ -1,11 +1,13 @@
+> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+
 # Technical Design · 瑞幸 v0.1
 
-> **状态（2026-11-03）：历史计划（瑞幸 v0.1）。** 当前产品为 [PRD v0.2](../product/prd-v0.2.md)；本文保留原文。见 [项目地图 · 计划登记表](../project-map.md#5-计划登记表)。
+> **状态（2026-11-03）：历史计划（瑞幸 v0.1）。** 当前产品为 [PRD v0.2](../../product/prd-v0.2.md)；本文保留原文。见 [项目地图 · 计划登记表](../../project-map.md#5-计划登记表)。
 
 状态：建议方案，未实现；瑞幸授权路径与固定底座版本为前置依赖。
 更新：2026-10-26（明确平台架构与业务设计的职责；实现状态未因本次文档更新而改变）。
 
-文档职责：本文件描述当前目标实现。尚未通过的候选路线保留在 [Experiments](../experiments/README.md)；路线经 ADR 接受后再固化到设计。图中出现组件不代表代码、部署或验收已经完成。
+文档职责：本文件描述当前目标实现。尚未通过的候选路线保留在 [Experiments](../../experiments/README.md)；路线经 ADR 接受后再固化到设计。图中出现组件不代表代码、部署或验收已经完成。
 
 ## System Architecture
 
@@ -169,4 +171,4 @@ v0.1 通知先保证产品内状态可见；系统推送、短信或其他渠道
 
 固定 LibreChat tag/commit、代码导入与 fork 管理、产品 authentication method、数据库 / worker 机制、凭证密钥管理、部署环境、瑞幸连接所需身份信息、手机支付跳转、测试账号和地图坐标。先检查底座原有实现，尽量复用并明确业务缺口。
 
-验收以 [PRD](../product/prd-v0.1.md) 和 [安全设计](security-design.md) 为准。
+验收以 [PRD](../../product/archive/prd-v0.1.md) 和 [安全设计](../security-design.md) 为准。

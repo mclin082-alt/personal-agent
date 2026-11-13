@@ -1,3 +1,5 @@
+> **Update 2026-11-13:** §1 (content test) and §2 (bodies move when decided) are replaced by [ADR 0037](0037-feishu-and-repo-split-by-question-and-one-front-door.md). §3 to §6 (Feishu structure, tables, moves) stay.
+
 # ADR 0027 · Feishu and the repository: what each holds, and how each is organized
 
 > Language: English.

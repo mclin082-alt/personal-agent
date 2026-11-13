@@ -242,7 +242,7 @@ Once per day, at the top of the entries (below the note at the head of this file
 2026-10-30 E04：LIA＋Qwen两条建任务请求均未创建，涉及工具选择与无效澄清。解析失败误报保护已局部修复，13项离线检查通过，完整G3仍失败；建议暂停当前组合，未采用。见[执行记录](lia-reuse-spike.md)。
 
 
-2026-10-29：已完成 [开源复用方案、流程与验收](../design/open-source-reuse-plan.md)，用户已授权 [LIA 本地验证](lia-reuse-spike.md)，本轮独立检查已完成、整体待验证。v4.1.0 已本地运行；G1、67 项基础子检查通过，完整 G2–G5 仍未验收，2026-10-30 Qwen 已连通，但自然语言建任务出现“声称成功、实际无记录”，G3 失败，下一步处理该问题及其余缺口；LIA 继续验证、未采用。候选对比见 [重选型调研](../research/personal-agent-repo-shortlist-2026-10-29.md)。
+2026-10-29：已完成 [开源复用方案、流程与验收](../design/archive/open-source-reuse-plan.md)，用户已授权 [LIA 本地验证](lia-reuse-spike.md)，本轮独立检查已完成、整体待验证。v4.1.0 已本地运行；G1、67 项基础子检查通过，完整 G2–G5 仍未验收，2026-10-30 Qwen 已连通，但自然语言建任务出现“声称成功、实际无记录”，G3 失败，下一步处理该问题及其余缺口；LIA 继续验证、未采用。候选对比见 [重选型调研](../research/personal-agent-repo-shortlist-2026-10-29.md)。
 
 2026-10-29 L01：既有两机云部署、跨VM task contract与restart、实际ChatUI查询已通过，新增模型调用0；已完成。详见 [L01交付](task-foundation-l01.md)。L02未开始。
 

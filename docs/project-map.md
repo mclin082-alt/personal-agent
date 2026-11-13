@@ -2,6 +2,25 @@
 
 更新：2026-11-03（含方向决定）。用途：回答「我在做什么、做过什么、现在停在哪里、下一步要先决定什么」。本文只做**导航与归纳**，不新增需求或决定；细节和证据以链接到的原文档为准。
 
+## 0. Front door: the repo documents the owner should know (ADR 0037, 2026-11-13)
+
+> Language note: this section is in English; sections 1 to 7 below are historical and in Chinese. Feishu Personal Agent home page holds the mirror of this list plus the live Feishu pages: https://jcn6q1v5652h.feishu.cn/wiki/JDLAwuWGUi0hb9kO6NMcxi7mnxh
+
+Why and for whom lives in Feishu; what exactly, how and is it proven lives here. These 8 are the ones to know; everything else is the agent's working set or archive.
+
+| # | Title | What it answers | Path |
+| --- | --- | --- | --- |
+| 1 | PRD v0.2 | What we promise to build | `docs/product/prd-v0.2.md` |
+| 2 | Implementation plan | Now / Next / Later, task status, backlog (B-IDs) | `docs/delivery/implementation-plan.md` |
+| 3 | Daily file (today's) | What happened today and why | `docs/delivery/daily/YYYY-MM-DD.md` |
+| 4 | Stage 1 architecture | How the system is built (5 diagrams) | `docs/design/stage1-architecture.md` |
+| 5 | Notifications design | The feature of the current bet | `docs/design/notifications.md` |
+| 6 | Agent runtime design | How the agent loop and tool gate work | `docs/design/agent-runtime.md` |
+| 7 | Web UI design | Layout; companions `goals.md`, `artifacts.md`, `chat-input.md` (paused) | `docs/design/ui-muse-style.md` |
+| 8 | ADR list | Every decision and its reason | `docs/decisions/` |
+
+Archive (history, not updated): `docs/design/archive/`, `docs/product/archive/`. Evidence and sourced facts: `docs/research/`, `docs/experiments/`.
+
 ## 1. 一句话：我在做什么
 
 **North Star（各阶段一直没变）：** 一个中国版 Meta Muse——长期记住用户、代表用户把真实事务推进到完成的 Personal Agent。用户用自己的账号；涉及外部动作时先确认，付款由本人完成；状态必须有证据。
@@ -23,12 +42,12 @@
 
 | # | 日期 | 阶段 | 当时要回答的问题 | 结果 | 主要文件 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 10-24 — 10-25 | **瑞幸 v0.1 + LibreChat 底座** | 能否用开源底座让本人和朋友通过 agent 真实点瑞幸 | D01 本地底座通过；R01 手动 Token 路线失败，隔离云浏览器登录 + 手机只读门店通过；账号归属未证实。**从未下过真实订单**；D02 未开始 | [vision](product/vision.md)、[PRD v0.1](product/prd-v0.1.md)、[ADR 0001](decisions/0001-agent-foundation.md)、[D01](delivery/foundation-d01.md)、[R01 ledger](experiments/R01-connection.md)、[瑞幸调研](research/luckin-integration.md) |
-| 2 | 10-26 | **C01 云端多用户聊天** | 先交付一个能用的多用户 Chatbot | **已完成**：本人与朋友各用自己账号在 HTTPS 上和千问聊天，朋友用真实手机 | [C01 里程碑](product/chat-milestone.md)、[C01 交付](delivery/cloud-chat-c01.md)、[ADR 0002 · cloud chat](decisions/0002-cloud-chat-deployment.md)、`app/chat/` |
-| 3 | 10-26 — 10-29 | **Muse 式个人云平台** | 每人一台云电脑、后台执行、1,000 注册 / 20 并发怎样设计 | M0 独立 LangGraph runtime、M1 云端最小链路、VM01 单用户独立 VM、L01 可信任务契约均通过；**L02–L06 未开始** | [System Architecture](design/system-architecture.md)、[ADR 0002 · runtime](decisions/0002-independent-runtime.md)、[0003](decisions/0003-personal-vm-feasibility.md)、[0004](decisions/0004-multi-user-control-plane.md)、[0005](decisions/0005-launch-priorities.md)、[0006](decisions/0006-l01-single-broker-task-contract.md)、[L01](delivery/task-foundation-l01.md) |
-| 4 | 10-29 — 10-30 | **转向学生场景 + 复用完整开源产品** | 新的产品发现（学生事务）下，能否少改一个现成开源产品直接交付 | 写了 Discovery Brief 与 Task Catalog V0.2；LIA 原版跑起来，但自然语言建任务「声称成功、实际无记录」，**G3 失败，建议暂停，未采用** | [Task Catalog V0.2](product/discovery/task-catalog-v0.2.md)、[Discovery Brief PDF](product/discovery/product-discovery-brief-v0.1.pdf)、[复用方案](design/open-source-reuse-plan.md)、[候选调研](research/personal-agent-repo-shortlist-2026-10-29.md)、[LIA ledger](experiments/LIA-reuse.md) |
+| 1 | 10-24 — 10-25 | **瑞幸 v0.1 + LibreChat 底座** | 能否用开源底座让本人和朋友通过 agent 真实点瑞幸 | D01 本地底座通过；R01 手动 Token 路线失败，隔离云浏览器登录 + 手机只读门店通过；账号归属未证实。**从未下过真实订单**；D02 未开始 | [vision](product/vision.md)、[PRD v0.1](product/archive/prd-v0.1.md)、[ADR 0001](decisions/0001-agent-foundation.md)、[D01](delivery/foundation-d01.md)、[R01 ledger](experiments/R01-connection.md)、[瑞幸调研](research/luckin-integration.md) |
+| 2 | 10-26 | **C01 云端多用户聊天** | 先交付一个能用的多用户 Chatbot | **已完成**：本人与朋友各用自己账号在 HTTPS 上和千问聊天，朋友用真实手机 | [C01 里程碑](product/archive/chat-milestone.md)、[C01 交付](delivery/cloud-chat-c01.md)、[ADR 0002 · cloud chat](decisions/0002-cloud-chat-deployment.md)、`app/chat/` |
+| 3 | 10-26 — 10-29 | **Muse 式个人云平台** | 每人一台云电脑、后台执行、1,000 注册 / 20 并发怎样设计 | M0 独立 LangGraph runtime、M1 云端最小链路、VM01 单用户独立 VM、L01 可信任务契约均通过；**L02–L06 未开始** | [System Architecture](design/archive/system-architecture.md)、[ADR 0002 · runtime](decisions/0002-independent-runtime.md)、[0003](decisions/0003-personal-vm-feasibility.md)、[0004](decisions/0004-multi-user-control-plane.md)、[0005](decisions/0005-launch-priorities.md)、[0006](decisions/0006-l01-single-broker-task-contract.md)、[L01](delivery/task-foundation-l01.md) |
+| 4 | 10-29 — 10-30 | **转向学生场景 + 复用完整开源产品** | 新的产品发现（学生事务）下，能否少改一个现成开源产品直接交付 | 写了 Discovery Brief 与 Task Catalog V0.2；LIA 原版跑起来，但自然语言建任务「声称成功、实际无记录」，**G3 失败，建议暂停，未采用** | [Task Catalog V0.2](product/archive/discovery/task-catalog-v0.2.md)、[Discovery Brief PDF](product/archive/discovery/product-discovery-brief-v0.1.pdf)、[复用方案](design/archive/open-source-reuse-plan.md)、[候选调研](research/personal-agent-repo-shortlist-2026-10-29.md)、[LIA ledger](experiments/LIA-reuse.md) |
 | 5 | 10-30 — 10-31 | **Hermes** | Hermes 能否提供 memory、定时、工具、多用户入口；能否作为本人的云端助理 | 本地 E01–E07：memory、cron、幂等、双容器隔离、Google 日历只读、受邀门户 A/B 路由通过；**路线继续验证，未采用**。云端个人 Hermes：HC01 HTTPS 网页可用；HC02 安卓键盘问题、HC03 iCloud 401 阻塞、HC04 微信与既有 TODAY 绑定冲突，均未完成 | [Hermes ledger](experiments/Hermes-reuse.md)、[Hermes 本地交付](delivery/hermes-reuse-spike.md)、[Hermes cloud](delivery/hermes-cloud.md)、[ADR 0007](decisions/0007-personal-hermes-cloud-access.md) |
-| 6 | 11-02 — 11-03 | **战略复盘 + 知识管理** | 退一步看：到底该怎样做、文档怎样管 | 外部 AI 讨论形成 [Strategy Brief](product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md)（工作草稿，**未参考 repo**）；[ADR 0008](decisions/0008-repo-lark-boundary.md) 提出 Repo / Lark 分工（Proposed） | 同左 |
+| 6 | 11-02 — 11-03 | **战略复盘 + 知识管理** | 退一步看：到底该怎样做、文档怎样管 | 外部 AI 讨论形成 [Strategy Brief](product/archive/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md)（工作草稿，**未参考 repo**）；[ADR 0008](decisions/0008-repo-lark-boundary.md) 提出 Repo / Lark 分工（Proposed） | 同左 |
 
 每天的细节（计划、按时刻的时间线、复盘）见 [daily 文件](delivery/daily/README.md)，每天一段摘要见 [Status Log](delivery/status-log.md)。
 
@@ -94,13 +113,14 @@
 | 计划 | 状态 | 替代者 | 相关文档 | 相关代码 |
 | --- | --- | --- | --- | --- |
 | **学生事务助理 v0.2** | **当前** | — | [PRD v0.2](product/prd-v0.2.md)、[ADR 0009](decisions/0009-shared-system-first.md)–[0011](decisions/0011-web-first-and-phone-native-reminders.md)、[Stage 1 架构](design/stage1-architecture.md) 与 [ADR 0012](decisions/0012-stage1-code-architecture.md)（Accepted）、[RM01](experiments/RM01-reminders-and-channels.md)、[research](research/china-app-filing-and-notifications.md)、[ADR 0013](decisions/0013-pilot-invite-and-login.md)、[ADR 0014](decisions/0014-model-usage-limits.md)、[ADR 0015](decisions/0015-database-row-level-security.md)、[ADR 0016](decisions/0016-web-phase-dashboard-without-reminders.md)、[ADR 0017](decisions/0017-s3-upload-file-types.md)、[ADR 0022 token limits](decisions/0022-token-based-usage-limits.md)、[ADR 0018 long-term direction](decisions/0018-cloud-resident-agent-no-gui.md)、[S0](delivery/stage1-s0.md)、[S1](delivery/stage1-s1.md)、[S2](delivery/stage1-s2.md)、[S3](delivery/stage1-s3.md)、[S4](delivery/stage1-s4.md)、[Implementation Plan 顶部](delivery/implementation-plan.md) | `app/web/`、`app/server/`、`packages/domain/`、`deploy/` |
-| 瑞幸 v0.1（PRD v0.1、P01–P10、D / R / V 任务） | Superseded | PRD v0.2 | [PRD v0.1](product/prd-v0.1.md)、[技术设计](design/technical-design.md)、[ADR 0001](decisions/0001-agent-foundation.md)、[R01](experiments/R01-connection.md)、[D01](delivery/foundation-d01.md) | `scripts/foundation/`、`scripts/connection/` |
+| 瑞幸 v0.1（PRD v0.1、P01–P10、D / R / V 任务） | Superseded | PRD v0.2 | [PRD v0.1](product/archive/prd-v0.1.md)、[技术设计](design/archive/technical-design.md)、[ADR 0001](decisions/0001-agent-foundation.md)、[R01](experiments/R01-connection.md)、[D01](delivery/foundation-d01.md) | `scripts/foundation/`、`scripts/connection/` |
 | C01 云端聊天 | 已完成（历史资产） | — | [C01](delivery/cloud-chat-c01.md)、[ADR 0002 · cloud chat](decisions/0002-cloud-chat-deployment.md) | `app/chat/` |
-| 个人云平台 M0–M4 / L01–L06（每用户环境、1,000 / 20） | Superseded（L01 规则复用） | ADR 0009 | [System Architecture](design/system-architecture.md)、[ADR 0002](decisions/0002-independent-runtime.md)–[0006](decisions/0006-l01-single-broker-task-contract.md)、[M0](delivery/runtime-m0.md)、[M1](delivery/runtime-m1.md)、[VM01](delivery/personal-vm-vm01.md)、[L01](delivery/task-foundation-l01.md) | `scripts/runtime-m0/`、`scripts/runtime-m1/`、`scripts/personal-vm/` |
-| 开源复用 LIA | 暂停 | ADR 0009 | [复用方案](design/open-source-reuse-plan.md)、[LIA](experiments/LIA-reuse.md) | `scripts/lia-reuse/` |
+| 个人云平台 M0–M4 / L01–L06（每用户环境、1,000 / 20） | Superseded（L01 规则复用） | ADR 0009 | [System Architecture](design/archive/system-architecture.md)、[ADR 0002](decisions/0002-independent-runtime.md)–[0006](decisions/0006-l01-single-broker-task-contract.md)、[M0](delivery/runtime-m0.md)、[M1](delivery/runtime-m1.md)、[VM01](delivery/personal-vm-vm01.md)、[L01](delivery/task-foundation-l01.md) | `scripts/runtime-m0/`、`scripts/runtime-m1/`、`scripts/personal-vm/` |
+| 开源复用 LIA | 暂停 | ADR 0009 | [复用方案](design/archive/open-source-reuse-plan.md)、[LIA](experiments/LIA-reuse.md) | `scripts/lia-reuse/` |
 | Hermes 多用户底座（E01–E07） | 不作为底座；保留参考 | ADR 0009 | [Hermes ledger](experiments/Hermes-reuse.md)、[交付](delivery/hermes-reuse-spike.md) | `scripts/hermes-reuse/`、`scripts/hermes-portal/` |
 | 本人云端 Hermes（HC01–HC04） | 进行中（个人使用，非产品） | — | [Hermes cloud](delivery/hermes-cloud.md)、[ADR 0007](decisions/0007-personal-hermes-cloud-access.md) | `scripts/hermes-cloud/` |
-| Strategy Brief 建议 | 部分采纳 | ADR 0009–0011 | [Brief](product/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md) | — |
+| Strategy Brief 建议 | 部分采纳 | ADR 0009–0011 | [Brief](product/archive/Personal%20Agent%20for%20China%20Product%20and%20Technical%20Strategy%20Brief.md) | — |
+| Repo / Feishu 分工（ADR 0037，2026-11-13，按问题分，一个入口页） | **当前** | — | [ADR 0037](decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md) | — |
 | Repo / Lark 分工 | Superseded | — | [ADR 0008](decisions/0008-repo-lark-boundary.md) → [ADR 0020](decisions/0020-three-homes-feishu-planning-feishu-pa-repo.md)（Accepted 2026-11-06） | — |
 
 ## 6. 编号速查
@@ -136,7 +156,7 @@
 
 | 想找 | 位置 |
 | --- | --- |
-| 产品方向与需求；Muse 标准 | `docs/product/`（`discovery/` 为学生方向原稿，非 PRD；`muse-standard.md` 为长期标准） |
+| 产品方向与需求；Muse 标准 | `docs/product/`（`archive/discovery/` 为学生方向原稿，非 PRD；`muse-standard.md` 为长期标准） |
 | 试过什么、失败原因 | `docs/experiments/` |
 | 外部事实 | `docs/research/` |
 | 为什么这样选 | `docs/decisions/` |

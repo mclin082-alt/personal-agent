@@ -1,6 +1,8 @@
+> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+
 # Task contract · L01
 
-实现状态：代码已实现，本地 acceptance 与2026-10-29既有云端部署 / 最小smoke通过。依据 [ADR 0006](../decisions/0006-l01-single-broker-task-contract.md)。验收入口：[L01 delivery](../delivery/task-foundation-l01.md)。
+实现状态：代码已实现，本地 acceptance 与2026-10-29既有云端部署 / 最小smoke通过。依据 [ADR 0006](../../decisions/0006-l01-single-broker-task-contract.md)。验收入口：[L01 delivery](../../delivery/task-foundation-l01.md)。
 
 ## Identity / submission
 
