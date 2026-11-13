@@ -94,4 +94,4 @@ Reactivated by the owner on 2026-11-13: the candidate bet is now "remember and r
 
 #### 2026-11-13 · Carried into the feature
 
-- The test card was replaced by the real reminders (ADR 0035, [record](../delivery/reminders-r1.md)); its sending code, host allowlist and service worker carry over. Its one-off test lives on as 「发一条试试」 in Settings → 提醒. Part C's open points (iPhone, sound, Focus mode, exact delay) are now checked through the feature (RR-21).
+- The test card was replaced by the real reminders (ADR 0035, [record](../delivery/notifications-r1.md)); its sending code, host allowlist and service worker carry over. Its one-off test lives on as 「发一条试试」 in Settings → 提醒. Part C's open points (iPhone, sound, Focus mode, exact delay) are now checked through the feature (RR-21).

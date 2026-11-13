@@ -6,7 +6,7 @@ import { openTestDatabases, resetUserData, type TestDatabases, testConfig } from
 import { fakeLlm, toolCall } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 
-/** Reminders by Web Push (ADR 0035, docs/design/reminders.md): RR-05 to RR-18 against PostgreSQL. */
+/** Reminders by Web Push (ADR 0035, docs/design/notifications.md): RR-05 to RR-18 against PostgreSQL. */
 describe('reminders', () => {
   let dbs: TestDatabases;
   let stack: Awaited<ReturnType<typeof buildTestStack>>;

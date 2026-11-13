@@ -2,7 +2,7 @@
 
 > Language: English.
 
-> **Partly superseded (2026-11-13) by [ADR 0035](0035-web-push-reminders-for-home-screen-app.md):** decision 1 ("the Web App sends no reminders") and decision 2 for F07. Home-screen iPhone / iPad students now get Web Push reminders.
+> **Partly superseded (2026-11-13) by [ADR 0035](0035-web-push-notifications-for-home-screen-app.md):** decision 1 ("the Web App sends no reminders") and decision 2 for F07. Home-screen iPhone / iPad students now get Web Push notifications.
 
 Date: 2026-11-04. Status: **Accepted** (user decided 2026-11-04). Partly supersedes [ADR 0011](0011-web-first-and-phone-native-reminders.md): decision 3 (Web-phase reminders) and the Android decision rule in decision 1. ADR 0011's platform order, its reminder principle (decision 2) and its native-App reminder plan (decision 4) still stand.
 Related: [PRD v0.2](../product/prd-v0.2.md) F07, F08, F14; [RM01](../experiments/RM01-reminders-and-channels.md); [ADR 0010](0010-wechat-as-one-channel.md); [research](../research/china-app-filing-and-notifications.md).

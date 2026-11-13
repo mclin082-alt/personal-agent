@@ -20,7 +20,7 @@ import * as repo from './repo.ts';
 import type { RemindersSystemRepo } from './system-repo.ts';
 
 /**
- * Reminders (ADR 0035, docs/design/reminders.md). The worker calls `tick` once a minute: it finds
+ * Reminders (ADR 0035, docs/design/notifications.md). The worker calls `tick` once a minute: it finds
  * open tasks whose start or deadline is near, asks the domain rules which reminder is due, claims
  * it (one row per task, slot and time, so never twice) and sends it by Web Push to the student's
  * devices. No model is called anywhere here (RR-12).
