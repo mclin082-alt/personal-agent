@@ -2,10 +2,67 @@
 
 > Language: English.
 
-Status: **Accepted and built, 2026-11-13** (owner: "可以 build 了"). Not on the host yet; the owner's iPhone check RR-21 is open. [ADR 0035](../decisions/0035-web-push-notifications-for-home-screen-app.md). Work status lives only in [implementation-plan.md](../delivery/implementation-plan.md); check results in the [delivery record](../delivery/notifications-r1.md).
+Status: **Round 1 accepted, built and accepted by the owner on the iPad, 2026-11-13.** **Round 2 proposed 2026-11-13 (owner request), not built:** the alert becomes an ordinary field of the item, written by one write tool; see the next section. Where round 2 changes a round 1 section, that section says so at its top. [ADR 0035](../decisions/0035-web-push-notifications-for-home-screen-app.md). Work status lives only in [implementation-plan.md](../delivery/implementation-plan.md); check results in the [delivery record](../delivery/notifications-r1.md).
 
 What this document is: in product teams it is usually called a **design doc** (or tech spec). It says what we build and how, and its acceptance criteria say when it is done. The step that turns it into code is the implementation; the record of what was checked is the delivery record.
 Related: [RM01 part C](../experiments/RM01-reminders-and-channels.md) (delivery test, passed on iPad) · B20 (tap opens the task) · [Feishu bet page](https://jcn6q1v5652h.feishu.cn/wiki/HNI7w3hOyi6mT7k6yqtcR9svn2d).
+
+## Round 2 (proposed 2026-11-13): the alert is an ordinary field, one write tool
+
+**In short: when to notify is a field of the item, like its title. It is filled when the item is written, shown on the card, and changed the same way as any other field. The special tool `set_reminder` and the per-kind rules go away.**
+
+### What was wrong with round 1 (owner's review)
+
+- The alert was treated as special. Round 1 left `alert_minutes` empty on most items and worked out the time at send time from rules (events 10 min; deadlines 21:00 the evening before and 2 h before). The student could not see on the item when it would notify.
+- The agent had a separate tool `set_reminder` for timing. Changing a title or a time had no tool at all. So one kind of change had its own path and every other kind had none.
+
+### The rule
+
+1. **Every item has one field `alert`:** minutes before its anchor (the start of an event, the deadline of a task), or `off`. It is always stored as a value, never "empty = default".
+2. **The student has one default alert** (`default_alert_minutes`, starts at **10 min**). When an item is written and the input says nothing about notifying, `alert` = the default. When the input says 「提前一天提醒我」, `alert` = 1440. 「不用提醒」 → `off`.
+3. **Changing the default changes new items only**, as in Apple Calendar. Existing items keep the value they show. (Say 「把现在的也都改成 20 分钟」 to change them too; that is an ordinary edit of many items.)
+4. **The worker just reads the field:** send once at `anchor − alert`. No slots, no evening rule, no per-kind defaults.
+
+### One read tool, one write tool
+
+| Tool | Does | Replaces |
+| --- | --- | --- |
+| `find_my_tasks` (read) | lists the student's items with their fields, including `alert` and an id | unchanged, but each result now carries the id and `alert` |
+| `write_items` (write) | **creates or edits one or many items in one call.** Each entry: `id` (null = new) and the fields to set: `title`, `start_at`, `due_at`, `location`, `notes`, `alert`. Optional `default_alert_minutes` changes the student's default. | `propose_task` and `set_reminder` |
+
+- Create vs edit is only whether `id` is set. Many entries come from one forwarded notice with several items, or from 「把这周的都改成提前 20 分钟」; one entry from 「这个考试提前一天提醒我」. Same tool either way.
+- **Safety is unchanged and uniform:** `write_items` never saves by itself. It shows one card listing the new items and, for edits, each changed field as old → new (「高数考试 · 提醒：提前 10 分钟 → 提前 1 天」). One tap confirms all. The server checks that every `id` belongs to the student, the range of `alert` (0 min to 7 days), and that no state field is accepted: done and cancel stay with the student (task state machine).
+- A changed default is shown on the same card (「以后默认提前 20 分钟」) and saved with the same tap.
+- `propose_goal` stays as it is (it plans repeating actions, a different job).
+
+### The student changes it by hand too
+
+- The task detail's 「提醒」 row shows the item's real value (e.g. 「提前 10 分钟」), never 「默认」.
+- Settings → 提醒 shows one row 「默认提前」 (准点, 5, 10, 15, 30 min, 1 h, 2 h, 1 day), the same value the agent changes.
+
+### What changes from round 1
+
+| Round 1 | Round 2 |
+| --- | --- |
+| `alert_minutes` null = per-kind default; `alert_off` separate | `alert_minutes` always set; null = off. Migration fills existing open items from the current rules (events 10, deadlines 120) |
+| `reminder_settings (event_minutes, deadline_minutes, deadline_eve)` | one column `default_alert_minutes` |
+| Deadlines: 21:00 the evening before **and** 2 h before (Q2) | **one alert per item**, default 10 min for both kinds. **Owner to confirm** (open question 1) |
+| Tools `propose_task` + `set_reminder` | one tool `write_items` (create and edit, one or many) |
+| Domain: `reminderSlots`, `planSetReminder` | `dueReminder` reads one field; `planSetReminder` deleted; card building shared with task proposals |
+
+### Open questions for the owner
+
+1. **Deadlines get one alert, default 10 min, like events?** 10 min before a 23:59 deadline is late for "submit a report". Recommendation: one default per student, 10 min, as you said; the agent sets a longer one when the notice is a deadline only if the student asks. Alternative: two defaults (events 10 min, deadlines 2 h).
+2. **Edits through a card (one tap) or applied at once?** Recommendation: card, so every write follows one rule. Round 1 applied timing changes at once.
+
+### Acceptance (round 2)
+
+- RR-28 (T) A new item written without alert words gets `alert` = the student's default; the card shows it.
+- RR-29 (T) 「明天下午3点开会，提前一天提醒我」 gives one item with `alert` = 1440 on the card.
+- RR-30 (T) 「这个考试提前一天提醒我」 gives an edit card for that one item, alert 10 min → 1 day; nothing changes before the tap.
+- RR-31 (T) 「以后默认提前 20 分钟」 changes the default after the tap; existing items keep their value; the next new item gets 20.
+- RR-32 (T) `write_items` rejects an id of another student, an alert outside 0 min to 7 days, and any state field.
+- RR-33 (T) The worker sends exactly once at `anchor − alert`; editing the alert or the time after a send allows one new send for the new time (same claim key rule as round 1).
 
 ## Terms (owner decision 2026-11-13)
 
@@ -47,7 +104,7 @@ Apple's event editor has: title, starts, ends, all-day, repeat, end repeat, loca
 | Repeat | yes (exists) | `repeat_label` |
 | Location | yes (exists) | `location` |
 | Notes | yes (exists) | `requirements` |
-| **Alert** (event) · **Early reminder** (task) | **yes, new** | `alert_minutes` per item; empty = the student's default |
+| **Alert** (event) · **Early reminder** (task) | **yes, new** | `alert_minutes` per item, always set (round 2; round 1 had empty = default) |
 | Done circle (tasks only) | yes (exists) | state `completed` |
 | **Source notice** | yes, ours only (Apple has none) | `source_message_id`, shown as 「原通知」 |
 | All-day, end repeat | later | date-only deadlines are 23:59 today |
@@ -59,6 +116,8 @@ Apple draws both kinds on one day timeline: **events as blocks** from start to e
 
 ## The agent changes notification timing (added 2026-11-13, owner request)
 
+> **Replaced by round 2** (tool `write_items`, one default). Kept as the round 1 record.
+
 **Owner's rule: a good personal agent adjusts itself.** The defaults below are only a start; the student changes them by talking.
 
 - 「以后提前 20 分钟提醒我」 → the student's default for events becomes 20 min. Applied at once; the reply says what changed and how to change it back (no button; see RR-24): 「好，以后活动提前 20 分钟提醒你。[撤销]」 Upcoming notifications are re-planned.
@@ -67,6 +126,14 @@ Apple draws both kinds on one day timeline: **events as blocks** from start to e
 - Two new agent tools: `set_reminder_default(kind, minutes | off)` and `set_task_alert(task_id, minutes | off)`. Both act only on the student's own data under their scope; the server checks the range (0 min to 7 days) and the task's owner.
 - Why no confirm card here, unlike a new task: it changes only when the student is notified, never what the task is or whether it is done (the model still cannot change task state), and it is undone with one tap.
 - The Settings 提醒 section shows the current defaults, so the student can see what the agent changed.
+
+## Why the lock screen said only "Notification" (2026-11-13, owner question)
+
+**It is the device's privacy setting, not our app, and an app cannot override it.** iOS and iPadOS hide the content of every notification on a locked screen when **Show Previews** is "When Unlocked", which is Apple's default. The screen then shows the app name and "Notification". Our service worker always sends the task title and the time (`app/web/public/push-sw.js` passes them to `showNotification`); at 18:15 the same iPad showed the full text after Show Previews was set to Always.
+
+- Why it came back at 20:55: likely the setting was changed for the earlier home-screen app, and a re-added home-screen app is a new app with Apple's defaults, or the global setting is "When Unlocked". To check: Settings → Notifications → 事务助理 → Show Previews.
+- **Product change (round 2):** the Settings 提醒 guide gets one more step after permission is granted: 「想在锁屏直接看到是什么事：设置 → 通知 → 事务助理 → 显示预览 → 始终」. We cannot read this setting from the page, so the step is shown once and stays as a hint.
+- RR-34 (D) After that step, a notification on the locked iPhone shows the task title and time.
 
 ## Decisions (Q1–Q5, settled 2026-11-13)
 
@@ -81,6 +148,8 @@ The owner's rule: the defaults are only a start; the agent changes them when the
 | Q5 | Title on the lock screen? | **Yes** |
 
 ## Which tasks get which notifications
+
+> **Round 2 replaces the slot rules below with one field per item** (`anchor − alert`). Eligibility, the skip rule and "never late, never a burst" stay.
 
 - Eligible: task state `planned` or `in_progress` (confirmed by the student; proposals never get notifications).
 - **Event** = `start_at` set. Anchor = `start_at`. Slot: `event_before` (Q1).
