@@ -50,6 +50,7 @@ import type { Agent } from '../agent/index.ts';
 import type { Inbox } from '../inbox/index.ts';
 import type { Luckin } from '../luckin/index.ts';
 import type { Memory } from '../memory/index.ts';
+import type { Reminders } from '../reminders/index.ts';
 import type { Tasks } from '../tasks/index.ts';
 import type { Weather } from '../weather/index.ts';
 import type { WebSearch } from '../websearch/index.ts';
@@ -86,6 +87,8 @@ export interface UnderstandingOptions {
   readonly appDb: AppDb;
   readonly inbox: Inbox;
   readonly tasks: Tasks;
+  /** Reminder timing changes asked for in chat (ADR 0035); null means the tool is not offered. */
+  readonly reminders?: Pick<Reminders, 'applyChatRequest'> | null;
   /** Real-time weather for the `get_weather` tool; null disables the tool's answer. */
   readonly weather: Weather | null;
   /** Live web search for the `web_search` tool (N15); null means the tool is not offered. */
@@ -316,6 +319,11 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     switch (chosen.kind) {
       case 'words':
         return answer(chosen.text);
+      case 'set_reminder':
+        // Changes only when the student is reminded, for their own tasks (ADR 0035).
+        return answer(
+          opts.reminders ? await opts.reminders.applyChatRequest(scope, chosen.args) : '提醒功能还没开启。',
+        );
       case 'find_my_tasks':
         // Read-only, the student's own tasks; the text comes from our data, not from the model.
         return answer(findTasksReply(chosen.args, await opts.tasks.list(scope, true), now()));

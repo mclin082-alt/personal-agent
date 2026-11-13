@@ -70,9 +70,9 @@ const configSchema = z.object({
       return ids;
     }),
   /**
-   * Web Push test (RM01 part C): the VAPID private key, 32 random bytes in base64url
-   * (deploy/update.sh makes one when empty). The public key is derived from it. Empty = the test
-   * is off. Changing it only means phones subscribe again.
+   * Web Push reminders (ADR 0035; first the RM01 part C test): the VAPID private key, 32 random bytes in base64url
+   * (deploy/update.sh makes one when empty). The public key is derived from it. Empty = reminders
+   * are off. Changing it only means phones subscribe again.
    */
   VAPID_PRIVATE_KEY: z
     .string()

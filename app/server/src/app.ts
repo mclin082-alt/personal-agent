@@ -8,7 +8,7 @@ import { registerIdentityRoutes } from './modules/identity/index.ts';
 import { registerInboxRoutes } from './modules/inbox/index.ts';
 import { registerLuckinRoutes } from './modules/luckin/index.ts';
 import { registerMemoryRoutes } from './modules/memory/index.ts';
-import { registerPushRoutes } from './modules/push/index.ts';
+import { registerReminderRoutes } from './modules/reminders/index.ts';
 import { registerSystemRoutes } from './modules/system/index.ts';
 import { registerTaskRoutes } from './modules/tasks/index.ts';
 import { registerUsageRoutes } from './modules/understanding/index.ts';
@@ -74,13 +74,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       registerLuckinRoutes(api, { luckin, identity });
       registerChannelRoutes(api, { channels: deps.services.channels, identity });
       registerMemoryRoutes(api, { memory: deps.services.memory, identity });
-      registerPushRoutes(api, { push: deps.services.push, identity });
+      registerReminderRoutes(api, { reminders: deps.services.reminders, tasks, identity });
       registerArtifactRoutes(api, { artifacts: deps.services.artifacts, identity });
       registerTaskRoutes(api, { tasks, identity, appDb: deps.services.appDb, now });
       registerUsageRoutes(api, { identity, appDb: deps.services.appDb, limits, now });
     },
     { prefix: '/api' },
   );
-  app.addHook('onClose', async () => deps.services.push.close());
   return app;
 }

@@ -20,7 +20,8 @@ import {
 import { createInbox, type Inbox } from './modules/inbox/index.ts';
 import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from './modules/luckin/index.ts';
 import { createMemory, type Memory } from './modules/memory/index.ts';
-import { createPushTest, type PushTest, vapidKeys } from './modules/push/index.ts';
+import { createPush, type PushSend, vapidKeys } from './modules/push/index.ts';
+import { createReminders, createRemindersSystemRepo, type Reminders } from './modules/reminders/index.ts';
 import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import {
   createChatAgentHost,
@@ -100,6 +101,8 @@ export interface ServiceDeps {
   readonly rateLimits?: IdentityRateLimits;
   /** Caps for one agent run; tests lower them. */
   readonly runLimits?: RunLimits;
+  /** Web Push sender; tests pass a recorder. */
+  readonly pushSend?: PushSend;
 }
 
 export interface Services {
@@ -115,8 +118,8 @@ export interface Services {
   readonly channels: Channels;
   readonly channelsSystemRepo: ChannelsSystemRepo;
   readonly artifacts: Artifacts;
-  /** Web Push test (RM01 C); off without VAPID keys. */
-  readonly push: PushTest;
+  /** Reminders by Web Push (ADR 0035); off without VAPID keys. */
+  readonly reminders: Reminders;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -154,6 +157,19 @@ export function createServices(deps: ServiceDeps): Services {
     ...(deps.rateLimits ? { rateLimits: deps.rateLimits } : {}),
   });
   const tasks = createTasks({ appDb: deps.appDb, ...timeOpt });
+  const reminders = createReminders({
+    appDb: deps.appDb,
+    systemRepo: createRemindersSystemRepo(deps.systemDb),
+    push: createPush(
+      config.VAPID_PRIVATE_KEY
+        ? vapidKeys(config.VAPID_PRIVATE_KEY, config.PUBLIC_BASE_URL ?? 'http://localhost:5173')
+        : null,
+      deps.pushSend,
+    ),
+    tasks,
+    log: deps.log,
+    ...timeOpt,
+  });
   const artifacts = createArtifacts({ appDb: deps.appDb, ...timeOpt });
   const inbox = createInbox({ appDb: deps.appDb, tasks, artifacts, jobs: deps.jobs, storage, ...timeOpt });
   const luckinClient =
@@ -218,6 +234,7 @@ export function createServices(deps: ServiceDeps): Services {
         jobs: deps.jobs,
         llm,
         host: createChatAgentHost({
+          reminders,
           appDb: deps.appDb,
           inbox,
           tasks,
@@ -241,6 +258,7 @@ export function createServices(deps: ServiceDeps): Services {
       })
     : null;
   const understanding = createUnderstanding({
+    reminders,
     appDb: deps.appDb,
     inbox,
     tasks,
@@ -283,13 +301,7 @@ export function createServices(deps: ServiceDeps): Services {
     channels,
     channelsSystemRepo: createChannelsSystemRepo(deps.systemDb),
     artifacts,
-    push: createPushTest({
-      vapid: config.VAPID_PRIVATE_KEY
-        ? vapidKeys(config.VAPID_PRIVATE_KEY, config.PUBLIC_BASE_URL ?? 'http://localhost:5173')
-        : null,
-      log: deps.log,
-      ...timeOpt,
-    }),
+    reminders,
     limits,
     appDb: deps.appDb,
     now,

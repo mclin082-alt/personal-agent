@@ -132,6 +132,7 @@ describe('luckin ordering', () => {
       'propose_task',
       'propose_goal',
       'find_my_tasks',
+      'set_reminder',
       'get_weather',
       'write_document',
       'order_luckin',
@@ -140,6 +141,7 @@ describe('luckin ordering', () => {
       'propose_task',
       'propose_goal',
       'find_my_tasks',
+      'set_reminder',
       'get_weather',
       'write_document',
     ]);

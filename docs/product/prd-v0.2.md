@@ -2,7 +2,7 @@
 
 > Language: English (translated 2026-11-03 from the Chinese original; content unchanged except where noted). See the language rule in [AGENTS.md](../../AGENTS.md).
 
-Status: **Requirements baseline (direction accepted, details in draft)**. Date: 2026-11-03. Updated 2026-11-04: F13 usage limits added ([ADR 0014](../decisions/0014-model-usage-limits.md)); Web phase has no reminders, F07 / F08 deferred to the native App, F14 dashboard added ([ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md)).
+Status: **Requirements baseline (direction accepted, details in draft)**. Date: 2026-11-03. Updated 2026-11-04: F13 usage limits added ([ADR 0014](../decisions/0014-model-usage-limits.md)); Web phase has no reminders, F07 / F08 deferred to the native App, F14 dashboard added ([ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md)). Updated 2026-11-13: F07 back for home-screen iPhone / iPad students ([ADR 0035](../decisions/0035-web-push-reminders-for-home-screen-app.md)).
 Replaces: [PRD v0.1 Luckin ordering](prd-v0.1.md) as the current formal acceptance baseline; v0.1 is kept as history.
 Basis: user discussion confirmed on 2026-11-03 (Q1–Q4, see [project map](../project-map.md#4-方向决定2026-11-03)); candidate tasks from [Task Catalog V0.2](discovery/task-catalog-v0.2.md).
 Related: [ADR 0009 architecture and foundation](../decisions/0009-shared-system-first.md) · [ADR 0010 WeChat channel](../decisions/0010-wechat-as-one-channel.md) · [ADR 0011 platform and reminders](../decisions/0011-web-first-and-phone-native-reminders.md) · [ADR 0016 Web dashboard, no reminders](../decisions/0016-web-phase-dashboard-without-reminders.md) · [RM01 experiment](../experiments/RM01-reminders-and-channels.md).
@@ -13,7 +13,7 @@ Scope of this document: product scope, requirements and acceptance for v0.2. It 
 
 ## One-line product
 
-A Muse-style Personal Agent: a student hands it notices (text, screenshots, files); it understands them as tasks, reminds, follows up, and records whether each was completed, based on evidence. **Our App is the home base**; WeChat is one input channel. In the Web phase the App is a dashboard the student checks; reminders come with the native App ([ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md)).
+A Muse-style Personal Agent: a student hands it notices (text, screenshots, files); it understands them as tasks, reminds, follows up, and records whether each was completed, based on evidence. **Our App is the home base**; WeChat is one input channel. In the Web phase the App is a dashboard the student checks, and home-screen iPhone / iPad students also get Web Push reminders ([ADR 0035](../decisions/0035-web-push-reminders-for-home-screen-app.md)).
 
 ## Users
 
@@ -45,7 +45,7 @@ System share menu* ──┘   (same message,   • Task list and status
 - Content forwarded from WeChat appears in the App **exactly the same** as content sent inside the App: same conversation, same task, same status.
 - The system handles text and images automatically, with no human review (no concierge pilot).
 - Platform order: **mobile Web is required** → **iPhone native App** after the pilot → Android native App decided after the pilot. See [ADR 0011](../decisions/0011-web-first-and-phone-native-reminders.md) and [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md).
-- The Web phase sends no reminders: the student opens the dashboard to see what needs doing. Reminders (F07, F08) arrive with the native App.
+- Web-phase reminders (ADR 0035, 2026-11-13): students who add the site to the home screen of an iPhone / iPad get Web Push reminders before their tasks; others use the dashboard. (Before 2026-11-13 the Web phase sent no reminders, ADR 0016.)
 
 ## Core flow
 
@@ -77,7 +77,7 @@ Hard constraints: creating a reminder ≠ completion; a class ending ≠ attende
 | F04 | Automatic understanding | Extract task type, deadline, place, requirements and confidence from text and screenshots; do not invent missing information; ask when confidence is low |
 | F05 | Student confirmation | A new task or change takes effect only after the student confirms; confirm / edit via WeChat reply or in the App |
 | F06 | Tasks and calendar | The App has a task list and calendar view; supports edit, postpone, cancel; dedup: forwarding the same notice repeatedly does not create duplicate tasks |
-| F07 | Reminders (in App) | **Deferred to the native App phase (N07, [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md)); not part of Web-phase acceptance.** Remind before the deadline per settings; no more reminders after a task is completed / cancelled |
+| F07 | Reminders (in App) | **Back in the Web phase for home-screen iPhone / iPad students ([ADR 0035](../decisions/0035-web-push-reminders-for-home-screen-app.md), 2026-11-13); acceptance RR-01 to RR-27 in the [reminders design](../design/reminders.md).** Remind before the start (events) or the deadline (tasks) per the student's settings, which the student can change by asking the assistant; no more reminders after a task is completed / cancelled. Android and desktop: none yet. (Earlier: deferred to the native App by ADR 0016.) |
 | F08 | Reminders (phone built-in) | **Deferred to the native App phase (N07, ADR 0016); not part of Web-phase acceptance.** Each task can be added to the phone's built-in calendar with a reminder in one tap; our system stores the real task, the phone only holds a reminder copy |
 | F09 | Completion check | Follow up after the deadline; status distinguishes Verified / User-Confirmed / Unverified; never claim completion just because a reminder was sent. The student is not required to tap "done": after the deadline the system asks "Did you finish?" only once; a reply like "done" is recorded as User-Confirmed; with no response, the task is auto-archived as Unverified after a few days (default 3), with no further reminders and no longer shown in to-dos (added 2026-11-03) |
 | F10 | User control and deletion | Can delete messages, tasks, connections and account data; after disconnecting WeChat, send / receive on that channel stops |

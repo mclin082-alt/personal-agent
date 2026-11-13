@@ -223,7 +223,7 @@ done < "$staging/deploy/.env.example"
 # Web Push test key (RM01 C): any 32 random bytes; not tied to stored data, so safe to create here.
 [ -n "$(env_get "$envf" VAPID_PRIVATE_KEY)" ] || {
   env_set "$envf" VAPID_PRIVATE_KEY "$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')"
-  ok "VAPID_PRIVATE_KEY 已生成（提醒测试用）"
+  ok "VAPID_PRIVATE_KEY 已生成（任务提醒用）"
 }
 [ -n "$(env_get "$envf" SUPPORT_CONTACT)" ] || warn "SUPPORT_CONTACT 是空的：登录页不显示联系方式"
 compose "$staging" config -q 2>"$staging/compose-error.txt" || {

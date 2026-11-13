@@ -1,13 +1,15 @@
-# Reminders by Web Push (design, draft)
+# Reminders by Web Push (design)
 
 > Language: English.
 
-Status: **Draft, 2026-11-13. Not built.** Waits for the owner's answers to Q1–Q5 below and for [ADR 0035](../decisions/0035-web-push-reminders-for-home-screen-app.md) to be accepted. Status of the work is tracked only in [implementation-plan.md](../delivery/implementation-plan.md).
+Status: **Accepted and built, 2026-11-13** (owner: "可以 build 了"). Not on the host yet; the owner's iPhone check RR-21 is open. [ADR 0035](../decisions/0035-web-push-reminders-for-home-screen-app.md). Work status lives only in [implementation-plan.md](../delivery/implementation-plan.md); check results in the [delivery record](../delivery/reminders-r1.md).
+
+What this document is: in product teams it is usually called a **design doc** (or tech spec). It says what we build and how, and its acceptance criteria say when it is done. The step that turns it into code is the implementation; the record of what was checked is the delivery record.
 Related: [RM01 part C](../experiments/RM01-reminders-and-channels.md) (delivery test, passed on iPad) · B20 (tap opens the task) · [Feishu bet page](https://jcn6q1v5652h.feishu.cn/wiki/HNI7w3hOyi6mT7k6yqtcR9svn2d).
 
 ## In one paragraph
 
-A student who added the site to the home screen turns reminders on once. From then on, **every confirmed task with a time gets a notification before it**, named by the task and the time, e.g. 「小组会议 · 下午 3:00 开始 · 还有 15 分钟」. Tapping it opens that task. Nothing is sent for a task that is done, cancelled, or has no time. The worker checks once a minute; no model is called.
+A student who added the site to the home screen turns reminders on once. From then on, **every confirmed task with a time gets a notification before it**, named by the task and the time, e.g. 「小组会议 · 今天 下午 3:00 开始 · 还有 10 分钟」. Tapping it opens that task. Nothing is sent for a task that is done, cancelled, or has no time. The worker checks once a minute; no model is called.
 
 ## Two kinds of items: events and tasks (added 2026-11-13, owner question)
 
@@ -54,28 +56,28 @@ Apple draws both kinds on one day timeline: **events as blocks** from start to e
 - Why no confirm card here, unlike a new task: it changes only when the student is reminded, never what the task is or whether it is done (the model still cannot change task state), and it is undone with one tap.
 - The Settings 提醒 section shows the current defaults, so the student can see what the agent changed.
 
-## Owner decisions needed before code (Q1–Q5)
+## Decisions (Q1–Q5, settled 2026-11-13)
 
-**2026-11-13 owner answer:** the defaults are only a start; the agent must change them when the student asks (section above). Still needed: the two starting values (Q1, Q2).
+The owner's rule: the defaults are only a start; the agent changes them when the student asks (section above). The owner then said to build; the agent took the values below and the owner can change them in one line.
 
-Agent proposal in **bold**; reply with a letter or your own rule.
-
-| # | Question | Proposal | Alternatives |
-| --- | --- | --- | --- |
-| Q1 | **Events** (task has a start time: class, meeting, exam): when? | **One reminder 15 min before the start** (time to walk across campus) | a) 10 min (your example) · b) 30 min · c) 1 h + 10 min (two) |
-| Q2 | **Deadlines** (task has only an end time: homework, sign-up form): when? | **Two: 21:00 the evening before the due day, and 2 h before the deadline** | a) only 2 h before · b) 09:00 on the due day + 2 h before · c) 1 day before at the same clock time + 2 h before |
-| Q3 | **Quiet hours:** never send between 23:00 and 07:00? | **No quiet hours in round 1.** With Q1/Q2 as proposed, only an event before 07:15 or a deadline before 09:00 lands at night, which is rare | Quiet 23:00–07:00, moved to 22:30 the night before |
-| Q4 | **On/off switch scope** | **Per device:** the switch turns reminders on or off for this phone. Two devices both on = both ring | Per account (one switch for all devices) |
-| Q5 | **Lock screen privacy:** task titles show on the locked screen | **Show the title** (the reminder is useless without it) and say so in the data notice | Generic text 「你有一个任务快到时间了」 |
+| # | Question | Decided |
+| --- | --- | --- |
+| Q1 | Events: when? | **10 min before the start** (the owner's own example) |
+| Q2 | Deadlines: when? | **21:00 the evening before the due day, and 2 h before the deadline** |
+| Q3 | Quiet hours? | **None in round 1** |
+| Q4 | Switch scope | **Per device** |
+| Q5 | Title on the lock screen? | **Yes** |
 
 ## Which tasks get which reminders
 
 - Eligible: task state `planned` or `in_progress` (confirmed by the student; proposals never get reminders).
 - **Event** = `start_at` set. Anchor = `start_at`. Slot: `event_before` (Q1).
+- **Item's own alert** (`tasks.alert_minutes`, set in the task or by the agent) replaces the defaults with one slot `custom`; `tasks.alert_off` turns the item's reminders off.
 - **Deadline** = only `due_at` set. Anchor = `due_at`. Slots: `deadline_eve`, `deadline_soon` (Q2). A date-only deadline is stored as 23:59 by the understanding step, so it is a deadline like any other.
 - No time at all → no reminder.
-- **Skip rule:** a slot is skipped if, at the moment of planning, it is in the past or less than 5 minutes away (the student has just seen the task). If both deadline slots are skipped, nothing is sent.
-- **Never late:** a reminder is never sent after its anchor time. If the worker was down, an overdue reminder is sent late only while the anchor is still in the future; otherwise it is marked `expired`.
+- **Skip rule:** a slot whose time is less than 5 minutes after the task was confirmed or last edited is skipped (the student has just seen it).
+- **Never late, never a burst:** a reminder is never sent after its anchor time. If the worker was down, only the latest slot whose time has come is sent, while the anchor is still ahead.
+- Two deadline slots less than an hour apart: only the later one.
 - Times shown in the text are Asia/Shanghai (same as the rest of the app).
 
 ## Notification text
@@ -84,28 +86,33 @@ Title = task title (cut at 40 characters). Body by slot:
 
 | Slot | Body (example) |
 | --- | --- |
-| `event_before` | 下午 3:00 开始 · 还有 15 分钟 · 图书馆 A302 (place only if set) |
-| `deadline_eve` | 明天 23:59 截止 |
-| `deadline_soon` | 今天 23:59 截止 · 还有 2 小时 |
+| `event_before` | 今天 下午 3:00 开始 · 还有 10 分钟 · 图书馆 A302 (place only if set) |
+| `deadline_eve` | 明天 晚上 11:59 截止 · 还有 27 小时 |
+| `deadline_soon` | 今天 晚上 11:59 截止 · 还有 2 小时 |
 
 The minutes or hours in the body are computed when sent, not when planned. The app name 事务助理 is added by iOS.
 
-## Data (new migration, RLS in the same file)
+## Data (migration 0014, RLS in the same file)
 
-- `push_subscriptions`: `id`, `user_id`, `endpoint` (Apple / Google / Mozilla / Microsoft hosts only, as in the test), `p256dh`, `auth`, `device_label` (e.g. "iPhone · iOS 18.1", from the user agent; shown in Settings), `created_at`, `last_sent_at`, `disabled_at`, `disabled_reason`. Unique on (`user_id`, `endpoint`). RLS: `user_id = app.user_id`.
-- `reminders`: `id`, `user_id`, `task_id` (cascade delete), `slot`, `send_at`, `state` (`scheduled`, `sent`, `failed`, `cancelled`, `expired`, `skipped_no_device`), `sent_at`, `push_status`, `opened_at`, `created_at`. Unique on (`task_id`, `slot`). RLS: `user_id = app.user_id`.
-- No message text in either table. Payloads are built at send time from the task row.
+- `push_subscriptions`: `id`, `user_id`, `endpoint` (Apple / Google / Mozilla / Microsoft hosts only), `p256dh`, `auth`, `label` (e.g. "iPhone · iOS 18.1"; shown in Settings), `created_at`, `last_sent_at`, `disabled_at`. Unique on (`user_id`, `endpoint`).
+- `reminder_settings`: one row per student (`event_minutes`, `deadline_minutes`, `deadline_eve`); no row = the defaults; null minutes = off.
+- `reminders`: one row per reminder sent or tried: `task_id`, `slot`, `anchor_at`, `send_at`, `state` (`sending`, `sent`, `failed`, `no_device`), `sent_at`, `push_status`, `opened_at`. **Unique on (`task_id`, `slot`, `anchor_at`)**: this is the claim that stops a second send.
+- `tasks` gains `alert_minutes` and `alert_off`.
+- RLS `user_id = app.user_id` on all three new tables. `pa_system` may read only ids, state and times: `tasks (id, user_id, state, start_at, due_at, alert_off)`, `push_subscriptions (user_id, disabled_at)`, `reminders (user_id, task_id, state, created_at, opened_at)`; never a title.
+- No message text anywhere. The notification text is built at send time from the task row.
 
-## Flow
+## Flow (as built)
 
-1. **Plan.** Whenever a task is created by confirmation, edited, or changes state, the tasks service (same transaction) cancels its `scheduled` reminder rows and plans new ones by the rules above. Pure function in `packages/domain` (`planReminders(task, now)`), unit-tested.
-2. **Find due.** A pg-boss cron job, every minute: the allowlisted `pa_system` query takes up to 200 rows with `state = 'scheduled' and send_at <= now()`, oldest first, `FOR UPDATE SKIP LOCKED`. This file is added to the boundary allowlist with its reason (ADR 0015).
-3. **Send.** For each row, under the owner's `UserScope`: re-read the task (still open, anchor unchanged, anchor still in the future, else `cancelled` / `expired`), load the student's active subscriptions (none → `skipped_no_device`), send to each with `TTL` = seconds until the anchor and `urgency: high`, record the result. 404 / 410 from the push service → that subscription gets `disabled_at` (the student removed the app or turned notifications off). Another error → one retry next minute, then `failed`.
-4. **Tap.** The payload carries `url: /?task=<task id>&r=<reminder id>`. The service worker focuses an open window and posts it the URL, or opens a new window at it. The app reads `task` and opens the Tasks tab with that task expanded; it reports `opened_at` with one `POST /api/reminders/<id>/opened`. If the task is no longer open, the Tasks tab opens with a short note 「这个任务已经完成或取消了」.
+**Changed from the draft:** nothing is planned ahead. The draft planned reminder rows on every task change and cancelled them on edits; the build instead computes, every minute, which reminder is due. An edited time or a closed task then needs no clean-up, which removes a class of bugs (stale reminders after an edit).
+
+1. **Find candidates.** A pg-boss job every minute. The allowlisted `pa_system` query (`modules/reminders/system-repo.ts`) lists open, not muted tasks whose start or deadline is in the next 8 days, of students with at least one device. Ids only.
+2. **Decide and claim.** Per student, under their own `UserScope`: read settings, the tasks and the reminders already sent; the pure domain function `dueReminder` (`packages/domain/src/reminders.ts`) returns the reminder due now, if any; insert its row (unique index; a second worker gets nothing).
+3. **Send** after the transaction commits, to each of the student's devices, `TTL` = seconds until the anchor, `urgency: high`. 404 / 410 → that device gets `disabled_at`. Any other refusal → the row is `failed`; **no retry** in round 1 (the draft had one retry; the claim row would need a second state for it).
+4. **Tap (B20).** The payload carries `url: /?task=<task id>&r=<reminder id>`. iOS ignores `navigate()` for a home-screen app, so the service worker posts the URL to the open app (or opens a new window at it), and the app itself opens the Tasks tab with that task expanded and highlighted, then reports `opened_at`. A task no longer open shows 「这个任务已经完成或取消了」.
 
 ## App changes
 
-- **Settings → 提醒** replaces the 提醒测试 card. One switch 「任务提醒」 for this device, the list of devices that receive reminders (label, last sent, remove), and one line with the current rule (e.g. 「活动前 15 分钟；截止前一晚 21:00 和截止前 2 小时」). A small 「发一条试试」 link keeps the old test (sends one now, using the stored subscription).
+- **Settings → 提醒** replaces the 提醒测试 card. One switch 「任务提醒」 for this device, the rule in force (「活动开始前 10 分钟；待办前一晚 21:00、截止前 2 小时」), the hint 「想改提醒时间，直接在对话里说」, the devices that receive reminders (label, last sent, remove), and 「发一条试试」 (one test notification now).
 - **Home-screen guide** (the step most students will fail at). The 提醒 section shows one of five states:
 
 | Where the student is | What we show |
@@ -116,7 +123,9 @@ The minutes or hours in the body are computed when sent, not when planned. The a
 | Permission denied | 「去 设置 → 通知 → 事务助理 打开」 |
 | Android, desktop, iOS older than 16.4 | 「这台设备暂时收不到提醒，请在任务页查看」 |
 
-- **First-value prompt:** after the student confirms their first task that has a time, the confirmation shows one line 「要在开始前提醒你吗？」 that leads to the guide. Shown once per device; never again after a dismiss.
+- **First-value prompt:** when the latest card in chat is a confirmed task with a time and this device gets no reminders, one line 「要在快到时间时提醒你吗？」 with 「开启提醒」 (opens Settings) and 「不用」. Once per device.
+- **Task detail:** a 「提醒」 row (默认, 准点, 提前 5 分钟 … 2 天, 不提醒) for the item's own alert.
+- **Day timeline:** events are blocks; tasks are one-line pills with a circle at their time (tap = done).
 - **Logout** removes this device's subscription first, so a shared phone does not show the previous student's tasks.
 
 ## Acceptance criteria
@@ -129,15 +138,15 @@ Each criterion is checked by an automated test (T) or on a device by the owner (
 - RR-02 (T) Confirming a deadline task due Friday 23:59 on Wednesday plans reminders Thursday 21:00 and Friday 21:59 (Q2 as proposed).
 - RR-03 (T) A slot in the past or under 5 min away is not planned; a task due in 30 min gets no reminder.
 - RR-04 (T) A task with no time gets no reminder rows.
-- RR-05 (T) Editing the time re-plans: old `scheduled` rows become `cancelled`, new ones match the new time. Rows already `sent` are kept.
-- RR-06 (T) Marking done, failed or cancelled cancels every `scheduled` row of that task. A proposal that is never confirmed has no rows.
+- RR-05 (T) After the time is edited, the reminder follows the new time and nothing is sent for the old one.
+- RR-06 (T) A task marked done, failed or cancelled gets no reminder. A proposal that is never confirmed gets none.
 
 **Sending**
 
 - RR-07 (T) A due reminder is sent exactly once, even with two workers running (row lock) and after a worker restart.
-- RR-08 (T) A reminder whose anchor has passed is marked `expired` and not sent.
+- RR-08 (T) A reminder whose anchor has passed is not sent.
 - RR-09 (T) The body states the task and the time in Chinese as in the table; minutes are computed at send time.
-- RR-10 (T) A 410 from the push service disables that subscription; the next reminder skips it. A student with no active subscription gets `skipped_no_device`, no error.
+- RR-10 (T) A 410 from the push service disables that subscription; the next reminder skips it. A student with no active device is not scanned at all, no error.
 - RR-11 (T) The worker never reads or sends another student's task: the send runs under the reminder owner's scope; a two-user test proves student B's subscription never receives A's task.
 - RR-12 (T) No model call happens anywhere in planning or sending.
 
@@ -157,7 +166,7 @@ Each criterion is checked by an automated test (T) or on a device by the owner (
 
 **Agent-adjusted timing and UI**
 
-- RR-24 (T) 「以后提前 20 分钟提醒我」 sets the student's event default to 20 min, re-plans upcoming event reminders, and the reply offers 撤销, which restores the old value.
+- RR-24 (T) 「以后提前 20 分钟提醒我」 sets the student's event default to 20 min; upcoming reminders follow it. **Changed in the build:** no 撤销 button; the reply says 「想改回来，说一声或在 设置 → 提醒 里改」 (a chat button needs a new card type; not worth it in round 1).
 - RR-25 (T) 「这个考试提前一天提醒我」 about a named task changes only that task's alert; other tasks keep the default.
 - RR-26 (T) The agent cannot set an alert on another student's task or outside 0 min to 7 days, and never changes task state through these tools.
 - RR-27 (T + D) The day timeline draws a deadline task as a one-line pill with a circle at its due time; tapping the circle marks it done. Events stay blocks.
@@ -172,7 +181,7 @@ Each criterion is checked by an automated test (T) or on a device by the owner (
 
 Timing settings by hand in a form (the agent does it by chat); snooze; repeat until done; reminders for follow-up questions (S5); sound choice; Focus-mode advice; Android; iCloud Calendar; ICS. Each is parked until a real student asks or the 11-19 review says so.
 
-## Build order and estimate (about one and a half working days)
+## Build order (built 2026-11-13 in one session)
 
 1. Migration + RLS + repo + domain `planReminders` with tests (RR-01–06, 13): 2 h.
 2. Worker cron, send, expiry, disable on 410, allowlist entry (RR-07–12, 15): 2 h.

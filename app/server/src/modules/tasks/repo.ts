@@ -111,6 +111,22 @@ export async function updateTask(
   return row;
 }
 
+export async function setTaskAlert(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+  set: { alertMinutes: number | null; alertOff: boolean },
+): Promise<TaskRow> {
+  const rows = await tx
+    .update(tasks)
+    .set(set)
+    .where(and(eq(tasks.userId, scope.userId), eq(tasks.id, id)))
+    .returning();
+  const row = rows[0];
+  if (!row) throw new Error('task update matched no row');
+  return row;
+}
+
 export async function insertTaskEvent(
   scope: UserScope,
   tx: Tx,

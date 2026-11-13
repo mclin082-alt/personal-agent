@@ -167,6 +167,7 @@ describe('agent runtime', () => {
         'propose_goal',
         'find_my_tasks',
         'get_weather',
+        'set_reminder',
         'web_search',
         'write_document',
       ]),

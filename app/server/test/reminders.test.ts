@@ -1,0 +1,304 @@
+import { sql } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { PushSend } from '../src/modules/push/index.ts';
+import { openTestDatabases, resetUserData, type TestDatabases, testConfig } from './db.ts';
+import { fakeLlm, toolCall } from './fake-llm.ts';
+import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
+
+/** Reminders by Web Push (ADR 0035, docs/design/reminders.md): RR-05 to RR-18 against PostgreSQL. */
+describe('reminders', () => {
+  let dbs: TestDatabases;
+  let stack: Awaited<ReturnType<typeof buildTestStack>>;
+  let app: FastifyInstance;
+  let a: TestUser;
+  let b: TestUser;
+  let clock: Date;
+  let pushes: { endpoint: string; payload: { title: string; body: string; url: string } }[];
+  let status: (endpoint: string) => number;
+  let llm: ReturnType<typeof fakeLlm>;
+
+  const sh = (iso: string) => new Date(`${iso}+08:00`);
+  const at = (iso: string) => {
+    clock = sh(iso);
+  };
+  const req = (
+    user: TestUser,
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    url: string,
+    payload?: object,
+  ) => app.inject({ method, url, headers: { cookie: user.cookie }, ...(payload ? { payload } : {}) });
+  const sub = (tag: string) => ({
+    subscription: {
+      endpoint: `https://web.push.apple.com/${tag}`,
+      keys: { p256dh: `p-${tag}`, auth: `a-${tag}` },
+    },
+    label: `iPhone ${tag}`,
+  });
+  const fields = (p: {
+    title: string;
+    dueAt: string;
+    startAt?: string | null;
+    location?: string | null;
+  }) => ({
+    fields: {
+      type: p.startAt ? 'attend' : 'submit',
+      title: p.title,
+      dueAt: sh(p.dueAt).toISOString(),
+      startAt: p.startAt ? sh(p.startAt).toISOString() : null,
+      location: p.location ?? null,
+      requirements: null,
+    },
+  });
+  const create = async (user: TestUser, p: Parameters<typeof fields>[0]) => {
+    const res = await req(user, 'POST', '/api/tasks', fields(p));
+    expect(res.statusCode).toBe(201);
+    return res.json() as { id: string };
+  };
+  const tick = () => stack.services.reminders.tick();
+
+  beforeAll(async () => {
+    dbs = await openTestDatabases();
+  });
+  beforeEach(async () => {
+    await resetUserData(dbs.owner);
+    pushes = [];
+    status = () => 201;
+    const send: PushSend = async (to, payload) => {
+      const code = status(to.endpoint);
+      if (code >= 300) throw Object.assign(new Error('refused'), { statusCode: code });
+      pushes.push({ endpoint: to.endpoint, payload: JSON.parse(payload) });
+      return { statusCode: code };
+    };
+    at('2026-11-13T10:00:00');
+    await app?.close();
+    llm = fakeLlm();
+    stack = await buildTestStack(dbs, {
+      llm: llm.client,
+      now: () => clock,
+      pushSend: send,
+      config: { ...testConfig, VAPID_PRIVATE_KEY: Buffer.alloc(32, 7).toString('base64url') },
+    });
+    app = stack.app;
+    a = await registerUser(app, dbs, 'alice');
+    b = await registerUser(app, dbs, 'bob');
+  });
+  afterAll(async () => {
+    await app.close();
+    await dbs.close();
+  });
+
+  it('subscribing shows the device and the rule; the switch off removes it (RR-16, RR-20)', async () => {
+    const before = (await req(a, 'GET', '/api/reminders')).json();
+    expect(before).toMatchObject({
+      devices: [],
+      rule: '活动开始前 10 分钟；待办前一晚 21:00、截止前 2 小时',
+    });
+    expect(before.publicKey).toEqual(expect.any(String));
+    const on = (await req(a, 'POST', '/api/reminders/subscribe', sub('a1'))).json();
+    expect(on.devices).toEqual([expect.objectContaining({ label: 'iPhone a1', lastSentAt: null })]);
+    // Bob sees none of Alice's devices.
+    expect((await req(b, 'GET', '/api/reminders')).json().devices).toEqual([]);
+    const off = (
+      await req(a, 'POST', '/api/reminders/unsubscribe', { endpoint: 'https://web.push.apple.com/a1' })
+    ).json();
+    expect(off.devices).toEqual([]);
+  });
+
+  it('RR-14 refuses an endpoint that is not a push service', async () => {
+    const bad = sub('x');
+    bad.subscription.endpoint = 'https://evil.example.com/x';
+    expect((await req(a, 'POST', '/api/reminders/subscribe', bad)).statusCode).toBe(400);
+  });
+
+  it('RR-21 shape: an event is reminded 10 min before, once, with the task and the time', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    const t = await create(a, {
+      title: '小组会议',
+      startAt: '2026-11-13T15:00:00',
+      dueAt: '2026-11-13T16:00:00',
+      location: '图书馆 A302',
+    });
+    at('2026-11-13T14:49:00');
+    await tick();
+    expect(pushes).toEqual([]);
+    at('2026-11-13T14:50:00');
+    expect(await tick()).toEqual({ sent: 1, failed: 0, noDevice: 0 });
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]?.payload).toMatchObject({
+      title: '小组会议',
+      body: '今天 下午 3:00 开始 · 还有 10 分钟 · 图书馆 A302',
+    });
+    expect(pushes[0]?.payload.url).toMatch(new RegExp(`^/\\?task=${t.id}&r=[0-9a-f-]+$`));
+    // RR-07: the next minutes send nothing more.
+    at('2026-11-13T14:51:00');
+    await tick();
+    await tick();
+    expect(pushes).toHaveLength(1);
+    const devices = (await req(a, 'GET', '/api/reminders')).json().devices;
+    expect(devices[0].lastSentAt).not.toBeNull();
+  });
+
+  it('RR-07 two workers ticking at once still send once', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    await create(a, { title: '交报告', dueAt: '2026-11-13T23:59:00' });
+    at('2026-11-13T21:59:00');
+    await Promise.all([tick(), tick(), tick()]);
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]?.payload.body).toBe('今天 晚上 11:59 截止 · 还有 2 小时');
+  });
+
+  it('RR-05 an edited time is reminded at the new time; RR-06 a done task is not', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    const moved = await create(a, {
+      title: '开会',
+      startAt: '2026-11-13T15:00:00',
+      dueAt: '2026-11-13T16:00:00',
+    });
+    const done = await create(a, { title: '交表', dueAt: '2026-11-13T23:59:00' });
+    at('2026-11-13T12:00:00');
+    expect(
+      (
+        await req(
+          a,
+          'PATCH',
+          `/api/tasks/${moved.id}`,
+          fields({ title: '开会', startAt: '2026-11-13T18:00:00', dueAt: '2026-11-13T19:00:00' }),
+        )
+      ).statusCode,
+    ).toBe(200);
+    expect((await req(a, 'POST', `/api/tasks/${done.id}/done`)).statusCode).toBe(200);
+    at('2026-11-13T14:50:00');
+    await tick();
+    expect(pushes).toEqual([]);
+    at('2026-11-13T17:50:00');
+    await tick();
+    at('2026-11-13T21:59:00');
+    await tick();
+    expect(pushes.map((p) => p.payload.title)).toEqual(['开会']);
+  });
+
+  it("RR-11 a student's reminder goes only to that student's devices", async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    await req(b, 'POST', '/api/reminders/subscribe', sub('b1'));
+    await create(a, { title: 'A 的会', startAt: '2026-11-13T15:00:00', dueAt: '2026-11-13T16:00:00' });
+    await create(b, { title: 'B 的会', startAt: '2026-11-13T15:00:00', dueAt: '2026-11-13T16:00:00' });
+    at('2026-11-13T14:50:00');
+    await tick();
+    expect(pushes.map((p) => [p.endpoint, p.payload.title]).sort()).toEqual([
+      ['https://web.push.apple.com/a1', 'A 的会'],
+      ['https://web.push.apple.com/b1', 'B 的会'],
+    ]);
+  });
+
+  it('RR-10 a gone device (410) is disabled; a student without devices is skipped', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('gone'));
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    status = (e) => (e.endsWith('/gone') ? 410 : 201);
+    await create(a, { title: '会', startAt: '2026-11-13T15:00:00', dueAt: '2026-11-13T16:00:00' });
+    at('2026-11-13T14:50:00');
+    expect(await tick()).toEqual({ sent: 1, failed: 0, noDevice: 0 });
+    expect(
+      (await req(a, 'GET', '/api/reminders')).json().devices.map((d: { label: string }) => d.label),
+    ).toEqual(['iPhone a1']);
+    // Bob has a task but no device: nothing is claimed for him.
+    await create(b, { title: 'B 会', startAt: '2026-11-13T16:00:00', dueAt: '2026-11-13T17:00:00' });
+    at('2026-11-13T15:50:00');
+    expect(await tick()).toEqual({ sent: 0, failed: 0, noDevice: 0 });
+  });
+
+  it('settings and an item alert change the timing; alert off stops it', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    const s = await req(a, 'PUT', '/api/reminders/settings', {
+      eventMinutes: 20,
+      deadlineMinutes: null,
+      deadlineEve: false,
+    });
+    expect(s.json().rule).toBe('活动开始前 20 分钟；待办不提醒');
+    const e = await create(a, { title: '会', startAt: '2026-11-13T15:00:00', dueAt: '2026-11-13T16:00:00' });
+    const d = await create(a, { title: '考试报名', dueAt: '2026-11-15T12:00:00' });
+    const muted = await create(a, {
+      title: '静音',
+      startAt: '2026-11-13T15:00:00',
+      dueAt: '2026-11-13T15:30:00',
+    });
+    const alert = await req(a, 'PUT', `/api/tasks/${d.id}/alert`, { alertMinutes: 1440, alertOff: false });
+    expect(alert.json()).toMatchObject({ alertMinutes: 1440, alertOff: false });
+    await req(a, 'PUT', `/api/tasks/${muted.id}/alert`, { alertMinutes: null, alertOff: true });
+    // Bob cannot touch Alice's task.
+    expect(
+      (await req(b, 'PUT', `/api/tasks/${e.id}/alert`, { alertMinutes: 5, alertOff: false })).statusCode,
+    ).toBe(404);
+    at('2026-11-13T14:40:00');
+    await tick();
+    at('2026-11-14T12:00:00');
+    await tick();
+    expect(pushes.map((p) => p.payload.title)).toEqual(['会', '考试报名']);
+  });
+
+  it('RR-18 opening records the tap once; the test notification reaches every device', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    await create(a, { title: '会', startAt: '2026-11-13T15:00:00', dueAt: '2026-11-13T16:00:00' });
+    at('2026-11-13T14:50:00');
+    await tick();
+    const rid = new URL(pushes[0]?.payload.url ?? '', 'https://x.test').searchParams.get('r') as string;
+    expect((await req(b, 'POST', `/api/reminders/${rid}/opened`)).statusCode).toBe(204);
+    expect((await req(a, 'POST', `/api/reminders/${rid}/opened`)).statusCode).toBe(204);
+    const rows = await dbs.owner.db.execute<{ opened_at: Date | null; state: string }>(
+      sql`select opened_at, state from reminders where id = ${rid}`,
+    );
+    expect(rows.rows[0]?.state).toBe('sent');
+    expect(rows.rows[0]?.opened_at).not.toBeNull();
+    const t = await req(a, 'POST', '/api/reminders/test');
+    expect(t.json()).toEqual({ sent: 1, failed: 0 });
+    expect((await req(b, 'POST', '/api/reminders/test')).statusCode).toBe(409);
+  });
+
+  it('RR-15 deleting the account removes its devices and reminders', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    await create(a, { title: '会', startAt: '2026-11-13T15:00:00', dueAt: '2026-11-13T16:00:00' });
+    at('2026-11-13T14:50:00');
+    await tick();
+    await dbs.owner.db.execute(sql`delete from users where id = ${a.id}`);
+    const left = await dbs.owner.db.execute<{ n: number }>(sql`
+      select (select count(*) from push_subscriptions)::int + (select count(*) from reminders)::int as n`);
+    expect(left.rows[0]?.n).toBe(0);
+  });
+
+  it('RR-24 to RR-26: the student changes the timing in chat; the reply says what changed', async () => {
+    const ask = async (user: TestUser, text: string) => {
+      await req(user, 'POST', '/api/messages', { text });
+      await stack.drain();
+      return (await req(user, 'GET', '/api/conversation')).json().messages.at(-1).text as string;
+    };
+    await req(a, 'POST', '/api/reminders/subscribe', sub('a1'));
+    const exam = await create(a, {
+      title: '高数考试',
+      startAt: '2026-11-20T09:00:00',
+      dueAt: '2026-11-20T11:00:00',
+    });
+    await create(b, { title: '高数考试', startAt: '2026-11-20T09:00:00', dueAt: '2026-11-20T11:00:00' });
+
+    llm.push(toolCall('set_reminder', { target: 'default', kind: 'event', minutes: 20 }));
+    expect(await ask(a, '以后提前 20 分钟提醒我')).toBe(
+      '好，提醒改为：活动开始前 20 分钟；待办前一晚 21:00、截止前 2 小时。\n想改回来，说一声或在 设置 → 提醒 里改。',
+    );
+    expect((await req(a, 'GET', '/api/reminders')).json().settings.eventMinutes).toBe(20);
+    // Bob's settings are untouched.
+    expect((await req(b, 'GET', '/api/reminders')).json().settings.eventMinutes).toBe(10);
+
+    llm.push(toolCall('set_reminder', { target: 'item', keyword: '高数考试', minutes: 1440 }));
+    expect(await ask(a, '考试提前一天提醒我')).toContain('好，「高数考试」会在开始前 1 天提醒你。');
+    const mine = (await req(a, 'GET', '/api/tasks')).json().tasks;
+    expect(mine.find((t: { id: string }) => t.id === exam.id)).toMatchObject({
+      alertMinutes: 1440,
+      state: 'planned',
+    });
+    const bobs = (await req(b, 'GET', '/api/tasks')).json().tasks;
+    expect(bobs[0]).toMatchObject({ alertMinutes: null });
+
+    // Without a device the reply says how to turn reminders on.
+    llm.push(toolCall('set_reminder', { target: 'default', off: true }));
+    expect(await ask(b, '别提醒我了')).toContain('这台设备还没开启提醒');
+  });
+});

@@ -35,9 +35,11 @@ export const SYSTEM_DB_ALLOWLIST: Readonly<Record<string, string>> = {
   [`${SERVER_SRC}/scripts/admin.ts`]: 'admin CLI: invite codes, reset links, usage report',
   [`${SERVER_SRC}/main-worker.ts`]: 'wiring: creates the pa_system pool for the budget breaker',
   [`${SERVER_SRC}/services.ts`]:
-    'wiring: hands the handle to the identity repo, the budget breaker and the channels system repo only',
+    'wiring: hands the handle to the identity repo, the budget breaker and the channels and reminders system repos only',
   [`${SERVER_SRC}/modules/channels/system-repo.ts`]:
     'worker receive loops: lists the ids of live WeChat connections across students (ADR 0031)',
+  [`${SERVER_SRC}/modules/reminders/system-repo.ts`]:
+    'reminder scan: which open tasks of which students may be due, ids and times only (ADR 0035)',
   [`${SERVER_SRC}/platform/owner-stats.ts`]:
     'admin stats: counts across students through id, status and time columns only (ADR 0033)',
   [`${SERVER_SRC}/platform/llm-budget.ts`]:

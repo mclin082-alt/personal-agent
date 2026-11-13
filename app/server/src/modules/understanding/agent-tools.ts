@@ -20,6 +20,7 @@ import type { AgentHost, AgentTool, ToolContext, ToolOutput } from '../agent/ind
 import type { Inbox } from '../inbox/index.ts';
 import type { Luckin } from '../luckin/index.ts';
 import type { Memory } from '../memory/index.ts';
+import type { Reminders } from '../reminders/index.ts';
 import type { Tasks } from '../tasks/index.ts';
 import type { Weather } from '../weather/index.ts';
 import type { WebSearch } from '../websearch/index.ts';
@@ -29,6 +30,7 @@ import {
   CHAT_TOOLS,
   LUCKIN_TOOL,
   parseToolsReply,
+  SET_REMINDER_PROMPT_LINE,
   type ToolsOutcome,
   WEB_SEARCH_TOOL,
   WRITE_DOCUMENT_TOOL,
@@ -50,6 +52,7 @@ Tools:
 - propose_goal: the student states a longer-term goal ("这个月增重 1 公斤", "12 月过六级", "每周跑步三次"). Break it into concrete, repeating actions with times, like a coach would. If you do not know when the student can do them (which days, what time), first ask one or two short questions in words; call the tool once the conversation gives enough to plan.
 - find_my_tasks: the student asks about their own tasks ("今天有什么事", "这周有什么要交的", "有没有过期的").
 - get_weather: the student asks about the weather. If they did not name a city, do not call the tool; ask which city.
+${SET_REMINDER_PROMPT_LINE} Its result is the reply already shown to the student; do not repeat it.
 
 Rules:
 - Facts about the student's tasks, the weather and the outside world come only from tool results. Copy dates, times, numbers and names exactly as a result gives them. Never state them from memory.
@@ -81,6 +84,7 @@ export interface ChatAgentHostOptions {
   readonly appDb: AppDb;
   readonly inbox: Inbox;
   readonly tasks: Tasks;
+  readonly reminders?: Pick<Reminders, 'applyChatRequest'> | null;
   readonly weather: Weather | null;
   readonly webSearch: WebSearch | null;
   readonly webSearchDailyLimit: number;
@@ -214,6 +218,20 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
     },
   };
 
+  // Not a card: the student asked in their own message, it changes only reminder timing for their
+  // own tasks, and the reply says how to change it back. Hence 'propose' (allowed only in a run the
+  // student started with a message), not an act that needs approval (ADR 0035).
+  const setReminder = (reminders: Pick<Reminders, 'applyChatRequest'>): AgentTool => ({
+    definition: definition('set_reminder'),
+    risk: 'propose',
+    async run(ctx, raw) {
+      const p = parsed('set_reminder', raw);
+      if (!p) return error(BAD_ARGS);
+      await o.inbox.reply(ctx.scope, await reminders.applyChatRequest(ctx.scope, p.args), null);
+      return ok('The reply is shown to the student. Do not repeat it.', SHOWN);
+    },
+  });
+
   const proposeGoal: AgentTool = {
     definition: definition('propose_goal'),
     risk: 'propose',
@@ -283,6 +301,7 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
   return {
     async toolset(scope: UserScope) {
       const tools = [proposeTask, proposeGoal, findMyTasks, getWeather];
+      if (o.reminders) tools.push(setReminder(o.reminders));
       let system = AGENT_SYSTEM_PROMPT;
       if (o.webSearch) {
         tools.push(webSearch(o.webSearch));

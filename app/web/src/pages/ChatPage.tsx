@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { fetchGoals } from '../api/goals.ts';
 import { fetchLuckinOrders } from '../api/luckin.ts';
+import { currentSubscription } from '../api/reminders.ts';
 import {
   confirmProposal,
   fetchConversation,
@@ -31,8 +32,11 @@ export function ChatPage({
   onChanged,
   draft,
   onDraftUsed,
+  openReminders,
 }: {
   onChanged: () => void;
+  /** Settings → 提醒, for the one-time prompt after the first confirmed task with a time. */
+  openReminders?: () => void;
   /** Text to put into the field, e.g. from a Goals category. */
   draft?: { text: string; at: number } | null;
   /** The draft is in the field; forget it so it does not come back next visit (B13). */
@@ -142,6 +146,7 @@ export function ChatPage({
             </Bubble>
           );
         })}
+        {openReminders && <ReminderNudge messages={messages} onOpen={openReminders} />}
         {waiting && <p className="muted small">正在识别…</p>}
         <div ref={endRef} />
       </div>
@@ -273,6 +278,63 @@ function ProposalCard({ p, act }: { p: ProposalView; act: (fn: () => Promise<unk
       ) : (
         <p className="muted small">{STATUS_TEXT[p.status]}</p>
       )}
+    </div>
+  );
+}
+
+const NUDGE_KEY = 'reminder-nudge-done';
+
+/**
+ * First-value prompt (ADR 0035 design): once the latest card is a confirmed task with a time, ask
+ * once per device whether to be reminded. Never again after a tap on either button, or when this
+ * device already gets reminders.
+ */
+function ReminderNudge({ messages, onOpen }: { messages: MessageView[]; onOpen: () => void }) {
+  const [show, setShow] = useState(false);
+  const last = messages.findLast((m) => m.proposal)?.proposal;
+  const timed =
+    !!last &&
+    (last.status === 'accepted' || last.status === 'edited') &&
+    !!(last.fields.dueAt || last.fields.startAt);
+  useEffect(() => {
+    if (!timed) return;
+    let done = false;
+    try {
+      done = localStorage.getItem(NUDGE_KEY) === '1';
+    } catch {
+      // Storage blocked: show it; it costs one line.
+    }
+    if (done) return;
+    void currentSubscription()
+      .then((sub) => setShow(sub === null))
+      .catch(() => setShow(true));
+  }, [timed]);
+  if (!show || !timed) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(NUDGE_KEY, '1');
+    } catch {
+      // ignore
+    }
+    setShow(false);
+  };
+  return (
+    <div className="proposal reminder-nudge">
+      <p className="small">要在快到时间时提醒你吗？</p>
+      <div className="row">
+        <button
+          type="button"
+          onClick={() => {
+            close();
+            onOpen();
+          }}
+        >
+          开启提醒
+        </button>
+        <button type="button" className="secondary" onClick={close}>
+          不用
+        </button>
+      </div>
     </div>
   );
 }

@@ -34,6 +34,17 @@ export interface OwnerStats {
     readonly modelErrors: number;
     readonly agentRunsFailed: number;
   };
+  /** Reminders (ADR 0035): devices now, and the last 7 days. */
+  readonly reminders: {
+    readonly studentsWithDevice: number;
+    readonly devices: number;
+    readonly sent7d: number;
+    readonly failed7d: number;
+    readonly noDevice7d: number;
+    readonly opened7d: number;
+    /** Tasks completed whose reminder was sent in the last 7 days. */
+    readonly completedAfter7d: number;
+  };
   readonly cost: {
     readonly todayFen: number;
     readonly monthFen: number;
@@ -127,6 +138,25 @@ export async function ownerStats(db: SystemDb, now: Date, accountLimit = 50): Pr
       coalesce(sum(output_tokens) filter (where at >= ${dayStart}), 0)::int as today_out
     from llm_usage where at >= least(${d7Start}::timestamptz, ${monthStart}::timestamptz)`);
 
+  const dev = await db.execute<{ students: number; devices: number }>(sql`
+    select count(distinct user_id)::int as students, count(*)::int as devices
+    from push_subscriptions where disabled_at is null`);
+  const rem = await db.execute<{
+    sent: number;
+    failed: number;
+    no_device: number;
+    opened: number;
+    completed_after: number;
+  }>(sql`
+    select count(*) filter (where r.state = 'sent')::int as sent,
+      count(*) filter (where r.state = 'failed')::int as failed,
+      count(*) filter (where r.state = 'no_device')::int as no_device,
+      count(*) filter (where r.opened_at is not null)::int as opened,
+      count(distinct r.task_id) filter (
+        where r.state = 'sent' and exists (select 1 from tasks t where t.id = r.task_id and t.state = 'completed')
+      )::int as completed_after
+    from reminders r where r.created_at >= ${d7Start}`);
+
   const people = await db.execute<{
     login_identifier: string;
     created_at: Date | string;
@@ -170,6 +200,15 @@ export async function ownerStats(db: SystemDb, now: Date, accountLimit = 50): Pr
       messagesLimited: int(m?.limited_7d),
       modelErrors: int(u?.errors_7d),
       agentRunsFailed: int(runs.rows[0]?.failed),
+    },
+    reminders: {
+      studentsWithDevice: int(dev.rows[0]?.students),
+      devices: int(dev.rows[0]?.devices),
+      sent7d: int(rem.rows[0]?.sent),
+      failed7d: int(rem.rows[0]?.failed),
+      noDevice7d: int(rem.rows[0]?.no_device),
+      opened7d: int(rem.rows[0]?.opened),
+      completedAfter7d: int(rem.rows[0]?.completed_after),
     },
     cost: {
       todayFen: Number(u?.today_fen ?? 0),
@@ -226,6 +265,13 @@ export function formatOwnerStats(
     `今天 ${s.active.today} 人，近 7 天 ${s.active.d7} 人`,
     `近 7 天：消息 ${f.messagesIn} → 任务卡 ${f.proposals} → 确认 ${f.confirmed}（拒绝 ${f.rejected}，未处理 ${f.pending}）`,
     `   新任务 ${f.tasksCreated}，标记完成 ${f.tasksCompleted}`,
+    ``,
+    `== 提醒 ==`,
+    `开了提醒的账号 ${s.reminders.studentsWithDevice}（设备 ${s.reminders.devices}）`,
+    `近 7 天：发出 ${s.reminders.sent7d}，被点开 ${s.reminders.opened7d}，提醒后完成的任务 ${s.reminders.completedAfter7d}`,
+    s.reminders.failed7d > 0
+      ? `!! 近 7 天发送失败 ${s.reminders.failed7d}（看 worker 日志）`
+      : 'OK 近 7 天没有发送失败',
     ``,
     `== 每个账号（最近活跃在前；只有数字，没有内容）==`,
     ['账号', '注册', '最后发消息', '7天消息', '进行中任务', '已完成'].join('\t'),

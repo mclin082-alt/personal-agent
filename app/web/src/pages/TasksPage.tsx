@@ -1,5 +1,5 @@
 import type { DashboardResponse, UsageResponse } from '@pa/domain';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarIcon, ListIcon } from '../Icons.tsx';
 import { CalendarPage } from './CalendarPage.tsx';
 import { DashboardPage } from './DashboardPage.tsx';
@@ -16,6 +16,7 @@ export function TasksPage({
   onChanged,
   openChat,
   startInChat,
+  focusTaskId = null,
 }: {
   dashboard: DashboardResponse | null;
   usage: UsageResponse | null;
@@ -24,8 +25,14 @@ export function TasksPage({
   openChat: () => void;
   /** Open chat with this text in the field (a goal category). */
   startInChat: (text: string) => void;
+  /** A task opened from a reminder (B20): the list view shows it expanded. */
+  focusTaskId?: string | null;
 }) {
   const [calendar, setCalendar] = useState(false);
+  // Switch to the list when a reminder opens a task.
+  useEffect(() => {
+    if (focusTaskId) setCalendar(false);
+  }, [focusTaskId]);
   return (
     <section>
       <div className="topbar">
@@ -44,7 +51,13 @@ export function TasksPage({
       ) : (
         <>
           <GoalsSection version={version} onChanged={onChanged} startInChat={startInChat} />
-          <DashboardPage data={dashboard} usage={usage} onChanged={onChanged} openChat={openChat} />
+          <DashboardPage
+            data={dashboard}
+            usage={usage}
+            onChanged={onChanged}
+            openChat={openChat}
+            focusTaskId={focusTaskId}
+          />
         </>
       )}
     </section>

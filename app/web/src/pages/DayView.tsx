@@ -1,10 +1,11 @@
 import { formatShanghai, shanghaiDate, type TaskView } from '@pa/domain';
 import { useEffect, useRef } from 'react';
+import { completeTask } from '../api/tasks.ts';
 import { BackIcon } from '../Icons.tsx';
 import { TaskRow } from './TaskRow.tsx';
 
 const HOUR = 56; // px per hour
-const BLOCK_MIN = 30; // a deadline has no start time: draw the 30 minutes before it
+const PILL_MIN = 15; // half the room a task pill takes on the timeline, in minutes
 const HOURS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -13,6 +14,9 @@ function minutesOfDay(iso: string): number {
   const d = new Date(new Date(iso).getTime() + 8 * 3600_000);
   return d.getUTCHours() * 60 + d.getUTCMinutes();
 }
+
+/** The minute a task (no start) is shown at: its deadline, or the time a goal habit is due. */
+const taskMinute = (t: TaskView) => minutesOfDay(t.dueAt as string);
 
 const hhmm = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
 
@@ -23,27 +27,25 @@ function layout(tasks: TaskView[]): Placed[] {
   const items = tasks
     .filter((t) => t.dueAt)
     .map((t) => {
-      const end = Math.max(minutesOfDay(t.dueAt as string), BLOCK_MIN);
-      // An appointment runs from its start (same day; one that began yesterday starts at 0:00).
-      const start = t.startAt
-        ? Math.min(
-            end - 15,
-            shanghaiDate(new Date(t.startAt)) === shanghaiDate(new Date(t.dueAt as string))
-              ? minutesOfDay(t.startAt)
-              : 0,
-          )
-        : end - BLOCK_MIN;
-      // A goal task without an end is something to do at that time: draw the half hour after it.
-      if (t.goalId && !t.startAt) {
-        const s = minutesOfDay(t.dueAt as string);
+      // A task (no start) is a pill centred on its time; it takes about half an hour of room.
+      if (!t.startAt) {
+        const at = minutesOfDay(t.dueAt as string);
         return {
           task: t,
-          start: Math.min(s, 24 * 60 - BLOCK_MIN),
-          end: Math.min(s + BLOCK_MIN, 24 * 60),
+          start: Math.max(0, at - PILL_MIN),
+          end: Math.min(24 * 60, at + PILL_MIN),
           col: 0,
           cols: 1,
         };
       }
+      const end = Math.max(minutesOfDay(t.dueAt as string), 15);
+      // An appointment runs from its start (same day; one that began yesterday starts at 0:00).
+      const start = Math.min(
+        end - 15,
+        shanghaiDate(new Date(t.startAt)) === shanghaiDate(new Date(t.dueAt as string))
+          ? minutesOfDay(t.startAt)
+          : 0,
+      );
       return { task: t, start: Math.max(0, start), end, col: 0, cols: 1 };
     })
     .sort((a, b) => a.start - b.start);
@@ -72,8 +74,9 @@ function tone(t: TaskView, now: Date): string {
 
 /**
  * One day, 0:00 to 24:00, top to bottom (docs/design/ui-muse-style.md). An appointment (startAt
- * set, ADR 0024) is drawn from start to end; a plain task as a block that ends at its deadline. Timetable classes will be
- * drawn here too once Memory stores them.
+ * set, ADR 0024) is drawn as a block from start to end; a task with only a deadline as a one-line
+ * pill with a circle at its time, like Apple's reminders (ADR 0035 design). Timetable classes will
+ * be drawn here too once Memory stores them.
  */
 export function DayView({
   date,
@@ -123,9 +126,7 @@ export function DayView({
           </button>
         </div>
       </div>
-      <p className="muted small day-note">
-        {y}年 · 日程按开始到结束画；只有截止时间的任务画在截止前 {BLOCK_MIN} 分钟。
-      </p>
+      <p className="muted small day-note">{y}年 · 日程按开始到结束画；待办画在截止时间，点圆圈就完成。</p>
 
       <div className="timeline" style={{ height: HOUR * 24 }}>
         {HOURS.map((h) => (
@@ -144,30 +145,54 @@ export function DayView({
             <span className="tl-now-dot" />
           </div>
         )}
-        {placed.map((p) => (
-          <div
-            key={p.task.id}
-            // Under 45 minutes there is no room for two lines: title and time share one (B08).
-            className={`tl-event ${tone(p.task, now)}${p.end - p.start < 45 ? ' short' : ''}`}
-            style={{
-              top: (p.start / 60) * HOUR + 1,
-              height: ((p.end - p.start) / 60) * HOUR - 2,
-              left: `calc(52px + (100% - 52px) * ${p.col / p.cols})`,
-              width: `calc((100% - 52px) / ${p.cols} - 3px)`,
-            }}
-          >
-            <span className="tl-title">{p.task.title}</span>
-            <span className="tl-time">
-              {p.task.startAt
-                ? `${hhmm(p.start)}–${hhmm(p.end)}`
-                : p.task.goalId
-                  ? hhmm(minutesOfDay(p.task.dueAt as string))
-                  : `截止 ${hhmm(p.end)}`}
-              {p.task.repeat ? ' ↻' : ''}
-              {p.task.location ? ` · ${p.task.location}` : ''}
-            </span>
-          </div>
-        ))}
+        {placed.map((p) =>
+          p.task.startAt ? (
+            <div
+              key={p.task.id}
+              // Under 45 minutes there is no room for two lines: title and time share one (B08).
+              className={`tl-event ${tone(p.task, now)}${p.end - p.start < 45 ? ' short' : ''}`}
+              style={{
+                top: (p.start / 60) * HOUR + 1,
+                height: ((p.end - p.start) / 60) * HOUR - 2,
+                left: `calc(52px + (100% - 52px) * ${p.col / p.cols})`,
+                width: `calc((100% - 52px) / ${p.cols} - 3px)`,
+              }}
+            >
+              <span className="tl-title">{p.task.title}</span>
+              <span className="tl-time">
+                {`${hhmm(p.start)}–${hhmm(p.end)}`}
+                {p.task.repeat ? ' ↻' : ''}
+                {p.task.location ? ` · ${p.task.location}` : ''}
+              </span>
+            </div>
+          ) : (
+            // A task is a one-line pill at its time, ticked in place; it never looks like an event.
+            <div
+              key={p.task.id}
+              className={`tl-task ${tone(p.task, now)}`}
+              style={{
+                top: (taskMinute(p.task) / 60) * HOUR - 12,
+                left: `calc(52px + (100% - 52px) * ${p.col / p.cols})`,
+                width: `calc((100% - 52px) / ${p.cols} - 3px)`,
+              }}
+            >
+              <button
+                type="button"
+                className="check"
+                aria-label={`完成 ${p.task.title}`}
+                aria-pressed={p.task.state === 'completed'}
+                disabled={p.task.state === 'completed'}
+                onClick={() => void act(() => completeTask(p.task.id))}
+              />
+              <span className="tl-title">{p.task.title}</span>
+              <span className="tl-time tl-task-time">
+                {p.task.goalId ? '' : '截止 '}
+                {hhmm(taskMinute(p.task))}
+                {p.task.repeat ? ' ↻' : ''}
+              </span>
+            </div>
+          ),
+        )}
       </div>
 
       <h3 className="cal-day-title">

@@ -112,6 +112,8 @@ const task = (over: Partial<TaskView>): TaskView => ({
   goalId: '00000000-0000-4000-8000-0000000000aa',
   repeat: '每天',
   state: 'planned',
+  alertMinutes: null,
+  alertOff: false,
   evidenceLevel: null,
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',

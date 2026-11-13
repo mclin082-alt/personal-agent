@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -230,6 +231,10 @@ export const tasks = pgTable(
     }).notNull(),
     evidenceLevel: text('evidence_level', { enum: ['verified', 'user_confirmed', 'unverified'] }),
     sourceMessageId: uuid('source_message_id').references(() => messages.id, { onDelete: 'set null' }),
+    /** This item's own reminder, minutes before (ADR 0035); null = the student's defaults. */
+    alertMinutes: integer('alert_minutes'),
+    /** No reminders for this item (ADR 0035). */
+    alertOff: boolean('alert_off').notNull().default(false),
     dedupeKey: text('dedupe_key').notNull(),
     open: text('open').generatedAlwaysAs(
       sql`case when state in ('planned', 'in_progress', 'follow_up') then 'open' else null end`,
@@ -471,4 +476,68 @@ export const artifacts = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('artifacts_user_created_idx').on(t.userId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------
+// Reminders (ADR 0035, docs/design/reminders.md). RLS in migration 0014.
+// ---------------------------------------------------------------------------
+
+/** One phone or tablet that receives reminders (a Web Push subscription). */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    /** e.g. "iPhone · iOS 18.1"; shown in Settings. */
+    label: text('label').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    lastSentAt: timestamp('last_sent_at', { withTimezone: true }),
+    /** Set when the push service says the subscription is gone (404 / 410). */
+    disabledAt: timestamp('disabled_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('push_subscriptions_user_endpoint_idx').on(t.userId, t.endpoint)],
+);
+
+/** The student's default timings; no row = DEFAULT_REMINDER_SETTINGS. Null minutes = off. */
+export const reminderSettings = pgTable('reminder_settings', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  eventMinutes: integer('event_minutes'),
+  deadlineMinutes: integer('deadline_minutes'),
+  deadlineEve: boolean('deadline_eve').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One row per reminder sent (or tried): the claim that stops a second send, and the record. */
+export const reminders = pgTable(
+  'reminders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    taskId: uuid('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    slot: text('slot', { enum: ['event_before', 'deadline_eve', 'deadline_soon', 'custom'] }).notNull(),
+    /** The start or deadline it pointed at; a new time gives a new row. */
+    anchorAt: timestamp('anchor_at', { withTimezone: true }).notNull(),
+    sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
+    state: text('state', { enum: ['sending', 'sent', 'failed', 'no_device'] }).notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    /** HTTP status of the best push answer (201 = accepted). */
+    pushStatus: integer('push_status'),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('reminders_task_slot_anchor_idx').on(t.taskId, t.slot, t.anchorAt),
+    index('reminders_user_created_idx').on(t.userId, t.createdAt),
+  ],
 );

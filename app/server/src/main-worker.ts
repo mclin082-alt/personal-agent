@@ -1,6 +1,7 @@
 import { registerAgentJobs } from './modules/agent/index.ts';
 import { registerChannelJobs, startChannelManager } from './modules/channels/index.ts';
 
+import { registerReminderJobs } from './modules/reminders/index.ts';
 import { registerSystemJobs } from './modules/system/index.ts';
 import { registerUnderstandingJobs } from './modules/understanding/index.ts';
 import { loadConfig } from './platform/config.ts';
@@ -16,7 +17,8 @@ const log = createLogger(config.LOG_LEVEL);
 // queue), so it still connects as the table owner; revisit before S7 deployment.
 const database = createAppDatabase(config.APP_DATABASE_URL);
 await assertRlsEnforced(database.db);
-// pa_system only for the global budget breaker (ADR 0014) and the list of live WeChat connections (ADR 0031).
+// pa_system only for the global budget breaker (ADR 0014), the list of live WeChat connections
+// (ADR 0031) and the reminder scan (ADR 0035).
 const systemDatabase = createSystemDatabase(config.SYSTEM_DATABASE_URL, { max: 2 });
 const jobs = await startJobs(config.DATABASE_URL);
 jobs.on('error', (err) => log.error({ err: { message: err.message } }, 'job queue error'));
@@ -29,6 +31,9 @@ if (services.agent) await registerAgentJobs(jobs, services.agent);
 await registerUnderstandingJobs(jobs, services.understanding);
 // WeChat (ADR 0031): reply delivery, and one receive loop per live connection.
 await registerChannelJobs(jobs, services.channels);
+// Reminders (ADR 0035): once a minute; off without VAPID_PRIVATE_KEY.
+await registerReminderJobs(jobs, services.reminders);
+if (!services.reminders.publicKey) log.warn('VAPID_PRIVATE_KEY not set: reminders are off');
 const channelManager = config.CHANNEL_CREDENTIAL_KEY
   ? startChannelManager({ channels: services.channels, systemRepo: services.channelsSystemRepo, log })
   : null;

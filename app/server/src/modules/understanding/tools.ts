@@ -10,6 +10,8 @@ import {
   orderLuckinArgsSchema,
   type ProposeGoalArgs,
   proposeGoalArgsSchema,
+  type SetReminderArgs,
+  setReminderArgsSchema,
   WEATHER_DAYS,
   type WeatherArgs,
   type WebSearchArgs,
@@ -28,6 +30,9 @@ import { parseJsonReply } from './prompt.ts';
  * fills in arguments. Nothing here changes data: `propose_task` ends in a card the student
  * confirms, and the other two are read-only.
  */
+/** Shared by the one-call chat and the agent (ADR 0035, design "The agent changes reminder timing"). */
+export const SET_REMINDER_PROMPT_LINE = `- set_reminder: the student wants to change WHEN they are reminded ("以后提前 20 分钟提醒我", "考试提前一天提醒我", "这个不用提醒了", "别提醒我了"). target "default" changes the rule for all events (kind "event": things with a start time, like classes and meetings) or all deadline tasks (kind "deadline"); leave kind null for both. target "item" changes one task, named by a short keyword from its title. minutes = how long before; off = true to stop reminders; neither = back to the default. Not for creating tasks.`;
+
 export const TOOLS_SYSTEM_PROMPT = `You are the assistant inside a task app for Chinese university students. The student types, speaks or forwards a message. Pick at most one tool, or answer in words.
 
 Tools:
@@ -35,10 +40,11 @@ Tools:
 - propose_goal: the student states a longer-term goal ("这个月增重 1 公斤", "12 月过六级", "每周跑步三次"). Break it into at most ${MAX_GOAL_ITEMS} concrete, repeating actions with times, like a coach would. If you do not know when the student can do them (which days, what time), first ask one or two short questions in words; call the tool once the recent conversation gives enough to plan. Use times the student gave; otherwise pick ordinary student times (07:30 morning, 21:00 evening). The student's stated availability is a hard limit, not a hint: put actions only on the days they can ("工作日" or "周一到周五" = weekdays 1–5, so never repeat daily and never use 6 or 7 when they rest at weekends), and when they give hours per day, plan blocks that add up to about that many hours on each of those days, not fewer and not more. Before calling the tool, check every item against what they said.
 - find_my_tasks: the student asks about their own tasks ("今天有什么事", "这周有什么要交的", "有没有过期的", "高数作业什么时候交").
 - get_weather: the student asks about the weather. If they did not name a city, do not call the tool; ask which city in one short Chinese sentence.
+${SET_REMINDER_PROMPT_LINE}
 
 Rules:
 - Never state a deadline, the student's tasks or the weather in your own words. Use the tools; the app shows their results.
-- For anything else (greetings, "你能做什么", chit-chat) answer in one or two short Chinese sentences. Say what you can do: turn notices into tasks, put appointments in the calendar, plan goals, look up their tasks, check the weather.
+- For anything else (greetings, "你能做什么", chit-chat) answer in one or two short Chinese sentences. Say what you can do: turn notices into tasks, put appointments in the calendar, remind them before each one, plan goals, look up their tasks, check the weather.
 - For propose_task: never invent information. If the message does not say it, use null and a low confidence. Resolve relative dates ("明天", "下周五", "今晚") against the message time given below, in Asia/Shanghai. If a date has no time, use 23:59 for deadlines and lower the due_at confidence to at most 0.7. For an appointment with a start and an end ("2 点到 2 点半", "下午 3 点开会一小时"), set start_at to the start and due_at to the end; otherwise start_at is null.
 - The recent conversation, if given, is context for understanding the new message. If the new message answers your questions about a goal, call propose_goal for that goal. Do not call a tool again for an earlier message that was already handled.
 - Do not copy pickup codes, verification codes, phone numbers, ID or student numbers into any field; write e.g. "取件码见原图" instead.
@@ -140,6 +146,31 @@ export const CHAT_TOOLS: readonly ToolDefinition[] = [
         keyword: { ...nullableString, description: 'only for kind=search' },
       },
       required: ['kind'],
+    },
+  },
+  {
+    name: 'set_reminder',
+    description:
+      "Change when the student is reminded: their default for events or deadlines, or one task's own reminder. Only timing; it never creates, completes or cancels a task.",
+    parameters: {
+      type: 'object',
+      properties: {
+        target: { type: 'string', enum: ['default', 'item'] },
+        kind: {
+          type: ['string', 'null'],
+          enum: ['event', 'deadline', null],
+          description: 'only for target=default',
+        },
+        keyword: { ...nullableString, description: 'only for target=item: a short part of the task title' },
+        minutes: {
+          type: ['integer', 'null'],
+          minimum: 0,
+          maximum: 10080,
+          description: 'minutes before the start or deadline (1 hour = 60, 1 day = 1440)',
+        },
+        off: { type: ['boolean', 'null'], description: 'true = no reminders' },
+      },
+      required: ['target'],
     },
   },
   {
@@ -270,6 +301,7 @@ export type ToolsOutcome =
   | { readonly kind: 'propose_goal'; readonly args: ProposeGoalArgs }
   | { readonly kind: 'find_my_tasks'; readonly args: FindMyTasksArgs }
   | { readonly kind: 'get_weather'; readonly args: WeatherArgs }
+  | { readonly kind: 'set_reminder'; readonly args: SetReminderArgs }
   | { readonly kind: 'order_luckin'; readonly args: OrderLuckinArgs }
   | { readonly kind: 'web_search'; readonly args: WebSearchArgs }
   | { readonly kind: 'write_document'; readonly args: WriteDocumentArgs }
@@ -389,6 +421,10 @@ export function parseToolsReply(res: LlmResponse): ToolsOutcome | null {
     case 'find_my_tasks': {
       const r = findMyTasksArgsSchema.safeParse(args);
       return r.success ? { kind: 'find_my_tasks', args: r.data } : null;
+    }
+    case 'set_reminder': {
+      const r = setReminderArgsSchema.safeParse(args);
+      return r.success ? { kind: 'set_reminder', args: r.data } : null;
     }
     case 'get_weather': {
       const r = weatherArgsSchema.safeParse(args);

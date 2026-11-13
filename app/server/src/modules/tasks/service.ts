@@ -50,6 +50,15 @@ export interface Tasks {
   list(scope: UserScope, openOnly: boolean): Promise<TaskView[]>;
   createManual(scope: UserScope, fields: TaskFields): Promise<TaskResult<TaskView>>;
   edit(scope: UserScope, taskId: string, fields: TaskFields): Promise<TaskResult<TaskView>>;
+  /**
+   * The item's own reminder (ADR 0035). Not a state change: it only says when to remind, so it
+   * does not go through the state machine. Open tasks only.
+   */
+  setAlert(
+    scope: UserScope,
+    taskId: string,
+    alert: { alertMinutes: number | null; alertOff: boolean },
+  ): Promise<TaskResult<TaskView>>;
   apply(
     scope: UserScope,
     taskId: string,
@@ -79,6 +88,8 @@ export function taskView(t: repo.TaskRow): TaskView {
     requirements: t.requirements,
     goalId: t.goalId,
     repeat: t.repeatLabel,
+    alertMinutes: t.alertMinutes,
+    alertOff: t.alertOff,
     state: t.state,
     evidenceLevel: t.evidenceLevel,
     createdAt: t.createdAt.toISOString(),
@@ -322,6 +333,15 @@ export function createTasks(opts: { appDb: AppDb; now?: () => Date }): Tasks {
           dedupeKey: key,
         });
         return taskView(updated);
+      });
+    },
+
+    async setAlert(scope, taskId, alert) {
+      return run(scope, async (tx) => {
+        const task = await repo.getTask(scope, tx, taskId, true);
+        if (!task) throw new Abort('not_found');
+        if (task.open === null) throw new Abort('invalid_transition');
+        return taskView(await repo.setTaskAlert(scope, tx, task.id, alert));
       });
     },
 

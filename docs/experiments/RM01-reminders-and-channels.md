@@ -91,3 +91,7 @@ Reactivated by the owner on 2026-11-13: the candidate bet is now "remember and r
 - **Not tested:** an iPhone (the same Web Push support as iPad from 16.4; expected to behave the same, not seen), the 5-minute test, sound (switched on; whether it played was not reported), Focus mode, Android.
 - **Disposition:** delivery by Web Push is good enough to build real reminders on, for iPhone and iPad students. Next: an ADR that ends "no reminders in the Web phase" (ADR 0016) for home-screen users, then the reminder feature.
 - **Owner's view, recorded:** a separate test before building the feature felt roundabout; the owner would rather test the real feature. Agent's reason at the time: if Apple delivery had failed, a day of reminder code would have been wasted. The test code (subscription, sending, service worker) carries over into the feature.
+
+#### 2026-11-13 · Carried into the feature
+
+- The test card was replaced by the real reminders (ADR 0035, [record](../delivery/reminders-r1.md)); its sending code, host allowlist and service worker carry over. Its one-off test lives on as 「发一条试试」 in Settings → 提醒. Part C's open points (iPhone, sound, Focus mode, exact delay) are now checked through the feature (RR-21).

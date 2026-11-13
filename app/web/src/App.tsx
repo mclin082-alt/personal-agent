@@ -1,6 +1,7 @@
 import type { DashboardResponse, MeResponse, UsageResponse } from '@pa/domain';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { fetchMe, logout } from './api/auth.ts';
+import { reportOpened, turnOff } from './api/reminders.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
 import { ChatIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } from './Icons.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
@@ -60,7 +61,11 @@ export function App() {
             <Home
               me={session.me}
               onLogout={() => {
-                logout().finally(refresh);
+                // This device stops getting the student's reminders first (RR-16, shared phones).
+                turnOff()
+                  .catch(() => undefined)
+                  .then(logout)
+                  .finally(refresh);
               }}
             />
           )}
@@ -72,6 +77,21 @@ export function App() {
 
 type Tab = 'chat' | 'tasks' | 'ideas' | 'libraries';
 
+/** What a tapped notification asks to open: `/?task=<id>&r=<reminder id>` or `/?open=reminders`. */
+interface OpenRequest {
+  readonly task: string | null;
+  readonly reminder: string | null;
+  readonly settings: boolean;
+}
+
+function openRequest(url: string): OpenRequest | null {
+  const q = new URL(url, window.location.origin).searchParams;
+  const task = q.get('task');
+  const settings = q.get('open') === 'reminders';
+  if (!task && !settings) return null;
+  return { task, reminder: q.get('r'), settings };
+}
+
 function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>('chat');
   const [settings, setSettings] = useState(false);
@@ -79,6 +99,28 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
   const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [version, setVersion] = useState(0);
   const [chatDraft, setChatDraft] = useState<{ text: string; at: number } | null>(null);
+  const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  // B20: a tapped reminder opens its task. Cold start: the address; app already open: a message
+  // from the service worker (push-sw.js).
+  useEffect(() => {
+    const open = (req: OpenRequest | null) => {
+      if (!req) return;
+      if (req.settings) setSettings(true);
+      if (req.task) {
+        setSettings(false);
+        setTab('tasks');
+        setFocusTaskId(req.task);
+      }
+      if (req.reminder) void reportOpened(req.reminder).catch(() => undefined);
+    };
+    open(openRequest(window.location.href));
+    if (window.location.search) history.replaceState(null, '', window.location.pathname);
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === 'open' && typeof e.data.url === 'string') open(openRequest(e.data.url));
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage);
+  }, []);
   const reload = useCallback(() => {
     setVersion((v) => v + 1);
     fetchDashboard()
@@ -127,6 +169,7 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
             version={version}
             onChanged={reload}
             openChat={() => setTab('chat')}
+            focusTaskId={focusTaskId}
             startInChat={(text) => {
               setChatDraft({ text, at: Date.now() });
               setTab('chat');
@@ -151,7 +194,12 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
           />
         )}
         {tab === 'chat' && (
-          <ChatPage onChanged={reload} draft={chatDraft} onDraftUsed={() => setChatDraft(null)} />
+          <ChatPage
+            onChanged={reload}
+            draft={chatDraft}
+            onDraftUsed={() => setChatDraft(null)}
+            openReminders={() => setSettings(true)}
+          />
         )}
       </div>
       <div className="tabbar" role="tablist">

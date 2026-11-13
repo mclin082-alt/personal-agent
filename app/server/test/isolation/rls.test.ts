@@ -76,6 +76,15 @@ describe('PostgreSQL row-level security', () => {
       await dbs.owner.db.execute(sql`
         insert into channel_connections (user_id, channel, status, external_account_ref, external_user_ref)
         values (${u}, 'wechat', 'active', ${`bot-${tag}`}, ${`wx-${tag}`})`);
+      await dbs.owner.db.execute(sql`
+        insert into push_subscriptions (user_id, endpoint, p256dh, auth, label)
+        values (${u}, ${`https://web.push.apple.com/${tag}`}, 'p', 'a', 'iPhone')`);
+      await dbs.owner.db.execute(sql`
+        insert into reminder_settings (user_id, event_minutes, deadline_minutes, deadline_eve)
+        values (${u}, 10, 120, true)`);
+      await dbs.owner.db.execute(sql`
+        insert into reminders (user_id, task_id, slot, anchor_at, send_at, state)
+        values (${u}, ${taskId}, 'deadline_soon', now(), now(), 'sent')`);
     }
     tables = await userTables(dbs.owner.db);
   });
@@ -97,6 +106,9 @@ describe('PostgreSQL row-level security', () => {
         'memories',
         'messages',
         'password_resets',
+        'push_subscriptions',
+        'reminder_settings',
+        'reminders',
         'sessions',
         'task_events',
         'task_proposals',

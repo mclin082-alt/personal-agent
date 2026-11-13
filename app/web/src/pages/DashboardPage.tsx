@@ -31,11 +31,14 @@ export function DashboardPage({
   usage,
   onChanged,
   openChat,
+  focusTaskId = null,
 }: {
   data: DashboardResponse | null;
   usage: UsageResponse | null;
   onChanged: () => void;
   openChat: () => void;
+  /** A task opened from a reminder (B20). */
+  focusTaskId?: string | null;
 }) {
   const [adding, setAdding] = useState(false);
   const [showDone, setShowDone] = useState(false);
@@ -103,6 +106,10 @@ export function DashboardPage({
         </div>
       )}
 
+      {focusTaskId && !SECTIONS.some((s) => data[s.key].some((t) => t.id === focusTaskId)) && (
+        <p className="muted small">这个任务已经完成或取消了。</p>
+      )}
+
       {total === 0 && waiting === 0 && (
         <p className="muted empty">没有待办。把收到的通知发到「对话」，确认后就会出现在这里。</p>
       )}
@@ -113,7 +120,7 @@ export function DashboardPage({
             <h2 className={`section-title ${s.tone}`}>{s.label}</h2>
             <ul className="list">
               {data[s.key].map((t) => (
-                <TaskRow key={t.id} task={t} now={now} act={act} />
+                <TaskRow key={t.id} task={t} now={now} act={act} focused={t.id === focusTaskId} />
               ))}
             </ul>
           </div>

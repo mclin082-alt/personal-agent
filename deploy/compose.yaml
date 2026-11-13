@@ -48,7 +48,7 @@ services:
       CHANNEL_CREDENTIAL_KEY: ${CHANNEL_CREDENTIAL_KEY:-}
       # Who may use WeChat: comma-separated user ids, or * for everyone. Empty = nobody (launch default).
       WECHAT_USER_IDS: ${WECHAT_USER_IDS:-}
-      # Web Push test (RM01 C): VAPID private key, 32 random bytes base64url; update.sh makes one. Empty = off.
+      # Task reminders by Web Push (ADR 0035): VAPID private key, 32 bytes base64url; update.sh makes one. Empty = off.
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       # Monthly model budget breaker in fen (ADR 0014). ¥300 for the first public batch; raise on purpose.
       LLM_MONTHLY_BUDGET_FEN: ${LLM_MONTHLY_BUDGET_FEN:-30000}

@@ -11,6 +11,7 @@ import {
   UNDERSTANDING_QUEUE,
 } from '../../src/modules/inbox/index.ts';
 import type { LuckinClient } from '../../src/modules/luckin/index.ts';
+import type { PushSend } from '../../src/modules/push/index.ts';
 import { handleUnderstandingJob } from '../../src/modules/understanding/index.ts';
 import type { Weather } from '../../src/modules/weather/index.ts';
 import type { WebSearch } from '../../src/modules/websearch/index.ts';
@@ -51,6 +52,8 @@ export interface TestStackOptions {
   readonly wechatClient?: WechatClient;
   /** Caps for one agent run (ADR 0028). */
   readonly runLimits?: RunLimits;
+  /** Recorder for Web Push sends (ADR 0035); with it, reminders are on. */
+  readonly pushSend?: PushSend;
 }
 
 export interface SentJob {
@@ -83,6 +86,7 @@ export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {
     wechatClient: o.wechatClient ?? offlineWechat,
     ...(o.now ? { now: o.now } : {}),
     ...(o.runLimits ? { runLimits: o.runLimits } : {}),
+    ...(o.pushSend ? { pushSend: o.pushSend } : {}),
   });
   const app = await buildApp({ config, db: o.db ?? dbs.app.db, services, ...(o.now ? { now: o.now } : {}) });
   /** Runs every queued understanding job and agent step, as the worker would. */
