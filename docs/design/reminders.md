@@ -22,7 +22,41 @@ We build neither a Calendar app nor a Reminders app. We build the step before bo
 
 Consequence for S5 (not built yet): the "Did you finish?" follow-up applies to tasks only, not to events.
 
+## Fields: what we keep from Apple Calendar and Reminders (added 2026-11-13, owner screenshots)
+
+Apple's event editor has: title, starts, ends, all-day, repeat, end repeat, location, invitees, calendar, alert, travel time, notes, URL. Apple's reminder editor has: title, notes, URL, date, time, urgent, repeat, end repeat, early reminder, list, tags, subtasks. **Rule: keep a field only if a notice can fill it or a reminder needs it.**
+
+| Field | Keep? | Ours |
+| --- | --- | --- |
+| Title | yes | `title` |
+| Start / end (event) · date + time (task) | yes | `start_at` / `due_at` |
+| Repeat | yes (exists) | `repeat_label` |
+| Location | yes (exists) | `location` |
+| Notes | yes (exists) | `requirements` |
+| **Alert** (event) · **Early reminder** (task) | **yes, new** | `alert_minutes` per item; empty = the student's default |
+| Done circle (tasks only) | yes (exists) | state `completed` |
+| **Source notice** | yes, ours only (Apple has none) | `source_message_id`, shown as 「原通知」 |
+| All-day, end repeat | later | date-only deadlines are 23:59 today |
+| Invitees, travel time, calendar / list, tags, subtasks, URL, urgent, flag | no | not from notices; adds typing |
+
+## UI: one timeline like Apple Calendar (added 2026-11-13, owner request)
+
+Apple draws both kinds on one day timeline: **events as blocks** from start to end, **tasks as one-line pills with a circle** at their time, tickable in place. Ours today draws a deadline task as a 30-minute block before the deadline, so it looks like an event. Change: tasks become pills with a circle (tap the circle = done); events stay blocks. Tapping either opens a detail panel with the kept fields above, including 「提醒」 (the alert). Round 1 builds the pill and the alert row; the rest of the panel already exists as the task form.
+
+## The agent changes reminder timing (added 2026-11-13, owner request)
+
+**Owner's rule: a good personal agent adjusts itself.** The defaults below are only a start; the student changes them by talking.
+
+- 「以后提前 20 分钟提醒我」 → the student's default for events becomes 20 min. Applied at once; the reply says so with an undo button: 「好，以后活动提前 20 分钟提醒你。[撤销]」 Upcoming reminders are re-planned.
+- 「这个考试提前一天提醒我」 → only that item's `alert_minutes` changes.
+- 「别提醒我了」 / 「这个不用提醒」 → reminders off for the student / for that item.
+- Two new agent tools: `set_reminder_default(kind, minutes | off)` and `set_task_alert(task_id, minutes | off)`. Both act only on the student's own data under their scope; the server checks the range (0 min to 7 days) and the task's owner.
+- Why no confirm card here, unlike a new task: it changes only when the student is reminded, never what the task is or whether it is done (the model still cannot change task state), and it is undone with one tap.
+- The Settings 提醒 section shows the current defaults, so the student can see what the agent changed.
+
 ## Owner decisions needed before code (Q1–Q5)
+
+**2026-11-13 owner answer:** the defaults are only a start; the agent must change them when the student asks (section above). Still needed: the two starting values (Q1, Q2).
 
 Agent proposal in **bold**; reply with a letter or your own rule.
 
@@ -121,6 +155,13 @@ Each criterion is checked by an automated test (T) or on a device by the owner (
 - RR-19 (D) Settings → 提醒 shows the right one of the five guide states in: WeChat's browser, iPhone Safari, the home-screen app before and after allowing, and an Android phone.
 - RR-20 (D) Turning the switch off on a device stops reminders to that device; turning it on again resumes them for upcoming tasks.
 
+**Agent-adjusted timing and UI**
+
+- RR-24 (T) 「以后提前 20 分钟提醒我」 sets the student's event default to 20 min, re-plans upcoming event reminders, and the reply offers 撤销, which restores the old value.
+- RR-25 (T) 「这个考试提前一天提醒我」 about a named task changes only that task's alert; other tasks keep the default.
+- RR-26 (T) The agent cannot set an alert on another student's task or outside 0 min to 7 days, and never changes task state through these tools.
+- RR-27 (T + D) The day timeline draws a deadline task as a one-line pill with a circle at its due time; tapping the circle marks it done. Events stay blocks.
+
 **Owner checks (release gate)**
 
 - RR-21 (D) On the owner's **iPhone**, locked, app closed: a task 「测试会议」 starting in 20 min produces one notification at start − 15 min (±1 min) reading 「测试会议 · 下午 x:xx 开始 · 还有 15 分钟」, and a tap opens that task.
@@ -129,13 +170,14 @@ Each criterion is checked by an automated test (T) or on a device by the owner (
 
 ## Not in round 1
 
-Per-task or per-student timing settings; snooze; repeat until done; reminders for follow-up questions (S5); sound choice; Focus-mode advice; Android; iCloud Calendar; ICS. Each is parked until a real student asks or the 11-19 review says so.
+Timing settings by hand in a form (the agent does it by chat); snooze; repeat until done; reminders for follow-up questions (S5); sound choice; Focus-mode advice; Android; iCloud Calendar; ICS. Each is parked until a real student asks or the 11-19 review says so.
 
-## Build order and estimate (about one working day)
+## Build order and estimate (about one and a half working days)
 
 1. Migration + RLS + repo + domain `planReminders` with tests (RR-01–06, 13): 2 h.
 2. Worker cron, send, expiry, disable on 410, allowlist entry (RR-07–12, 15): 2 h.
 3. Subscription API, Settings 提醒 section, guide states, logout cleanup (RR-14, 16, 19, 20): 2 h.
 4. Tap to task, opened report, first-value prompt (RR-17, 18): 1 h.
-5. Admin stats counts, data-notice line, PRD F07 text, delivery record (RR-22): 1 h.
-6. Owner iPhone check RR-21 after the next release.
+5. Agent tools for timing, task pill on the timeline, alert row (RR-24–27): 2 h.
+6. Admin stats counts, data-notice line, PRD F07 text, delivery record (RR-22): 1 h.
+7. Owner iPhone check RR-21 after the next release.
