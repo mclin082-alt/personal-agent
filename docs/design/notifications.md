@@ -47,9 +47,10 @@ Related: [RM01 part C](../experiments/RM01-reminders-and-channels.md) (delivery 
 | --- | --- |
 | `alert_minutes` null = per-kind default; `alert_off` separate | `alert_minutes` always set; null = off. Migration fills existing open items from the current rules (events 10, deadlines 120) |
 | `reminder_settings (event_minutes, deadline_minutes, deadline_eve)` | one column `default_alert_minutes` |
-| Deadlines: 21:00 the evening before **and** 2 h before (Q2) | **one alert per item**, default 10 min for both kinds. **Owner to confirm** (open question 1) |
+| Deadlines: 21:00 the evening before **and** 2 h before (Q2) | **one alert per item**, default 10 min for both kinds (agent's answer, see below; owner may change) |
 | Tools `propose_task` + `set_reminder` | one tool `write_items` (create and edit, one or many) |
-| Domain: `reminderSlots`, `planSetReminder` | `dueReminder` reads one field; `planSetReminder` deleted; card building shared with task proposals |
+| Domain: `reminderSlots`, `planSetReminder` | `dueReminder` reads one field; `planSetReminder` deleted; `write_items` rules in `packages/domain/src/write-items.ts` |
+| Skip any notification within 5 min after a confirm or edit | skip only one already past at the confirm or edit (owner report 21:35) |
 
 ### Answers taken while building (owner asked to build the same evening; change in one line if wanted)
 
