@@ -4,7 +4,7 @@
 
 中文摘要（已接受）：现在的规则按「定没定」分（没定放飞书，定了搬进 repo），所以同一件事两边都有，你记不住哪边放了什么。建议改成按「问题」分：**为什么做、给谁做 → 飞书（PM）；具体做什么、怎么做、做成没有 → repo（工程师）**，一件事永远只在一边。再加一个入口页，列出你必须知道的约 15 个标题。需要你回答文末 4 个问题，说 yes 后我才动飞书和 repo。
 
-Date: 2026-11-13. **Amended 2026-11-14:** §5 below replaces the Feishu section list of ADR 0027 §3. Status: **Accepted** (owner: "行, 做吧", 2026-11-13; all four recommendations taken: split as in §1, 小红书 files stay in the repo, competitor research stays in `research/`, the list of 8 repo titles as in §3). If accepted it replaces the content test of [ADR 0027](0027-feishu-and-repo-what-and-structure.md) §1 and §2; the three homes of [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) and the feedback tables of [ADR 0034](0034-feedback-and-competitors-in-feishu.md) stay.
+Date: 2026-11-13. **Amended 2026-11-14:** §5 and §6 below (§6 replaces §3 and §5 rule 1); replaces the Feishu section list of ADR 0027 §3. Status: **Accepted** (owner: "行, 做吧", 2026-11-13; all four recommendations taken: split as in §1, 小红书 files stay in the repo, competitor research stays in `research/`, the list of 8 repo titles as in §3). If accepted it replaces the content test of [ADR 0027](0027-feishu-and-repo-what-and-structure.md) §1 and §2; the three homes of [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) and the feedback tables of [ADR 0034](0034-feedback-and-competitors-in-feishu.md) stay.
 
 ## Context
 
@@ -206,3 +206,34 @@ All five build-list items done. The Feishu tree was read back and matches the pa
 - The Feishu home: only the summary and part 2 (Feishu) were replaced; part 1, part 3 and the older content below are as written. The link to "00 Repo" was dropped: that page no longer resolves.
 - Not done, left to the owner: the career reflection at the top of the "Today" page; "Busy people" has two status lines that disagree (Thinking, and replaced by Remember & Remind); "小红书第 1 帖" is not yet split into the user part (03) and the post data (05).
 - `pnpm check` not run (documents only).
+
+## 6. Amendment 2026-11-14 (later): the tree is the index; no landing pages
+
+中文摘要（已接受）：飞书左边的目录树就是索引，人和 agent 都按「Personal Agent → 分区 → 页面」直接找，不看介绍页。所以分区页只留一行问题（例如 What do we bet on, and why?），其余全删；首页只留当前押注和 repo 的 8 篇文档。你不需要做任何事。
+
+Owner, 2026-11-14: "I think of the topic, jump to Users, then to the page. I never read the landing page. It lags behind; the tree is always current." Asked whether the landing pages were for the agent: they were not needed by the agent either, which reads the tree through the API. Owner: delete them; keep the one-line question, because it is part of the design and does not go stale.
+
+### How to read Feishu (owner and agent)
+
+1. **Topic → section → page.** Open Personal Agent, pick the section by its question (Users, Market…), open the page. The sidebar tree is the index.
+2. **The agent reads the same way:** list the section's children with the wiki nodes API, then read the page it needs. It does not rely on any page that lists other pages.
+3. **Placement rules live in the repo only** (§5 table, AGENTS.md). The agent places new pages; the owner does not need them on Feishu.
+
+### What changes
+
+- **Section pages hold one line: their question.** No lists, links, rules or essays. The question never goes stale because it is the design, not a copy of the content.
+- **The Feishu home holds only what the tree cannot show:** the current bet in one line with its judgement date, and the 8 repo documents with their links (the repo is not in the Feishu tree). No list of Feishu pages, no rule paragraph, no summary. The owner's older notes below it stay as written.
+- **Replaces** §3 item 2 (live Feishu pages on the home) and §5 rule 1 (section page as a table of contents).
+- **The agent's wrap-up duty shrinks:** update the home only when the bet or one of the 8 repo documents changes. Moving or adding a Feishu page needs no index update.
+- Unchanged: the sections of §5, status lines, `Status: Empty` standing pages (they show gaps in the tree itself).
+
+### Build list
+
+1. Feishu: clear each of the 8 section pages to its one question line.
+2. Feishu home: remove the summary, the rule paragraph and part 2; keep the current bet and the 8 repo documents; keep the older notes.
+3. Repo: AGENTS.md (front door, structure, how to list a section); `project-map.md` §0 note; today's daily file.
+
+
+### Applied (§6) on 2026-11-14
+
+Done: the 8 section pages hold only their question; the home holds the current bet and the 8 repo documents, then the owner's older notes as written. `pnpm check` not run (documents only).
