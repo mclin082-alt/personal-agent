@@ -4,7 +4,7 @@
 
 ## 0. Front door: the repo documents the owner should know (ADR 0037, 2026-11-13)
 
-> Language note: this section is in English; sections 1 to 7 below are historical and in Chinese. Feishu Personal Agent home page holds the mirror of this list and the current bet; Feishu pages are found through the wiki tree (ADR 0037 §6): https://jcn6q1v5652h.feishu.cn/wiki/JDLAwuWGUi0hb9kO6NMcxi7mnxh
+> Language note: this section is in English; sections 1 to 7 below are historical and in Chinese. This list lives only here. Feishu pages are found through the wiki tree, not through an index (ADR 0037 §5); Feishu Personal Agent: https://jcn6q1v5652h.feishu.cn/wiki/JDLAwuWGUi0hb9kO6NMcxi7mnxh
 
 Why and for whom lives in Feishu; what exactly, how and is it proven lives here. These 8 are the ones to know; everything else is the agent's working set or archive.
 
