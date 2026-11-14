@@ -33,15 +33,43 @@ Decision: [ADR 0038](../decisions/0038-guest-trial-before-sign-up.md). Design: [
 | Every route without a session still answers 401, except the public list (now with `POST /api/auth/guest`) | Pass (isolation test) |
 | Screen check, iPhone 13 size, local copy with a scripted model: 开始试用 → 3 notices → 4th opens sign-up → sign-up → Tasks shows the 3 cards | Pass ([first page](guest-trial-landing.png), [trial bar](guest-trial-bar.png), [sign-up](guest-trial-signup.png)) |
 | `deploy/compose.yaml` renders with the new settings | Pass (`docker compose config`) |
-| Real model | **Not run**: no model key in this container. The trial does not change what the model sees, except that guests are not offered web search and documents. |
+| Chat regression set with the real model (`pnpm -F @pa/server replay:chat`) | **Pass**, 4/4, 2026-11-14 night |
 | Real iPhone; whether the home-screen app shares the browser's login | **Not run**: owner test below |
 
-## Owner test (after the update, about 10 minutes)
+## Owner acceptance (about 20 minutes)
 
-1. On the phone, open the site in Safari **in a private tab** (so you are not logged in). Expect 「先试试，不用注册」.
+**Step 0, the update (about 5 minutes).** The agent sends the package `pa-<date>-<commit>.tar.gz`. Upload it to the host's home folder (Workbench: file upload), then in the real shell:
+
+```bash
+~/personal-agent/deploy/update.sh
+```
+
+Expect the six numbered steps to end without a red line. Nothing in `deploy/.env` needs to change: the trial is on by default.
+
+**Steps 1 to 7, on the iPhone (about 10 minutes).**
+
+1. Open the site in Safari **in a private tab** (not logged in). Expect the title 「AI 助理」 and the card 「先试试，不用注册」.
 2. Tap 「开始试用」. Expect the bar 「试用中 · 还可以发 3 条」.
 3. Paste three notices one by one. Expect three cards and the bar counting down to 「试用次数用完了」.
-4. Send a fourth. Expect the sign-up page.
-5. Sign up with a test email. Expect the same chat with the three cards; confirm one.
-6. Add the site to the home screen, open it from there. **Note whether you are logged in or see the first page** (this decides whether notifications really need an account).
-7. Delete the test account afterwards: `pnpm admin delete-user <email> --yes`.
+4. Send a fourth. Expect the sign-up page (no 注册码 field).
+5. Sign up with a test email. Expect the same chat with the three cards; confirm one that is due within the hour.
+6. Add the site to the home screen and open it from there. **Note: logged in, or the first page?**
+7. Log in there if needed, turn on notifications in Settings → 提醒, and wait for the confirmed card's notification.
+
+**Step 8, on the host (1 minute):**
+
+```bash
+cd ~/personal-agent && docker compose -f deploy/compose.yaml --env-file deploy/.env exec api pnpm admin stats
+```
+
+Expect 「试用：开始 1 → 用完试用 1 → 注册 1」 in the 注册 section. Then delete the test account:
+
+```bash
+docker compose -f deploy/compose.yaml --env-file deploy/.env exec api pnpm admin delete-user <email> --yes
+```
+
+**Tell the agent:** pass or fail per step, and the answer to step 6. Steps 1 to 5 and 8 accept the trial; step 7 also closes post 03's iPhone blocker.
+
+## Owner acceptance results
+
+Not run yet.
