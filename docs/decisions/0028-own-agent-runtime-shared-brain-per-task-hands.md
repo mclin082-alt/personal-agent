@@ -5,7 +5,7 @@
 Date: 2026-11-10. Status: **Accepted** (owner, in chat, 2026-11-10: agreed to "shared brain, per-task hands", then "write the documents, then start to build").
 Supersedes: [ADR 0002 · independent runtime](0002-independent-runtime.md) decision 2 (LangGraph as the loop) and decision 4 (a VM per user as the first environment to test).
 Amends: [ADR 0018](0018-cloud-resident-agent-no-gui.md) decision 3 ("the form of the environment is open; N12 decides"): the form is now decided as below. ADR 0018 decisions 5 and 7 (no operating or submitting on third-party sites) are **not** changed by this ADR.
-Related: [research](../research/agent-runtimes-2026-11.md) · [design](../design/agent-runtime.md) · experiment [RT01](../experiments/RT01-agent-runtime-form-filling.md) · task N16.
+Related: [research](../research/agent-runtimes-2026-11.md) · [design](../design/agent/loop.md) · experiment [RT01](../experiments/RT01-agent-runtime-form-filling.md) · task N16.
 
 ## Context
 

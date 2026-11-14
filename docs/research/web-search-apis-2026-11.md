@@ -6,7 +6,7 @@
 
 **Decision (owner, same day):** no comparison; DeepSeek Search was built as the cheapest, to be replaced if answers are poor ([ADR 0025](../decisions/0025-web-search-via-deepseek.md)).
 
-Question: which search API should back the chat tool `web_search` ([chat-input](../design/chat-input.md#tools)) so a student can ask anything that needs live information? Checked 2026-11-09 by the agent. Prices change often; check the console before paying.
+Question: which search API should back the chat tool `web_search` ([chat-input](../design/features/chat.md)) so a student can ask anything that needs live information? Checked 2026-11-09 by the agent. Prices change often; check the console before paying.
 
 ## Candidates
 

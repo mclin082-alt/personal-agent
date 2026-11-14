@@ -2,7 +2,7 @@
 
 > Language: English (translated 2026-11-03 from the Chinese original).
 
-Task: first step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)). Basis: [ADR 0012](../decisions/0012-stage1-code-architecture.md).
+Task: first step of N04 ([Stage 1 architecture §12](../design/platform/architecture.md)). Basis: [ADR 0012](../decisions/0012-stage1-code-architecture.md).
 Status: **Local acceptance passed** (2026-11-03); actual container run and the first GitHub Actions run are unverified. See "Results" at the end.
 
 ## Goal
@@ -25,7 +25,7 @@ Not included: registration and login (S1), model calls (S2), any user data, clou
 | S0-4 | `api` process: `GET /api/healthz` returns 200 when the database is available and reports worker heartbeat status; returns 503 when the database is unavailable | Integration test + manual curl |
 | S0-5 | `worker` process: starts the job queue, runs a heartbeat job and writes it to the database; `api` can read the latest heartbeat | Integration test + manually running both processes |
 | S0-6 | `app/web`: the PWA builds (manifest and service worker generated), the home page shows system status, and the response shape is validated with the shared schema in `domain` | `pnpm --filter @pa/web build` |
-| S0-7 | The `domain` task state machine matches [design §4](../design/stage1-architecture.md#4-lifecycle-and-states): every legal transition, illegal transitions rejected, `model` is not a valid actor, terminal states produce no reminders | Unit tests |
+| S0-7 | The `domain` task state machine matches [design §4](../design/platform/architecture.md): every legal transition, illegal transitions rejected, `model` is not a valid actor, terminal states produce no reminders | Unit tests |
 | S0-8 | Log redaction: message text, passwords, credentials, tokens, cookies and similar fields never appear in log output | Unit test |
 | S0-9 | Module boundaries: a module may only import another module's `index.ts`; `platform` cannot import modules; `domain` does no IO | Boundary check script + its unit tests |
 | S0-10 | Configuration is validated by a schema at startup; if a required environment variable is missing the process refuses to start with a clear error | Unit test |

@@ -7,7 +7,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "check": "pnpm lint && pnpm typecheck && pnpm boundaries && pnpm test && pnpm test:update",
+    "check": "pnpm lint && pnpm typecheck && pnpm boundaries && pnpm docs:check && pnpm test && pnpm test:update",
+    "docs:check": "node scripts/docs-check/docs-check.mjs",
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "pnpm -r typecheck",

@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Checked: 2026-11-04. Scope: public usage, funding and cost data for Meta Muse and Today AI, and Qwen model pricing, used as inputs to our own cost model in [Stage 1 architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits) and [ADR 0014](../decisions/0014-model-usage-limits.md).
+Checked: 2026-11-04. Scope: public usage, funding and cost data for Meta Muse and Today AI, and Qwen model pricing, used as inputs to our own cost model in [Stage 1 architecture §15](../design/platform/architecture.md) and [ADR 0014](../decisions/0014-model-usage-limits.md).
 
 **Evidence boundary.** In this session, fetching the primary pages failed for several hosts (thenextweb.com, windowsreport.com, cryptobriefing.com, t.cj.sina.com.cn are outside the session's allowed network domains). The facts below come from web search result summaries, not from reading each article in full. Every row is therefore **to be verified** against the original page before it is used in a decision that depends on the exact number. Usage reports are not used to infer VM counts, hardware or Meta's real costs (same rule as [Muse architecture research](meta-muse-architecture.md)).
 
@@ -44,7 +44,7 @@ Our cost model therefore uses a range of **¥1–6 per million input tokens and 
 
 ## Muse order-of-magnitude (our estimate, not public data)
 
-Using the formula in [Stage 1 architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits), with every unknown as a wide guess:
+Using the formula in [Stage 1 architecture §15](../design/platform/architecture.md), with every unknown as a wide guess:
 
 | Item | Assumption | Per year |
 | --- | --- | --- |

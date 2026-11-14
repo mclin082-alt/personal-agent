@@ -3,7 +3,7 @@ import { type TaskView, taskViewSchema } from './api/tasks.ts';
 import { shanghaiDate, shanghaiWindows } from './time.ts';
 
 /**
- * Goals (docs/design/goals.md, ADR 0024). A goal is a folder of tasks: the model proposes a plan
+ * Goals (docs/design/features/goals.md, ADR 0024). A goal is a folder of tasks: the model proposes a plan
  * of up to five repeating items, the student confirms it, and the server turns the plan into
  * ordinary tasks with times, which then show in Calendar and Tasks and are ticked off as usual.
  * Progress is counted from those tasks; nothing is self-reported. The Web phase sends no

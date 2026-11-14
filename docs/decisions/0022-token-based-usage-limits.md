@@ -4,7 +4,7 @@
 
 Date: 2026-11-08. Status: **Accepted** (owner, 2026-11-08). **Limit values not set yet.** No code.
 Supersedes: decision 1 of [ADR 0014](0014-model-usage-limits.md) (caps counted in messages) and its alternative "caps in tokens or yuan shown to the student". ADR 0014 decisions 2–5 (per-call limits, monthly budget breaker, "a limit only pauses understanding", metering every call) stay in force.
-Related: [chat-input design](../design/chat-input.md), [Stage 1 architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits).
+Related: [chat-input design](../design/features/chat.md), [Stage 1 architecture §15](../design/platform/architecture.md).
 
 ## Decision
 
@@ -18,7 +18,7 @@ Related: [chat-input design](../design/chat-input.md), [Stage 1 architecture §1
 
 ## Context
 
-ADR 0014 counted messages, because "students cannot reason about tokens". On 2026-11-08 the owner asked for tokens instead: it is how the owner's own AI use is metered, and it fits the [chat-input design](../design/chat-input.md), where messages differ a lot in cost. A typed "今天有什么事" is a few hundred tokens; a notice with four screenshots is many thousands. A message count treats them the same, so it either blocks light use too early or lets heavy use through.
+ADR 0014 counted messages, because "students cannot reason about tokens". On 2026-11-08 the owner asked for tokens instead: it is how the owner's own AI use is metered, and it fits the [chat-input design](../design/features/chat.md), where messages differ a lot in cost. A typed "今天有什么事" is a few hundred tokens; a notice with four screenshots is many thousands. A message count treats them the same, so it either blocks light use too early or lets heavy use through.
 
 The percentage bar answers ADR 0014's concern: the student never sees a token, only how much of today is used.
 

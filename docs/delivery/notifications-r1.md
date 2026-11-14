@@ -4,7 +4,7 @@
 
 中文摘要：任务通知第一轮已上线并验收通过（2026-11-13 晚，iPad）：测试会议 21:05 开始，通知 20:55 准时到锁屏，点开直接打开该任务，圆圈可勾选完成。**待办：** 锁屏只显示「Notification」没有任务名（疑似 iPad 对本 App 的预览设置），还没在 iPhone 上试。
 
-Date: 2026-11-13. Design and acceptance criteria: [notifications design](../design/notifications.md). Decision: [ADR 0035](../decisions/0035-web-push-notifications-for-home-screen-app.md).
+Date: 2026-11-13. Design and acceptance criteria: [notifications design](../design/features/notifications.md). Decision: [ADR 0035](../decisions/0035-web-push-notifications-for-home-screen-app.md).
 
 ## State
 

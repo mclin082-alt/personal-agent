@@ -4,7 +4,7 @@
 
 中文摘要：提醒时间改成每个事项的普通字段（默认提前 10 分钟，活动和待办一样），对话里只有一个写工具 `write_items`（新建或修改，一条或多条）。新建仍要学生点确认；学生在对话里要求的修改直接生效，回复逐条列出“旧 → 新”。**需要你做的：** 如果你希望修改也要点确认，或待办要恢复“前一晚 21:00”提醒，说一声即可。
 
-Date: 2026-11-13. Status: **Accepted** (owner: "按我刚才说的修改设计"、"做好了晚上打包给我"; the two details marked "agent's answer" were decided by the agent to build the same evening and are open to change). Partly supersedes [ADR 0035](0035-web-push-notifications-for-home-screen-app.md) decisions 2 and 3, and rule 1 of the [chat-input design](../design/chat-input.md) ("tools that change data only make a card") for edits. Related: [design · notifications, round 2](../design/notifications.md) · [record](../delivery/notifications-r2.md).
+Date: 2026-11-13. Status: **Accepted** (owner: "按我刚才说的修改设计"、"做好了晚上打包给我"; the two details marked "agent's answer" were decided by the agent to build the same evening and are open to change). Partly supersedes [ADR 0035](0035-web-push-notifications-for-home-screen-app.md) decisions 2 and 3, and rule 1 of the [chat-input design](../design/features/chat.md) ("tools that change data only make a card") for edits. Related: [design · notifications, round 2](../design/features/notifications.md) · [record](../delivery/notifications-r2.md).
 
 ## Context
 

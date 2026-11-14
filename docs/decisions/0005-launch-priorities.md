@@ -22,7 +22,7 @@
 
 ## Evidence
 
-本轮用户确认规模 / 体验取舍；[PRD](../product/archive/prd-v0.1.md)、[M1](../delivery/runtime-m1.md)、[VM01](../delivery/personal-vm-vm01.md)、[R01 ledger](../experiments/R01-connection.md)提供现有需求及证据边界。本轮未执行运行实验。
+本轮用户确认规模 / 体验取舍；[PRD](../product/prd-v0.1.md)、[M1](../delivery/runtime-m1.md)、[VM01](../delivery/personal-vm-vm01.md)、[R01 ledger](../experiments/R01-connection.md)提供现有需求及证据边界。本轮未执行运行实验。
 
 ## Consequences / Revisit
 

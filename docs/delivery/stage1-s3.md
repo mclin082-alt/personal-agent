@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Task: fourth step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)). Requirements: PRD F02, F04, F11. Decisions: [ADR 0017](../decisions/0017-s3-upload-file-types.md) (file types, recorded at the start of S3), [ADR 0014](../decisions/0014-model-usage-limits.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
+Task: fourth step of N04 ([Stage 1 architecture §12](../design/platform/architecture.md)). Requirements: PRD F02, F04, F11. Decisions: [ADR 0017](../decisions/0017-s3-upload-file-types.md) (file types, recorded at the start of S3), [ADR 0014](../decisions/0014-model-usage-limits.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
 Status: **Local acceptance passed with a scripted model and a local mock model server** (2026-11-04). **Update (N09, 2026-11-04):** `pnpm eval` ran against real models from the owner's Codespace: screenshots 4/4, scanned PDFs 2/2, text PDFs 2/2 with `qwen3.8-omni-flash`, on invented clean samples ([N09](stage1-n09.md)). Accuracy on real screenshots and real PDFs is still unknown. First CI run and container run also unverified.
 
 ## Goal

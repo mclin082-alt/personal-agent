@@ -78,4 +78,4 @@ Sources checked 2026-11-05: nanoMuse README, `docs/architecture.md`, `docs/every
 ## D. What this shows
 
 - No candidate gives us, as code we could own, a per-user cloud environment that wakes on a schedule while the user is away (K6 + K2). The ones that have K6 rent it from a service (Volcano Ark, Maritime); the ones with the best agent behaviour (nanoMuse) run on the user's device.
-- The layer that is missing everywhere is the platform that creates, sleeps, wakes, upgrades and recovers many per-user environments. See the four layers in [system-architecture](../design/archive/system-architecture.md#direction-update-2026-11-05-adr-0018).
+- The layer that is missing everywhere is the platform that creates, sleeps, wakes, upgrades and recovers many per-user environments. See the four layers in [system-architecture](../design/platform/system-architecture.md#direction-update-2026-11-05-adr-0018).

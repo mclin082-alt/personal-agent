@@ -108,7 +108,7 @@ function MemoryFiles() {
   );
 }
 
-/** Settings (docs/design/ui-muse-style.md): Memory, Connectors, Notifications, Account. */
+/** Settings (docs/design/features/ui.md): Memory, Connectors, Notifications, Account. */
 export function SettingsPage({
   me,
   onBack,

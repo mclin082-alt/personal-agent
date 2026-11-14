@@ -4,7 +4,7 @@
 
 Date: 2026-11-04. Status: **Accepted** (user decision 2026-11-04, given with the S3 build request).
 Numbering: written as 0016 and renumbered to 0017 on 2026-11-04, because ADR 0016 (Web phase without reminders) was written the same day on a parallel branch.
-Related: [PRD v0.2](../product/prd-v0.2.md) F02, F04, F11, F13; [ADR 0014](0014-model-usage-limits.md); [Stage 1 architecture §5, §7](../design/stage1-architecture.md); [S3 record](../delivery/stage1-s3.md).
+Related: [PRD v0.2](../product/prd-v0.2.md) F02, F04, F11, F13; [ADR 0014](0014-model-usage-limits.md); [Stage 1 architecture §5, §7](../design/platform/architecture.md); [S3 record](../delivery/stage1-s3.md).
 
 ## Context
 

@@ -1,5 +1,5 @@
 /**
- * Ideas tab (docs/design/ui-muse-style.md): one-off things the assistant can do today. Goals live
+ * Ideas tab (docs/design/features/ui.md): one-off things the assistant can do today. Goals live
  * in Tasks (B05) and are not repeated here; features that do not exist yet (scheduled reports,
  * proactive suggestions) are not shown at all (owner, 2026-11-12). Libraries is in LibrariesPage.tsx.
  */

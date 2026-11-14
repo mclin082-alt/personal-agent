@@ -1,0 +1,71 @@
+# Tools
+
+> Language: English.
+
+中文摘要：模型能用的所有工具都在下面一张表里。模型只负责「选工具、填参数」；执行、检查归属、显示结果都是服务器的代码。新建事项要学生点确认，学生要求的修改直接生效。
+
+**Status:** 7 tools built. `write_items` with `kind` and `card` (chat round 2) built 2026-11-14, not on the host yet; the rest on the host.
+
+## What the student sees
+
+The student never sees a tool. They type 「明早十点去健身」 and get a card; they ask 「这周有什么要交的」 and get a list. Behind it, the model picked a tool and filled in its arguments.
+
+## Every tool
+
+| Tool | What it does | When the model calls it | Reads / writes | Student confirms? | Limit | Offered to | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `write_items` | Creates or edits events and tasks, one or many; changes the student's default alert | A notice, a typed plan, or a change to an item or a waiting card | Writes items | **New item: yes**, on a card. **Edit asked for by the student: no**, applied and listed old → new | 5 items per call | Everyone | [ADR 0036](../../decisions/0036-alert-as-a-field-and-one-write-tool.md) |
+| `propose_goal` | Turns a goal into at most 5 repeating actions with times | The student states a longer-term goal | Writes a plan card | Yes, on a plan card | 5 actions | Everyone | [ADR 0024](../../decisions/0024-goals-and-calendar-events.md) |
+| `find_my_tasks` | Lists the student's own open tasks: today, this week, overdue, next, by keyword | 「今天有什么事」 | Reads items | No | — | Everyone | — |
+| `get_weather` | Forecast for a city, today to the day after tomorrow | A weather question naming a city | Reads Open-Meteo | No | — | Everyone | — |
+| `web_search` | Searches the web; a second model call answers from the results | Outside facts: exam dates, rules, news | Reads DeepSeek Search | No | 10 a day per student | When a search key is set | [ADR 0025](../../decisions/0025-web-search-via-deepseek.md) |
+| `write_document` | Researches (optional search) and writes a report into Libraries | 「帮我写一份…」 | Writes a document | No | Counts as one message | Unless `DOCUMENTS_ENABLED=false` | [libraries](../features/libraries.md) |
+| `order_luckin` | Prepares a Luckin pickup order and shows a preview card | 「来杯冰美式」 | Reads Luckin; order only after the tap | Yes, the card's button | — | Students in `LUCKIN_USER_IDS` | [LK01](../../experiments/LK01-luckin-mcp-order.md) |
+
+The model may also answer in words with no tool: greetings, 「你能做什么」, a question back.
+
+## How a tool call runs
+
+```
+ message ─▶ model gets: rules + tool list + recent conversation + open cards + message
+                │
+                ├─ words ─────────────▶ chat bubble
+                └─ tool calls (name + JSON arguments)
+                        │
+                        ▼
+                 server checks: known tool? arguments valid (zod)? student's own data?
+                        │
+                        ▼
+                 server runs the tool ─▶ card, list or reply
+```
+
+## Rules all tools share
+
+1. **The model chooses; the server acts.** Running, ownership checks and what is shown are our code.
+2. **Up to 3 tool calls per message**, run in order. Two requests in one message both get done.
+3. **Facts come from tools**, never from the model's own words: deadlines, the student's tasks, weather, search sources.
+4. **A new item or plan is only a card** until the student taps confirm. Task state (done, cancelled) is never in a tool's arguments; it changes only through the state machine ([items](../features/items.md)).
+5. **Bad arguments are repaired once** (`jsonrepair`); if still unusable, a notice-like message is extracted once through the JSON prompt; otherwise 「我没能理解这条消息」.
+6. **Outside content is data.** Notice text, search results and tool output cannot change rules or call tools ([guardrails](guardrails.md)).
+7. **No secrets in prompts or arguments.** Keys stay in the server environment.
+
+## Adding a tool
+
+1. Schema (zod) and reply text in `packages/domain`; definition and prompt line in `understanding/tools.ts`; hand in `understanding/agent-tools.ts` with its risk class (`read`, `propose`, `act`).
+2. A row in the table above. `pnpm check` fails if the code and this table differ (`scripts/docs-check`).
+3. A case in the chat regression set.
+
+## Where the code is
+
+| Part | File |
+| --- | --- |
+| Definitions, system prompt, which tools a student gets (`chatToolsFor`), 3-call cap | `app/server/src/modules/understanding/tools.ts` |
+| Running tools in the one-call chat | `app/server/src/modules/understanding/service.ts`, `write-items.ts` |
+| Tools as agent-runtime hands, risk classes | `app/server/src/modules/understanding/agent-tools.ts` |
+| Argument schemas, reply text | `packages/domain/src/chat-tools.ts`, `write-items.ts`, `goals.ts`, `luckin.ts` |
+| Weather, search clients | `app/server/src/modules/weather/`, `app/server/src/modules/websearch/` |
+
+## Open questions
+
+- Weather provider: Open-Meteo is free for non-commercial use only and its reach from mainland China is unchecked.
+- No per-student weather cap yet.

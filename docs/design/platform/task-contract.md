@@ -1,4 +1,4 @@
-> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+Status: Replaced → [loop.md](../agent/loop.md) and [items.md](../features/items.md) (2026-11-14). The L01 task contract, kept as written.
 
 # Task contract · L01
 

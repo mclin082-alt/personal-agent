@@ -3,9 +3,9 @@
 > Language: English. 中文摘要：**这是一个提议，还没有决定。** 你建议现在建 runtime、用填表做练习场；本文件只写了每一级的成功条件、停止条件和投入上限，没有执行。2026-11-10 你说先做技术调研和架构设计，文档以后再说，所以本文件暂停在这里。
 
 Task: [N16](../delivery/implementation-plan.md). Opened 2026-11-10 from the owner's suggestion in chat (**not a decision**; the agent first recorded it as one, corrected the same day). Status: **proposal, on hold until the runtime design is agreed; not run**. Route disposition: candidate.
-Related: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) (decisions 5 and 7 forbid operating and submitting on third-party sites), [ADR 0002](../decisions/0002-independent-runtime.md) and [M0](M0-runtime.md) (an earlier multi-step loop, on the old LibreChat base), [PE01](PE01-per-user-environment.md) (per-user environment), [chat-input design](../design/chat-input.md) (today's single tool call).
+Related: [ADR 0018](../decisions/0018-cloud-resident-agent-no-gui.md) (decisions 5 and 7 forbid operating and submitting on third-party sites), [ADR 0002](../decisions/0002-independent-runtime.md) and [M0](M0-runtime.md) (an earlier multi-step loop, on the old LibreChat base), [PE01](PE01-per-user-environment.md) (per-user environment), [chat-input design](../design/features/chat.md) (today's single tool call).
 
-> **Update 2026-11-10 (later the same day):** the owner accepted the runtime design ([ADR 0028](../decisions/0028-own-agent-runtime-shared-brain-per-task-hands.md), [design](../design/agent-runtime.md)). The loop is build step 1 and is tracked in N16, not here. This ladder now tests **build step 2, the browser hand**; it has not started, and its effort limit is still to be set by the owner.
+> **Update 2026-11-10 (later the same day):** the owner accepted the runtime design ([ADR 0028](../decisions/0028-own-agent-runtime-shared-brain-per-task-hands.md), [design](../design/agent/loop.md)). The loop is build step 1 and is tracked in N16, not here. This ladder now tests **build step 2, the browser hand**; it has not started, and its effort limit is still to be set by the owner.
 
 ## Why now (owner's argument, 2026-11-10; advice, not a decision)
 

@@ -39,7 +39,7 @@ import { applyWriteItems } from './write-items.ts';
 
 /**
  * The chat's tools as hands of the agent runtime (ADR 0028), and what the student is told when a
- * run ends. Same rules as the one-call chat (docs/design/chat-input.md): a tool that changes data
+ * run ends. Same rules as the one-call chat (docs/design/agent/tools.md): a tool that changes data
  * only shows a card the student confirms. The difference: results go back to the model, which
  * may call more tools and writes the final answer from them.
  */

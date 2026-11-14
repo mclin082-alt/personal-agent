@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Task: second step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)). Requirements: PRD F01, F12 (invite part). Decisions: [ADR 0013](../decisions/0013-pilot-invite-and-login.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
+Task: second step of N04 ([Stage 1 architecture §12](../design/platform/architecture.md)). Requirements: PRD F01, F12 (invite part). Decisions: [ADR 0013](../decisions/0013-pilot-invite-and-login.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
 Status: **Local acceptance passed** (2026-11-04). First GitHub Actions run and container run are unverified. See "Results".
 
 ## Goal

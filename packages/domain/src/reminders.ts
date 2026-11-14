@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Notification rules (ADR 0035, docs/design/notifications.md). Pure: the worker asks every minute
+ * Notification rules (ADR 0035, docs/design/features/notifications.md). Pure: the worker asks every minute
  * whether an item's notification is due, and sends it once. Nothing is planned ahead, so an
  * edited time or a closed task needs no clean-up: the next check simply sees the new task.
  * An event (has a start) is notified before its start; a task with only a deadline before it.

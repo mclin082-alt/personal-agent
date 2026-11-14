@@ -2,7 +2,7 @@
 
 状态：进行中。
 更新：2026-10-25。
-目标：找到满足 [PRD P02](../product/archive/prd-v0.1.md#功能需求与验收) 的首次连接路线，使朋友可用自己的账号独立连接，不接触 Token 或配置。
+目标：找到满足 [PRD P02](../product/prd-v0.1.md#功能需求与验收) 的首次连接路线，使朋友可用自己的账号独立连接，不接触 Token 或配置。
 Delivery task：[Implementation Plan R01](../delivery/implementation-plan.md#工作清单)。验收运行：[Validation Log](../delivery/validation-log.md)。
 
 本文件保留 R01 的假设、尝试、失败和路线处置。R01 是否完成由 PRD 验收条件与 Validation Log 证据决定。

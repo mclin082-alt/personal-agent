@@ -479,7 +479,7 @@ export const artifacts = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Reminders (ADR 0035, docs/design/notifications.md). RLS in migration 0014.
+// Reminders (ADR 0035, docs/design/features/notifications.md). RLS in migration 0014.
 // ---------------------------------------------------------------------------
 
 /** One phone or tablet that receives reminders (a Web Push subscription). */

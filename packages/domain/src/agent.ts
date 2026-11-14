@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Agent runtime rules (ADR 0028, docs/design/agent-runtime.md). Pure: what a run's log looks
+ * Agent runtime rules (ADR 0028, docs/design/agent/loop.md). Pure: what a run's log looks
  * like, what the gate allows, and what the next step must do, decided from the log alone.
  */
 

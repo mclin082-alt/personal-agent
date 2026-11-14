@@ -4,7 +4,7 @@ import { groupTasks } from './dashboard.ts';
 import { formatShanghai, shanghaiWindows } from './time.ts';
 
 /**
- * Chat tools (docs/design/chat-input.md). The model picks a tool and fills in arguments; these
+ * Chat tools (docs/design/agent/tools.md). The model picks a tool and fills in arguments; these
  * schemas validate the arguments, and the pure functions below turn tool results into the
  * text the student sees, so facts never come from the model's own words.
  */
@@ -149,7 +149,7 @@ export const WEATHER_UNAVAILABLE_REPLY = '暂时查不到天气，请稍后再�
 export const WEATHER_CITY_UNKNOWN_REPLY = '没找到这个城市，换个说法试试，比如「北京」。';
 
 /**
- * `web_search` (docs/design/chat-input.md, N15). The model writes the search query; the server
+ * `web_search` (docs/design/agent/tools.md). The model writes the search query; the server
  * runs the search, a second model call answers from the numbered results only, and the source
  * list under the answer is built here from the results, never from the model's words.
  */

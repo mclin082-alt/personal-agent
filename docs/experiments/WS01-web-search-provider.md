@@ -7,7 +7,7 @@
 - **Experiment status:** E01 not run (owner declined the comparison); E02 passed locally (2026-11-09)
 - **Route status:** adopted: DeepSeek Search ([ADR 0025](../decisions/0025-web-search-via-deepseek.md)); other providers stay candidates if answers are poor
 - **Owner request:** 2026-11-09, "肯定要做": a general web search instead of one tool per topic ([daily 2026-11-09](../delivery/daily/2026-11-09.md)). Plan task N15 in [implementation-plan](../delivery/implementation-plan.md).
-- **Relation to the plan:** outside the W2 week plan ("no new chat features"); the owner decided to do it. The tool was already listed as "later" in [chat-input](../design/chat-input.md#tools).
+- **Relation to the plan:** outside the W2 week plan ("no new chat features"); the owner decided to do it. The tool was already listed as "later" in [chat-input](../design/features/chat.md).
 - **Facts used:** [web search APIs research](../research/web-search-apis-2026-11.md).
 
 ## Hypothesis

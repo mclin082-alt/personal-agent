@@ -3,7 +3,7 @@
 > Language: English. 中文摘要：**chat 加了通用联网搜索 `web_search`，用最便宜的 DeepSeek Search（约 ¥5/千次），不做对比测试，用着不好再换。** 答案由模型根据搜索结果写，来源列表由服务器从结果生成。**你要做的：**在香港服务器的 `deploy/.env` 里填 `WEB_SEARCH_API_KEY`（DeepSeek 的 key），然后重启。
 
 Date: 2026-11-09. Status: **Accepted** (owner decisions in chat, 2026-11-09).
-Relates to: [chat-input design](../design/chat-input.md) (the `web_search` row, listed as "later"), [web search APIs research](../research/web-search-apis-2026-11.md), experiment [WS01](../experiments/WS01-web-search-provider.md), plan task N15.
+Relates to: [chat-input design](../design/features/chat.md) (the `web_search` row, listed as "later"), [web search APIs research](../research/web-search-apis-2026-11.md), experiment [WS01](../experiments/WS01-web-search-provider.md), plan task N15.
 
 ## Context
 
