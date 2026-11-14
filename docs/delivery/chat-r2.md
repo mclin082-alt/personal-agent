@@ -50,6 +50,18 @@ Before (owner's iPad, 2026-11-13): the same six messages gave three cards, lost 
 
 **Note for this environment:** Node's `fetch` does not use the agent proxy by default, so the key was not added and every call failed with "invalid API key" until `NODE_USE_ENV_PROXY=1` (now in the `replay:chat` script). The server on the host is not affected.
 
+## Owner device check (after the host update, about 3 minutes)
+
+Not packed yet: goes out with the next batch (owner, 2026-11-14).
+
+1. Send 「明早十点去健身」. **Pass:** one card, 类型 日程, 时间 tomorrow 10:00, no question.
+2. Send 「在公园附近的健身房，到十一点半」. **Pass:** the same card now shows 10:00–11:30 and the place; no second card.
+3. Send 「截止是什么意思」. **Pass:** an answer in words; the card does not change.
+4. Send 「后天下午三点开会，周五前交报告」. **Pass:** two cards, one 日程 and one 待办 (截止).
+5. While on the Chat page, look at the Chat tab. **Pass:** no red number. Go to 待办: the number shows.
+
+If one fails, send a screenshot of that step.
+
 ## Regression set (owner rule 2026-11-14)
 
 Every new version runs `test/chat-regression/cases.ts`: with the scripted model in `pnpm check`, and with the real model before a package is sent. Add a case whenever a real conversation goes wrong; never delete one. Run:
