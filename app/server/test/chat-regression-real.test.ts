@@ -7,7 +7,9 @@ import { openTestDatabases, resetUserData, type TestDatabases } from './db.ts';
 /**
  * The chat regression set against the real model (chat round 2; owner rule 2026-11-14: every
  * new version is tested on it). Real server code and database, simulated clock, real model.
- * Skipped unless REPLAY_MODEL_API_KEY is set; run with `pnpm -F @pa/server replay:chat`.
+ * Skipped unless REPLAY_MODEL_API_KEY is set; run with `pnpm -F @pa/server replay:chat`. In the
+ * agent's cloud environment the proxy adds the DashScope key: set the variable to `proxy-injected`
+ * (the script makes Node use the proxy).
  * Optional: REPLAY_MODEL_BASE_URL, REPLAY_MODEL_NAME, REPLAY_MODEL_EXTRA_BODY (JSON).
  */
 const key = process.env.REPLAY_MODEL_API_KEY;
@@ -21,9 +23,10 @@ describe.skipIf(!key)('chat regression (real model)', () => {
     await dbs.close();
   });
   const llm = createOpenAiCompatibleClient({
-    baseUrl: process.env.REPLAY_MODEL_BASE_URL ?? process.env.MODEL_BASE_URL ?? 'https://api.deepseek.com/v1',
+    // Defaults: the model the host uses (DashScope, deepseek-v4.1-flash, thinking off).
+    baseUrl: process.env.REPLAY_MODEL_BASE_URL ?? 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     apiKey: key ?? '',
-    model: process.env.REPLAY_MODEL_NAME ?? process.env.MODEL_NAME ?? 'deepseek-chat',
+    model: process.env.REPLAY_MODEL_NAME ?? 'deepseek-v4.1-flash',
     timeoutMs: 60_000,
     ...(process.env.REPLAY_MODEL_EXTRA_BODY
       ? { extraBody: JSON.parse(process.env.REPLAY_MODEL_EXTRA_BODY) }

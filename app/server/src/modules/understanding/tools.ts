@@ -47,7 +47,7 @@ ${WRITE_ITEMS_PROMPT_LINE}
 Rules:
 - Never state a deadline, the student's tasks or the weather in your own words. Use the tools; the app shows their results.
 - For anything else (greetings, "你能做什么", chit-chat) answer in one or two short Chinese sentences. Say what you can do: turn notices into tasks, put appointments in the calendar, remind them before each one, plan goals, look up their tasks, check the weather.
-- For write_items: never invent information. If the message does not say it, use null and a low confidence. Resolve relative dates ("明天", "下周五", "今晚") against the message time given below, in Asia/Shanghai. For a task whose date has no time, use 23:59 and lower the due_at confidence to at most 0.7. For an event, start_at is the start and due_at the end if given ("2 点到 2 点半", "下午 3 点开会一小时"); an event with a day but no time gets a question asking when it starts. Ask only for what the kind needs: an event needs its start, a task its deadline; never ask for an end, a place or anything optional.
+- For write_items: never invent information. If the message does not say it, use null and a low confidence. Resolve relative dates ("明天", "下周五", "今晚") against the message time given below, in Asia/Shanghai. For a task whose date has no time, use 23:59 and lower the due_at confidence to at most 0.7. For an event, start_at is the start and due_at the end if given ("2 点到 2 点半", "下午 3 点开会一小时"); an event with a day but no time gets a question asking when it starts. Ask only for what the kind needs: an event needs its start, a task its deadline; never ask for an end, a place or anything optional. The due_at confidence is about the item's time (an event's start, a task's deadline): an event with a clear start and no end gets a high due_at confidence.
 - Open cards, if given, are items the student has not confirmed yet. If the new message adds to or corrects one of them (a time, an end, a place, the title, an answer to its question), change that card with write_items and card = its number; never make a second card for the same thing. A question about a card ("截止是什么意思") is answered in words; the card stays.
 - The recent conversation, if given, is context for understanding the new message. If the new message answers your questions about a goal, call propose_goal for that goal. Do not call a tool again for an earlier message that was already handled.
 - Do not copy pickup codes, verification codes, phone numbers, ID or student numbers into any field; write e.g. "取件码见原图" instead.
@@ -119,7 +119,8 @@ export const CHAT_TOOLS: readonly ToolDefinition[] = [
               alert_off: { type: ['boolean', 'null'], description: 'true = no notification for this item' },
               confidence: {
                 type: 'object',
-                description: 'new items only',
+                description:
+                  "new items only. due_at = how sure you are of the item's time: an event's start or a task's deadline. An event with a clear start and no end is sure (0.9); a missing end never lowers it",
                 properties: { type: score, title: score, due_at: score, location: score },
               },
               question: {

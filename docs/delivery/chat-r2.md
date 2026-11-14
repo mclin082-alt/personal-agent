@@ -2,7 +2,7 @@
 
 > Language: English.
 
-**中文摘要：** 对话第 2 版已做完，在 `main` 上，**还没上服务器**。模拟测试和屏幕检查都通过：只有开始时间的日程不再追问，补充信息改的是同一张卡，一句话两件事出两张卡，在对话页不显示小红点。**用真实模型的回归测试还没跑**，因为环境里保存的 DeepSeek key 被 DeepSeek 拒绝了（无效）。**你要做的：**换一个有效的 key，然后我跑真实模型回归，通过后再打包。
+**中文摘要：** 对话第 2 版已做完，在 `main` 上，**还没上服务器**。模拟测试、屏幕检查、**真实模型回归（和服务器同一个模型，跑了两遍）全部通过**：你那段 6 句的对话现在从头到尾只有一张卡，没有卡壳。**你要做的：**下次服务器更新时一起上，然后在 iPad 上试一次。
 
 Design: [chat-input.md, Round 2](../design/chat-input.md#round-2-proposed-2026-11-14-a-conversation-that-remembers-the-card). Started from the owner's iPad test of 2026-11-13 ([daily file 2026-11-14](daily/2026-11-14.md)).
 
@@ -27,15 +27,37 @@ Also fixed on the way: the change line said 「11月06日」; now 「11月6日�
 | `pnpm check` (lint, types, boundaries, 117 domain + 229 server tests, host update script) | **Pass** |
 | Chat regression set, scripted model (`test/chat-regression.test.ts`, 4 cases incl. the owner's 6-message conversation word for word) | **Pass** |
 | Screen check, local server, emulated iPad, stand-in model | **Pass**: start-only event card with no question; the same card updated to 10:00–11:30 + place; 「截止是什么意思」 answered in words, card unchanged; two cards (日程 + 待办) from one message; badge hidden on Chat, 「3」 on Tasks |
-| **Chat regression set, real model** (`pnpm -F @pa/server replay:chat`) | **Not run.** The DeepSeek key saved in the agent environment is rejected by DeepSeek (401 "invalid"). This is the check that shows the prompt works; it must pass before the package goes to the host. |
-| Owner device check | After the real-model run and the host update |
+| **Chat regression set, real model** (`pnpm -F @pa/server replay:chat`; DashScope `deepseek-v4.1-flash`, thinking off, the host's model) | **Pass.** First two full runs 4/4. A third run failed once: the model gave the 10:00 start but marked the time unsure because there was no end, so the card asked 「什么时候开始？」 (seen in 1 of about 6 runs). Fixed in the prompt and the tool description (a missing end never lowers the time's certainty). After the fix: the two gym cases 12/12 and the full set 4/4 twice. Transcript below. |
+| Owner device check | After the host update |
+
+### Real-model transcript (run 2, 2026-11-14)
+
+Clock: Fri 2026-11-13 23:00, one minute per message.
+
+| Student | Assistant |
+| --- | --- |
+| 明早十点去健身 | Card: 日程「健身」，时间 11月14日 周六 10:00，提醒 提前 10 分钟. No question. |
+| 就是明天早上去健身房健身 | 已更新卡片「健身」：地点：无 → 健身房。 |
+| 截止是什么意思？ | Explains 截止 belongs to 待办; 日程 has a start and maybe an end. Card unchanged. |
+| 大概到11:30 | 已更新卡片「健身」：结束：无 → 11月14日 11:30。 |
+| 你怎么不问我地点呢 | 地点已经填好了：「健身房」，10:00 到 11:30；想换地方就告诉我。 |
+| 公园附近的健身房 | 已更新卡片「健身」：地点：健身房 → 公园附近的健身房。 |
+| *Said well:* 明早十点去健身 → 在公园附近的健身房，到十一点半 | Done in **2 messages**: one card, 10:00–11:30, 公园附近的健身房. |
+| 明早十点去健身，周五前交实验报告 | **Two cards**: 日程「健身」 10:00; 待办「交实验报告」 截止 11月20日 周五 23:59. |
+| 周五前交实验报告 | One 待办 card, 截止 周五 23:59, no start. |
+
+Before (owner's iPad, 2026-11-13): the same six messages gave three cards, lost 10:00 and the place, and stalled once.
+
+**Note for this environment:** Node's `fetch` does not use the agent proxy by default, so the key was not added and every call failed with "invalid API key" until `NODE_USE_ENV_PROXY=1` (now in the `replay:chat` script). The server on the host is not affected.
 
 ## Regression set (owner rule 2026-11-14)
 
 Every new version runs `test/chat-regression/cases.ts`: with the scripted model in `pnpm check`, and with the real model before a package is sent. Add a case whenever a real conversation goes wrong; never delete one. Run:
 
 ```bash
-REPLAY_MODEL_API_KEY=… REPLAY_MODEL_BASE_URL=https://api.deepseek.com/v1 REPLAY_MODEL_NAME=deepseek-chat pnpm -F @pa/server replay:chat
+REPLAY_MODEL_API_KEY=proxy-injected pnpm -F @pa/server replay:chat
 ```
+
+Defaults are the host's model (DashScope, `deepseek-v4.1-flash`, thinking off); `REPLAY_MODEL_BASE_URL`, `REPLAY_MODEL_NAME` and `REPLAY_MODEL_EXTRA_BODY` change them. Outside the agent environment, put the real key in `REPLAY_MODEL_API_KEY`.
 
 It prints each conversation (student / assistant) as evidence and fails on any problem.
