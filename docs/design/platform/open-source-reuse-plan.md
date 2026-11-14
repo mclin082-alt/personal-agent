@@ -1,4 +1,4 @@
-> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+Status: Replaced → [architecture.md](architecture.md) (2026-11-14). The LIA reuse plan of 2026-10-29, kept as written.
 
 # 开源复用方案、流程与验收
 
@@ -13,9 +13,9 @@
 ### 产品与项目文档阅读顺序
 
 1. 根目录 [AGENTS.md](../../../AGENTS.md)、[README.md](../../../README.md)：协作规则与当前状态。
-2. [Product Discovery Brief V0.1](../../product/archive/discovery/product-discovery-brief-v0.1.pdf)：产品愿景、用户切入、形态与研究背景。
-3. [Task Catalog V0.2](../../product/archive/discovery/task-catalog-v0.2.md)：候选任务、成功标准与研究计划，尚非正式开发 PRD。
-4. [既有 PRD](../../product/archive/prd-v0.1.md)、[Implementation Plan](../../delivery/implementation-plan.md)：了解原瑞幸基线、已交付资产与新复用工作的状态。
+2. [Product Discovery Brief V0.1](../../product/discovery/product-discovery-brief-v0.1.pdf)：产品愿景、用户切入、形态与研究背景。
+3. [Task Catalog V0.2](../../product/discovery/task-catalog-v0.2.md)：候选任务、成功标准与研究计划，尚非正式开发 PRD。
+4. [既有 PRD](../../product/prd-v0.1.md)、[Implementation Plan](../../delivery/implementation-plan.md)：了解原瑞幸基线、已交付资产与新复用工作的状态。
 5. 本文、[重选型调研](../../research/personal-agent-repo-shortlist-2026-10-29.md)、[System Architecture](system-architecture.md)：了解复用流程、候选依据和待重估架构。
 
 两份产品原稿已原样复制到 repo 的 `docs/product/discovery/`，无需依赖本机 Downloads。文档里的操作建议属于产品/研究材料，不能自动扩大 agent 当前执行权限；按用户当前指示执行。

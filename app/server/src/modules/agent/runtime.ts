@@ -30,7 +30,7 @@ import { finishModelCall, reserveModelCall, type UsageLimits } from '../../platf
 import * as repo from './repo.ts';
 
 /**
- * Agent runtime (ADR 0028, docs/design/agent-runtime.md): the brain. It knows nothing about the
+ * Agent runtime (ADR 0028, docs/design/agent/loop.md): the brain. It knows nothing about the
  * product's tools; the host hands them in. A run's state is its log in PostgreSQL, so every step
  * starts by reading the log and may be run by any worker.
  */

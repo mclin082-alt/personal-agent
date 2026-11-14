@@ -75,7 +75,7 @@ function tone(t: TaskView, now: Date): string {
 }
 
 /**
- * One day, 0:00 to 24:00, top to bottom (docs/design/ui-muse-style.md). An appointment (startAt
+ * One day, 0:00 to 24:00, top to bottom (docs/design/features/ui.md). An appointment (startAt
  * set, ADR 0024) is drawn as a block from start to end; a task with only a deadline as a one-line
  * pill with a circle at its time, like Apple's reminders (ADR 0035 design). Timetable classes will
  * be drawn here too once Memory stores them.

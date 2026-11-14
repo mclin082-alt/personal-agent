@@ -2,7 +2,7 @@
 
 > Language: English. Status: **Accepted** (owner, 2026-11-13 and 2026-11-14). Replaces ADR 0027 §1 to §3. This file states the final design only; how it was reached is in git history and the daily files of 2026-11-13 and 2026-11-14.
 
-中文摘要：飞书和 repo 按「问题」分。飞书内部按 PM 的 6 个问题分区，页面按它回答的问题放好后**永不移动**，没有 Archive。只有「可能去做的事」（押注、论点、想法、计划）才有状态，写在**标题后面的括号里**；记录和资料没有状态。不写任何索引页或介绍页，人和 agent 都直接按目录树找：Personal Agent → 分区 → 状态 → 页面。你不需要做任何事。
+中文摘要：飞书和 repo 按「问题」分。repo 的设计文档也一样：`docs/design/` 分 agent（AI 怎么想和做）、features（学生得到什么）、platform（跑在什么上）三组，每个文档只写现在的设计，所有 tools 在一个 `tools.md`，没有 archive 文件夹（§6）。飞书内部按 PM 的 6 个问题分区，页面按它回答的问题放好后**永不移动**，没有 Archive。只有「可能去做的事」（押注、论点、想法、计划）才有状态，写在**标题后面的括号里**；记录和资料没有状态。不写任何索引页或介绍页，人和 agent 都直接按目录树找：Personal Agent → 分区 → 状态 → 页面。你不需要做任何事。
 
 ## 1. Split by question
 
@@ -72,14 +72,52 @@
 - The repo documents the owner should know are listed in the repo itself: `docs/project-map.md` §0.
 - Placement rules live in the repo only (this ADR and AGENTS.md). The agent places new pages.
 
-## 6. Not yet applied: the repository
+## 6. The repository: design documents by concept, current state only
 
-**Known gap, to fix when the repo is next reorganized** (owner, 2026-11-14). On 2026-11-13 historical files were moved into `docs/design/archive/` and `docs/product/archive/`. That breaks rule 3 in the same way the Feishu Archive did. The repo is left as it is for now.
+Same idea as Feishu: **a document is named after the concept the reader has in mind, and says how it works now.** This is how AI product documentation is divided (OpenAI Agents SDK, Claude Agent SDK: one page per concept such as tools, memory, guardrails).
 
-## 7. Build list (Feishu, 2026-11-14)
+### 6.1 Three groups in `docs/design/`, one question each
+
+| Folder | Question | Documents |
+| --- | --- | --- |
+| `design/agent/` | **How does the AI think and act?** | `loop.md` (how one message becomes steps) · `tools.md` (every tool) · `prompts.md` (what the model is told and what context it gets) · `memory.md` (what it remembers about a student) · `models.md` (which model for what, cost, usage limits) · `guardrails.md` (what the model cannot do; confirms; the gate) · `evals.md` (how answer quality is measured) |
+| `design/features/` | **What does the student get?** | `chat.md` · `items.md` (events and tasks: fields, states) · `notifications.md` · `goals.md` · `libraries.md` · `wechat.md` · `sign-up-and-limits.md` · `ui.md` (layout) |
+| `design/platform/` | **What does it run on?** | `architecture.md` (the modules, where the code is) · `data.md` (tables, RLS) · `security.md` · `deployment.md` |
+
+- `docs/design/README.md` holds one line per folder: its question. No list of files (§5: the tree is the index).
+- The other folders keep their names and jobs: `product/` (what we promise), `decisions/` (why), `experiments/`, `research/`, `delivery/` (plan, status, evidence).
+
+### 6.2 A design document states the current design only
+
+- No rounds, no "added on owner question", no build notes, no build order. How it was reached is in the ADR and the daily file.
+- **A proposed change** is one section at the top, `Proposed change (date)`, with its build list. When it is built, the body is rewritten and the section is deleted; the reason goes to an ADR.
+- Where the rest goes: reasons and rejected options → ADR. Acceptance criteria and test results → `delivery/`. Build order and status → `implementation-plan.md`.
+
+### 6.3 One outline for every design document
+
+1. 中文摘要 (1 to 3 sentences).
+2. **Status line**: Designed / Built / On the host / Tested by the owner, with the date.
+3. **What the student sees** (in `agent/` and `platform/`: what it does, in plain words).
+4. **How it works**.
+5. **Rules and limits**.
+6. **Where the code is** (file paths).
+7. **Open questions**.
+
+Target length: under 150 lines. A longer one is split.
+
+### 6.4 `tools.md`: every tool in one table
+
+One row per tool, the same columns for all: what it does, when the model calls it, what it reads or writes, whether the student confirms, limit, decision. Below the table: the rules all tools share. **A test in `pnpm check` fails when a tool exists in the code but not in `tools.md`, or the reverse.**
+
+### 6.5 No archive folders
+
+`docs/design/archive/` and `docs/product/archive/` are removed (§3). Each file goes to the folder whose question it answers and starts with `Status: Replaced → <link>`. A link check in `pnpm check` keeps links between documents working.
+
+## 7. Build list (2026-11-14)
 
 1. Move every page in 99 Archive back to the section whose question it answers; then remove 99 Archive.
 2. Add the status after the title of every page that can be done (§4); none on records and material.
 3. Section pages: one line each, the question (done).
 4. Home: remove the current bet, the list of repo documents and the agent's notes; keep the owner's notes.
 5. AGENTS.md and `project-map.md` §0 follow this ADR.
+6. Repository (§6): write the three design folders from today's files; move the archive files out; add the tools and link checks to `pnpm check`; update the folder READMEs.

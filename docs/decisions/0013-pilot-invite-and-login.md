@@ -5,7 +5,7 @@
 > Language: English (translated 2026-11-03 from the Chinese original).
 
 Date: 2026-11-03. Status: **Accepted** (user confirmed 2026-11-03).
-Related: [PRD v0.2](../product/prd-v0.2.md) F01, F12 and open question 2; [ADR 0012](0012-stage1-code-architecture.md); [Stage 1 architecture](../design/stage1-architecture.md); [research](../research/china-app-filing-and-notifications.md).
+Related: [PRD v0.2](../product/prd-v0.2.md) F01, F12 and open question 2; [ADR 0012](0012-stage1-code-architecture.md); [Stage 1 architecture](../design/platform/architecture.md); [research](../research/china-app-filing-and-notifications.md).
 
 ## Context
 

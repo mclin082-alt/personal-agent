@@ -255,7 +255,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     return toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent, openCards });
   };
 
-  /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
+  /** Typed messages: the model may call a tool (docs/design/agent/tools.md). */
   const chooseTool = async (
     scope: UserScope,
     llm: LlmClient,

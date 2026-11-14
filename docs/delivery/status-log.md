@@ -50,7 +50,7 @@
 **Next:** [daily/2026-11-09.md](daily/2026-11-09.md).
 
 ## 2026-11-07 · Freeze lifted for the Muse-style UI; chat input paused
-**Done:** Second freeze exemption (owner decision, no outside signal, no budget): Muse-style web UI (icon tab bar, Settings, Tasks with list, month and day views, sample Ideas and Library), designs [ui-muse-style](../design/ui-muse-style.md) and [chat-input](../design/chat-input.md), tool calling for typed chat with a weather pilot, [ADR 0022](../decisions/0022-token-based-usage-limits.md) token-based limits. Paused by the owner. 11-06 addendum: first real end-to-end use on the Hong Kong host ([ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md)). Day: [daily/2026-11-07.md](daily/2026-11-07.md).
+**Done:** Second freeze exemption (owner decision, no outside signal, no budget): Muse-style web UI (icon tab bar, Settings, Tasks with list, month and day views, sample Ideas and Library), designs [ui-muse-style](../design/features/ui.md) and [chat-input](../design/features/chat.md), tool calling for typed chat with a weather pilot, [ADR 0022](../decisions/0022-token-based-usage-limits.md) token-based limits. Paused by the owner. 11-06 addendum: first real end-to-end use on the Hong Kong host ([ADR 0021](../decisions/0021-pilot-host-self-managed-hong-kong-vm.md)). Day: [daily/2026-11-07.md](daily/2026-11-07.md).
 **Evidence:** Lint and typecheck pass; 111 server tests pass with a local Postgres. No real model, no real-browser check on the server.
 **Not done / blocked:** One-page README and public cleanup (the packaging items); S7a backup and restore, model key rotation; UI budget and stop line.
 **Next:** [daily/2026-11-08.md](daily/2026-11-08.md): weekly review sets the UI budget or closes it.
@@ -176,7 +176,7 @@
 
 ## 2026-11-04 · Cost model and usage limits
 
-**Done:** Researched public data on Meta Muse (usage, pricing, outside cost estimates) and Today AI (Shanghai, funding; no public user numbers) in a [research note](../research/personal-agent-scale-and-cost.md); most rows are from search summaries and marked to be verified, because several news hosts could not be fetched from the session. Added a cost model and estimates for 100 / 1,000 / 10,000 users to [Stage 1 architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits). User decided on usage limits: [ADR 0014](../decisions/0014-model-usage-limits.md) (Accepted), PRD F13, plan item N08 (built in S2).
+**Done:** Researched public data on Meta Muse (usage, pricing, outside cost estimates) and Today AI (Shanghai, funding; no public user numbers) in a [research note](../research/personal-agent-scale-and-cost.md); most rows are from search summaries and marked to be verified, because several news hosts could not be fetched from the session. Added a cost model and estimates for 100 / 1,000 / 10,000 users to [Stage 1 architecture §15](../design/platform/architecture.md). User decided on usage limits: [ADR 0014](../decisions/0014-model-usage-limits.md) (Accepted), PRD F13, plan item N08 (built in S2).
 **Evidence:** Documents only; no code changed. `pnpm check`: lint, type check and boundaries pass; 11 tests pass, and the DB integration tests fail because no PostgreSQL / `DATABASE_URL` was available in this session (same result without these changes).
 
 ## 2026-11-03 · Language switch to English
@@ -185,15 +185,15 @@ The project owner reads English faster, so new communication, docs, code comment
 
 ## 2026-11-03 · 登录决定与 S0 脚手架
 
-用户决定：pilot 保持邀请制；登录名手机号或邮箱 + 密码；首版不发短信 / 邮件验证码。记录为 [ADR 0013](../decisions/0013-pilot-invite-and-login.md)（含「为什么 pilot 用邀请制」）；「为什么要状态机」写入 [Stage 1 架构 §4](../design/stage1-architecture.md#4-lifecycle-and-states)。S0 脚手架本地验收通过：`pnpm check`（lint、strict 类型检查、边界检查、33 个测试）、migration、api / worker 实际运行与健康检查、PWA 构建与手机视口截图。Docker 镜像与 GitHub Actions 首跑未验证。[S0 记录](stage1-s0.md)。
+用户决定：pilot 保持邀请制；登录名手机号或邮箱 + 密码；首版不发短信 / 邮件验证码。记录为 [ADR 0013](../decisions/0013-pilot-invite-and-login.md)（含「为什么 pilot 用邀请制」）；「为什么要状态机」写入 [Stage 1 架构 §4](../design/platform/architecture.md)。S0 脚手架本地验收通过：`pnpm check`（lint、strict 类型检查、边界检查、33 个测试）、migration、api / worker 实际运行与健康检查、PWA 构建与手机视口截图。Docker 镜像与 GitHub Actions 首跑未验证。[S0 记录](stage1-s0.md)。
 
 ## 2026-11-03 · ADR 0012 接受，补充架构图
 
-用户以「满足当前需求，并能演进到 Muse 式个人 Agent」为条件接受 ADR 0012；评估写入 ADR 的 Fit 节。[Stage 1 架构](../design/stage1-architecture.md) 新增 5 张 Mermaid 图（运行时、代码组成、通知 → 任务流程、任务状态、演进路线），PNG 渲染在 `docs/design/diagrams/`。注册门槛（邀请制或开放）与登录方式仍待用户决定。仅文档，未写代码。
+用户以「满足当前需求，并能演进到 Muse 式个人 Agent」为条件接受 ADR 0012；评估写入 ADR 的 Fit 节。[Stage 1 架构](../design/platform/architecture.md) 新增 5 张 Mermaid 图（运行时、代码组成、通知 → 任务流程、任务状态、演进路线），PNG 渲染在 `docs/design/diagrams/`。注册门槛（邀请制或开放）与登录方式仍待用户决定。仅文档，未写代码。
 
 ## 2026-11-03 · Stage 1 代码架构草案（N03）
 
-N03 草案完成，待用户确认：[Stage 1 架构](../design/stage1-architecture.md)（模块化单体、状态机、数据模型、渠道适配器、目录、S0–S7 构建顺序）与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Proposed，TypeScript + PostgreSQL）。PRD F09 补充跟进规则：只问一次，无回应自动归档为 Unverified。微信连接机制改为在 MVP S6 用真实账号验证。仅文档，未写代码、未执行检查。
+N03 草案完成，待用户确认：[Stage 1 架构](../design/platform/architecture.md)（模块化单体、状态机、数据模型、渠道适配器、目录、S0–S7 构建顺序）与 [ADR 0012](../decisions/0012-stage1-code-architecture.md)（Proposed，TypeScript + PostgreSQL）。PRD F09 补充跟进规则：只问一次，无回应自动归档为 Unverified。微信连接机制改为在 MVP S6 用真实账号验证。仅文档，未写代码、未执行检查。
 
 ## Daily digest template (since 2026-11-05)
 
@@ -242,7 +242,7 @@ Once per day, at the top of the entries (below the note at the head of this file
 2026-10-30 E04：LIA＋Qwen两条建任务请求均未创建，涉及工具选择与无效澄清。解析失败误报保护已局部修复，13项离线检查通过，完整G3仍失败；建议暂停当前组合，未采用。见[执行记录](lia-reuse-spike.md)。
 
 
-2026-10-29：已完成 [开源复用方案、流程与验收](../design/archive/open-source-reuse-plan.md)，用户已授权 [LIA 本地验证](lia-reuse-spike.md)，本轮独立检查已完成、整体待验证。v4.1.0 已本地运行；G1、67 项基础子检查通过，完整 G2–G5 仍未验收，2026-10-30 Qwen 已连通，但自然语言建任务出现“声称成功、实际无记录”，G3 失败，下一步处理该问题及其余缺口；LIA 继续验证、未采用。候选对比见 [重选型调研](../research/personal-agent-repo-shortlist-2026-10-29.md)。
+2026-10-29：已完成 [开源复用方案、流程与验收](../design/platform/open-source-reuse-plan.md)，用户已授权 [LIA 本地验证](lia-reuse-spike.md)，本轮独立检查已完成、整体待验证。v4.1.0 已本地运行；G1、67 项基础子检查通过，完整 G2–G5 仍未验收，2026-10-30 Qwen 已连通，但自然语言建任务出现“声称成功、实际无记录”，G3 失败，下一步处理该问题及其余缺口；LIA 继续验证、未采用。候选对比见 [重选型调研](../research/personal-agent-repo-shortlist-2026-10-29.md)。
 
 2026-10-29 L01：既有两机云部署、跨VM task contract与restart、实际ChatUI查询已通过，新增模型调用0；已完成。详见 [L01交付](task-foundation-l01.md)。L02未开始。
 

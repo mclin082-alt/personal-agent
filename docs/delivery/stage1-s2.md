@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Task: third step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)), including N08. Requirements: PRD F02 (text part), F04, F05, F06, F13. Decisions: [ADR 0014](../decisions/0014-model-usage-limits.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
+Task: third step of N04 ([Stage 1 architecture §12](../design/platform/architecture.md)), including N08. Requirements: PRD F02 (text part), F04, F05, F06, F13. Decisions: [ADR 0014](../decisions/0014-model-usage-limits.md), [ADR 0015](../decisions/0015-database-row-level-security.md).
 Status: **Local acceptance passed with a scripted model and a local mock model server** (2026-11-04). **Update (N09, 2026-11-04):** the real model client was run with a real key from the owner's Codespace through `pnpm eval`: text extraction 21/21 on invented samples ([N09](stage1-n09.md)). The full app flow (api, worker, database, real model) has **not** been run; S2-13 used the mock server. This container still cannot reach DashScope. First CI run and container run also unverified.
 
 ## Goal

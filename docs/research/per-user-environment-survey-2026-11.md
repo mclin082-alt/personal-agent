@@ -15,7 +15,7 @@ The owner's framing (2026-11-05): a **management system for the cloud computers'
 | Lifecycle manager (control plane) | Create one environment per user; sleep it when idle; wake it on a timer or an event with the user's devices off; upgrade, recover, cap cost; record who owns what | E2B's API and orchestrator, Kubernetes agent-sandbox controller, our own worker with a timer table |
 | Runtime (data plane) | The isolated "computer" itself and its pause/resume mechanics | Firecracker microVM, Kata / gVisor container, plain container, full VM |
 
-One finding shapes everything below: **none of the runtimes wakes itself on a schedule.** E2B, CubeSandbox and the cloud services wake a sleeping sandbox when traffic or an API call arrives; the "at 08:00, wake Zhang's environment and run the reminder" part is always a durable timer in the application's own control plane. That part we write in every option, and our Stage 1 design already has it: a PostgreSQL-backed job queue whose source of truth is a table and which "only wakes up at the due time; nothing is lost or double-sent across restarts" ([stage1-architecture §reminders](../design/stage1-architecture.md)).
+One finding shapes everything below: **none of the runtimes wakes itself on a schedule.** E2B, CubeSandbox and the cloud services wake a sleeping sandbox when traffic or an API call arrives; the "at 08:00, wake Zhang's environment and run the reminder" part is always a durable timer in the application's own control plane. That part we write in every option, and our Stage 1 design already has it: a PostgreSQL-backed job queue whose source of truth is a table and which "only wakes up at the due time; nothing is lost or double-sent across restarts" ([stage1-architecture §reminders](../design/platform/architecture.md)).
 
 ## 2. How Manus does it (first-hand)
 
@@ -65,7 +65,7 @@ The owner remembered a Manus technical post. Read 2026-11-05:
 
 ## 5. Cost per user (estimates, not measurements)
 
-Assumptions: a small environment (1 vCPU, 1 GiB RAM, a few GB of disk); an active user's environment runs 30 minutes a day (15 h a month); the rest of the time it sleeps. Exchange rate ¥7.1 per US dollar. Our Stage 1 [cost model](../design/stage1-architecture.md#15-cost-model-and-usage-limits) shows model calls dominate anyway.
+Assumptions: a small environment (1 vCPU, 1 GiB RAM, a few GB of disk); an active user's environment runs 30 minutes a day (15 h a month); the rest of the time it sleeps. Exchange rate ¥7.1 per US dollar. Our Stage 1 [cost model](../design/platform/architecture.md) shows model calls dominate anyway.
 
 | Option | Idle user / month | Active user / month (15 h running) | Notes |
 | --- | --- | --- | --- |

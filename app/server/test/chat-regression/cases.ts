@@ -2,7 +2,7 @@ import type { Step } from '../fake-llm.ts';
 import { toolCall } from '../fake-llm.ts';
 
 /**
- * Chat regression set (docs/design/chat-input.md, round 2). Real conversations that once went
+ * Chat regression set (docs/design/features/chat.md). Real conversations that once went
  * wrong, replayed before every release: with a scripted model in `pnpm check` (the server's
  * part), and with the real model in `pnpm -F @pa/server replay:chat` (the prompt's part).
  * Owner rule 2026-11-14: every new version is tested on these. Add a case whenever a real

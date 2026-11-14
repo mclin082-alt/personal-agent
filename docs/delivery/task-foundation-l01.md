@@ -10,7 +10,7 @@
 - `broker.mjs`：可信 owner、查询 / 取消命令与 API、action grant、worker fencing、inference cancellation。
 - `worker-contract.mjs` / `worker.mjs`：heartbeat、每步 action grant、取消后停止后续步骤、迟到 completion 拒绝。
 - M1 / VM01 Compose 补齐新模块挂载；两套 ChatUI 配置生成器传递 generation messageId。原 worker 的 BROKER_URL 增量保留。
-- [ADR 0006](../decisions/0006-l01-single-broker-task-contract.md) · [contract design](../design/archive/task-contract.md) · [experiment](../experiments/L01-task-foundation.md)。
+- [ADR 0006](../decisions/0006-l01-single-broker-task-contract.md) · [contract design](../design/platform/task-contract.md) · [experiment](../experiments/L01-task-foundation.md)。
 
 ## Acceptance results
 

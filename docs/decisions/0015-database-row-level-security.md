@@ -3,7 +3,7 @@
 > Language: English.
 
 Date: 2026-11-04. Status: **Accepted** (user confirmed 2026-11-04). Implementation: S1; nothing built yet.
-Related: [PRD v0.2](../product/prd-v0.2.md) F01; [Stage 1 architecture §5](../design/stage1-architecture.md#5-data-model-main-tables); [ADR 0012](0012-stage1-code-architecture.md); [ADR 0013](0013-pilot-invite-and-login.md); [ADR 0014](0014-model-usage-limits.md).
+Related: [PRD v0.2](../product/prd-v0.2.md) F01; [Stage 1 architecture §5](../design/platform/architecture.md); [ADR 0012](0012-stage1-code-architecture.md); [ADR 0013](0013-pilot-invite-and-login.md); [ADR 0014](0014-model-usage-limits.md).
 
 ## Context
 

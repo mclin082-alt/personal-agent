@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Task: fifth step of N04 ([Stage 1 architecture §12](../design/stage1-architecture.md#12-build-order-walking-skeleton)). Requirements: PRD F06 (calendar view), F14 (dashboard). Decision: [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md): the Web phase sends no reminders; in-App reminders, Web Push and ICS move to the native App (N07).
+Task: fifth step of N04 ([Stage 1 architecture §12](../design/platform/architecture.md)). Requirements: PRD F06 (calendar view), F14 (dashboard). Decision: [ADR 0016](../decisions/0016-web-phase-dashboard-without-reminders.md): the Web phase sends no reminders; in-App reminders, Web Push and ICS move to the native App (N07).
 Status: **Local acceptance passed** (2026-11-04), including a live run with api, worker and a mock model.
 
 ## Goal

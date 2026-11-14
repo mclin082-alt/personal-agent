@@ -2,7 +2,7 @@
 
 > Language: English.
 
-Question: what does one student message cost with the model chosen in N09 (`deepseek-v4.1-flash` for text, `qwen3.8-omni-flash` for images)? Used by [architecture §15](../design/stage1-architecture.md#15-cost-model-and-usage-limits) and [ADR 0014](../decisions/0014-model-usage-limits.md).
+Question: what does one student message cost with the model chosen in N09 (`deepseek-v4.1-flash` for text, `qwen3.8-omni-flash` for images)? Used by [architecture §15](../design/platform/architecture.md) and [ADR 0014](../decisions/0014-model-usage-limits.md).
 
 ## Evidence boundary
 

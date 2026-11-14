@@ -3,7 +3,7 @@
 ## LIA-E01 · 原版本地运行与核心能力
 
 - 日期：2026-10-29；负责人：Codex；状态：证据不足；路线处置：继续验证。
-- 关联：[复用方案](../design/archive/open-source-reuse-plan.md)、[交付记录](../delivery/lia-reuse-spike.md)。
+- 关联：[复用方案](../design/platform/open-source-reuse-plan.md)、[交付记录](../delivery/lia-reuse-spike.md)。
 - Hypothesis：固定版本 LIA 原版通过本地配置即可运行，并提供可复用的双账号隔离、持久事务、跨聊天 memory 和后台提醒。
 - 成功条件：按方案 G1–G5 逐项实际验证；UI 与 API 证据对应；修改、取消、重启和跨用户访问有明确结果。
 - 停止条件：需要重写核心账号/任务系统、发生越权、环境无法满足或缺必须凭证时，停止相关路径并保留结果；独立检查继续。

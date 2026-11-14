@@ -4,7 +4,7 @@ import { shanghaiDate } from './time.ts';
 import { hasNoEnd, ITEM_KINDS, shapeTimes, type TaskFields, taskFieldsSchema } from './understanding.ts';
 
 /**
- * The one write tool of the chat (ADR 0035 round 2, docs/design/notifications.md). One call
+ * The one write tool of the chat (ADR 0035 round 2, docs/design/features/notifications.md). One call
  * creates or edits one or many items; when to notify is an ordinary field of each item, and the
  * call can also change the student's default. Pure: the model fills in the arguments, these
  * functions decide what changes; the server applies it under the student's scope.

@@ -6,7 +6,7 @@
 
 Date: 2026-11-05. Status: **Accepted as the long-term direction** (owner decided 2026-11-05 in discussion). It does **not** change the first-release plan: Stage 1 stays the shared system of [ADR 0009](0009-shared-system-first.md) until the open questions below (tasks N11, N12) are answered.
 Amends: [ADR 0009](0009-shared-system-first.md) decision 1. There, a per-user environment was a later tier added "only when a task needs an execution environment". This ADR makes the per-user cloud environment the target shape, and keeps the shared system as the way to get there. ADR 0004 (per-user control plane, Superseded) is not revived as a design; its ideas are inputs to N12.
-Related: [Muse standard](../product/muse-standard.md) (K1–K7) · [system architecture, direction update](../design/archive/system-architecture.md#direction-update-2026-11-05-adr-0018) · [landscape](../research/personal-agent-landscape-2026-11.md) · [GUI agents and platform openness](../research/gui-agents-and-platform-openness.md) · [open-source copies of Muse](../research/muse-clone-repos-2026-11.md) · [service interfaces](../research/china-service-agent-interfaces.md) · [MU01](../experiments/MU01-muse-clone-reuse.md).
+Related: [Muse standard](../product/muse-standard.md) (K1–K7) · [system architecture, direction update](../design/platform/system-architecture.md#direction-update-2026-11-05-adr-0018) · [landscape](../research/personal-agent-landscape-2026-11.md) · [GUI agents and platform openness](../research/gui-agents-and-platform-openness.md) · [open-source copies of Muse](../research/muse-clone-repos-2026-11.md) · [service interfaces](../research/china-service-agent-interfaces.md) · [MU01](../experiments/MU01-muse-clone-reuse.md).
 
 ## Context
 

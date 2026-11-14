@@ -12,7 +12,7 @@ export interface LlmRequest {
   readonly images?: readonly Buffer[];
   readonly maxOutputTokens: number;
   /**
-   * Tools the model may call (tool calling, docs/design/chat-input.md). With tools the reply is
+   * Tools the model may call (tool calling, docs/design/agent/tools.md). With tools the reply is
    * either words or `toolCalls`, so JSON-only output is not requested.
    */
   readonly tools?: readonly ToolDefinition[];

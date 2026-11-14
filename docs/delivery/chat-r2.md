@@ -4,7 +4,7 @@
 
 **中文摘要：** 对话第 2 版已做完，在 `main` 上，**还没上服务器**。模拟测试、屏幕检查、**真实模型回归（和服务器同一个模型，跑了两遍）全部通过**：你那段 6 句的对话现在从头到尾只有一张卡，没有卡壳。**你要做的：**下次服务器更新时一起上，然后在 iPad 上试一次。
 
-Design: [chat-input.md, Round 2](../design/chat-input.md#round-2-proposed-2026-11-14-a-conversation-that-remembers-the-card). Started from the owner's iPad test of 2026-11-13 ([daily file 2026-11-14](daily/2026-11-14.md)).
+Design: [chat-input.md, Round 2](../design/features/chat.md). Started from the owner's iPad test of 2026-11-13 ([daily file 2026-11-14](daily/2026-11-14.md)).
 
 ## What was built (2026-11-14)
 

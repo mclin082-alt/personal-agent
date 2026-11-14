@@ -2,7 +2,7 @@ import { shanghaiDate, type WebSearchResult } from '@pa/domain';
 import { z } from 'zod';
 
 /**
- * Web search for the `web_search` chat tool (N15, docs/design/chat-input.md). Provider: DeepSeek
+ * Web search for the `web_search` chat tool (N15, docs/design/agent/tools.md). Provider: DeepSeek
  * Search API, chosen by the owner as the cheapest (docs/research/web-search-apis-2026-11.md); it
  * sits behind this interface so another provider is one new client. Nothing here sees a user id,
  * and the query is never logged: it can say what a student is looking for.

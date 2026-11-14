@@ -4,7 +4,7 @@
 
 **中文摘要：** 第二轮已实现并通过全部自动检查：提醒时间现在是每个事项的普通字段（默认提前 10 分钟，可在设置或对话里改），对话只用一个写工具 `write_items`（新建或修改，一条或多条）；另外修复了“设置后几分钟内的提醒被丢掉”的问题。需要你：更新服务器后按下面「Owner test」走一遍，大约 25 分钟。
 
-Design: [notifications.md, round 2](../design/notifications.md). ADR: [0035](../decisions/0035-web-push-notifications-for-home-screen-app.md). Round 1 record: [notifications-r1.md](notifications-r1.md).
+Design: [notifications.md, round 2](../design/features/notifications.md). ADR: [0035](../decisions/0035-web-push-notifications-for-home-screen-app.md). Round 1 record: [notifications-r1.md](notifications-r1.md).
 
 ## What changed
 

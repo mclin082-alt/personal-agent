@@ -3,7 +3,7 @@
 > Language: English (translated 2026-11-03 from the Chinese original).
 
 Date: 2026-11-03. Status: **Accepted** (2026-11-03). The user's condition for accepting: the architecture must meet current user needs and be able to evolve into a Muse-style personal agent; the assessment is in the "Fit" section below.
-Related: [ADR 0009](0009-shared-system-first.md) (shared system, build a lean system), [Stage 1 architecture](../design/stage1-architecture.md), [PRD v0.2](../product/prd-v0.2.md).
+Related: [ADR 0009](0009-shared-system-first.md) (shared system, build a lean system), [Stage 1 architecture](../design/platform/architecture.md), [PRD v0.2](../product/prd-v0.2.md).
 
 ## Context
 
@@ -29,14 +29,14 @@ Constraints:
 
 ## Fit: does it meet the needs, can it evolve
 
-**Current user needs (PRD v0.2):** every one of F01–F12 has a corresponding module (see [design §3](../design/stage1-architecture.md#3-modules)). The things students care about are directly supported by this structure:
+**Current user needs (PRD v0.2):** every one of F01–F12 has a corresponding module (see [design §3](../design/platform/architecture.md)). The things students care about are directly supported by this structure:
 
 - Forward without installing anything: the WeChat adapter and the App enter the same inbox;
 - Correct deadlines: extracted results need student confirmation, and state is decided by the state machine;
 - Not annoying: follow-up asks once, and no response means auto-archive;
 - Reliable reminders: a durable queue, nothing lost or re-sent after a restart.
 
-**Evolution toward a Muse-style personal agent (see [design §14](../design/stage1-architecture.md#14-evolution-toward-a-muse-style-personal-agent)):**
+**Evolution toward a Muse-style personal agent (see [design §14](../design/platform/architecture.md)):**
 
 | Muse-style capability | How it is added | Verdict |
 | --- | --- | --- |

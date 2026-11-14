@@ -1,10 +1,10 @@
-> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+Status: Replaced → [PRD v0.2](prd-v0.2.md) (2026-11-14). Kept as written.
 
 > Status (2026-11-10, ADR 0027): historical working draft, partly adopted in ADR 0009 to 0011. Undecided product thinking lives in Feishu Personal Agent ("04 Direction & Business"); this file is not updated.
 
 # Personal Agent for China: Product and Technical Strategy Brief
 
-> **Repo 注记（2026-11-03）：** 本文是与外部 AI 讨论形成的工作草稿，写作时**未参考本 repo**，不是 PRD，也不是已接受的决定。其中「No code has been written」与 repo 现状不符：C01、M0/M1、VM01、L01、LIA、Hermes 等已有代码和验收证据。2026-11-03 讨论后已采纳：学生场景、共享系统、自建精简系统（[ADR 0009](../../decisions/0009-shared-system-first.md)）；**未采纳**：concierge pilot 与人工审核（[ADR 0010](../../decisions/0010-wechat-as-one-channel.md)），以及只依赖微信（[ADR 0011](../../decisions/0011-web-first-and-phone-native-reminders.md)）。正文保持原样。按 [ADR 0008](../../decisions/0008-repo-lark-boundary.md)（Proposed），确认后原文将移到 Lark，仍有效的结论合入 vision / ADR。
+> **Repo 注记（2026-11-03）：** 本文是与外部 AI 讨论形成的工作草稿，写作时**未参考本 repo**，不是 PRD，也不是已接受的决定。其中「No code has been written」与 repo 现状不符：C01、M0/M1、VM01、L01、LIA、Hermes 等已有代码和验收证据。2026-11-03 讨论后已采纳：学生场景、共享系统、自建精简系统（[ADR 0009](../decisions/0009-shared-system-first.md)）；**未采纳**：concierge pilot 与人工审核（[ADR 0010](../decisions/0010-wechat-as-one-channel.md)），以及只依赖微信（[ADR 0011](../decisions/0011-web-first-and-phone-native-reminders.md)）。正文保持原样。按 [ADR 0008](../decisions/0008-repo-lark-boundary.md)（Proposed），确认后原文将移到 Lark，仍有效的结论合入 vision / ADR。
 
 **Version:** 0.2 (handoff edition) | **Date:** 2026-11-02 | **Status:** Working draft, for review | **Audience:** Any collaborator or AI assistant picking up this work with no prior context
 

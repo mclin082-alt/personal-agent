@@ -1,4 +1,4 @@
-> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+Status: Replaced → [PRD v0.2](prd-v0.2.md) (2026-11-14). Kept as written.
 
 # C01 · 云端聊天里程碑
 
@@ -14,11 +14,11 @@
 
 本轮不含联网搜索、memory、品牌连接和订单。两人真实试用不代表平台 1,000 注册 / 20 执行环境目标通过。
 
-执行：[C01](../../delivery/cloud-chat-c01.md)。
+执行：[C01](../delivery/cloud-chat-c01.md)。
 
 ## 验收结果
 
 - 发起者在桌面浏览器使用自己的账号完成两轮真实千问聊天，刷新和服务重启后历史完整。
 - 朋友通过邮箱绑定的单次邀请，在真实手机上自行完成注册和登录，并完成两轮真实千问聊天；Chat History 显示自己的会话。
 - 自动化普通用户验证了按 conversation / messages ID 和历史列表的跨账号拒绝；API 与 Mongo 重启后原会话恢复。
-- 证据与失败历史见 [C01 执行记录](../../delivery/cloud-chat-c01.md)。本结论只覆盖最基础云端多用户 Chatbot，不覆盖联网搜索、memory、后台任务、个人环境或瑞幸。
+- 证据与失败历史见 [C01 执行记录](../delivery/cloud-chat-c01.md)。本结论只覆盖最基础云端多用户 Chatbot，不覆盖联网搜索、memory、后台任务、个人环境或瑞幸。

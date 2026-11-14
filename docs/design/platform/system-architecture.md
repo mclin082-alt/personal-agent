@@ -1,4 +1,4 @@
-> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+Status: Replaced → [architecture.md](architecture.md) (2026-11-14). The per-user platform plan of 2026-10-28, kept as written.
 
 # Personal Agent · System Architecture
 
@@ -269,7 +269,7 @@ Evidence：[C01](../../delivery/cloud-chat-c01.md) · [M0](../../delivery/runtim
 
 - 继续复用 LibreChat、LangGraph JS、既有 ECS 与部署脚本；shared modules 初期合并部署，个人环境沿用同一 ECS 的 start / stop，暂不扩展 replacement / migration。
 - Coding Agent 高效承担常规实现和检查；发起者及时参与架构决策、登录授权、真实业务确认与验收。人工 review 和联调计入工程时间。
-- “基本可用”指受邀少量用户可完成一个真实业务闭环，task state 可保存，关键权限和用户隔离有效，常见故障有明确恢复方式。具体产品验收以 [PRD](../../product/archive/prd-v0.1.md) 为准。
+- “基本可用”指受邀少量用户可完成一个真实业务闭环，task state 可保存，关键权限和用户隔离有效，常见故障有明确恢复方式。具体产品验收以 [PRD](../../product/prd-v0.1.md) 为准。
 - 1,000-user production、20 active environments 容量测试、完整安全加固、生产级备份恢复与运维另行估算；在这些 gate 通过前保留相应规模与可靠性边界。
 
 ### Main Uncertainties
@@ -288,7 +288,7 @@ Evidence：[C01](../../delivery/cloud-chat-c01.md) · [M0](../../delivery/runtim
 ## Document Ownership and Maintenance
 
 - 本文件维护唯一 platform architecture 和 Main Diagram。其他文档链接它；导出的 SVG / PNG / HTML 是可再生 view，不另建手工维护的 architecture。
-- [Technical Design](technical-design.md#system-architecture) 是瑞幸业务 detail view；[Security Design](../security-design.md) 是专项 threat / control detail，后续需要补齐 platform threat model。
+- [Technical Design](technical-design.md#system-architecture) 是瑞幸业务 detail view；[Security Design](security.md) 是专项 threat / control detail，后续需要补齐 platform threat model。
 - [Muse Research](../../research/meta-muse-architecture.md)保存外部事实；本文件中的 Shared Control Plane 是我们自己的 design。
 - Architecture change 写 ADR；候选实现写 experiment；实现进展写 delivery，并更新上面的 component evidence snapshot。重大变更时保留旧 ADR / experiment 的历史。
 

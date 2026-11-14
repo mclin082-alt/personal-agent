@@ -3,7 +3,7 @@
 > Language: English. 中文摘要：**加了 Goals 和"有开始/结束时间的日程"。** Goals 照抄 Muse 的界面，闭环照另一个 App：说出目标 → agent 拆成带时间、会重复的 task → 你确认后进日历和任务列表 → 做完打勾 → Goals 页显示本周进度。**不发提醒**，只在 App 里显示（owner 选 B）。你要做的：在手机上验收一次（见下方 Validation）。
 
 Date: 2026-11-09. Status: **Accepted** (owner decisions in chat, 2026-11-09).
-Relates to: [PRD v0.2](../product/prd-v0.2.md) (adds to it; the T01–T03 scope is unchanged), [Muse standard](../product/muse-standard.md) K1, [ADR 0016](0016-web-phase-dashboard-without-reminders.md) (no reminders in the Web phase, kept), [ADR 0023](0023-outward-first-daily-quota.md) (work order). Design: [goals.md](../design/goals.md).
+Relates to: [PRD v0.2](../product/prd-v0.2.md) (adds to it; the T01–T03 scope is unchanged), [Muse standard](../product/muse-standard.md) K1, [ADR 0016](0016-web-phase-dashboard-without-reminders.md) (no reminders in the Web phase, kept), [ADR 0023](0023-outward-first-daily-quota.md) (work order). Design: [goals.md](../design/features/goals.md).
 
 ## Context
 

@@ -27,7 +27,7 @@ const CHIPS = ['今天有什么事', '明天天气怎么样', '这周有什么�
 const MAX_ROWS_PX = 144;
 
 /**
- * Chat input bar (docs/design/chat-input.md): + attach, a field that grows, and a microphone that
+ * Chat input bar (docs/design/features/chat.md): + attach, a field that grows, and a microphone that
  * becomes Send once there is text. Speech fills the field for editing and is never sent by itself.
  */
 export function ChatComposer({

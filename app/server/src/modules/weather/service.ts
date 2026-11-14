@@ -2,7 +2,7 @@ import { shanghaiDate, type WeatherDay, type WeatherResult } from '@pa/domain';
 import { z } from 'zod';
 
 /**
- * Weather lookup (chat tool `get_weather`, docs/design/chat-input.md). Pilot provider: Open-Meteo
+ * Weather lookup (chat tool `get_weather`, docs/design/agent/tools.md). Pilot provider: Open-Meteo
  * (no key). Its free tier is for non-commercial use and reachability from mainland China is not
  * verified, so the provider sits behind this interface and can be replaced without touching callers.
  * Weather is not personal data: nothing here sees a user id, and the cache is shared.

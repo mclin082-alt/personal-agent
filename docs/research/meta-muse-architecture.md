@@ -4,7 +4,7 @@
 
 状态：公开资料研究与工程推断；未独立审计 Meta 内部系统。
 核查日期：2026-10-26。
-关联：[参考产品概览](reference-products.md) · [我们的平台架构草案](../design/archive/system-architecture.md)。
+关联：[参考产品概览](reference-products.md) · [我们的平台架构草案](../design/platform/system-architecture.md)。
 
 ## 阅读方式与结论
 

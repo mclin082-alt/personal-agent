@@ -18,7 +18,7 @@ import type { Tasks } from '../tasks/index.ts';
 import { proposalReply } from './replies.ts';
 
 /**
- * The one write tool (ADR 0035 round 2, docs/design/notifications.md): creates or edits the
+ * The one write tool (ADR 0035 round 2, docs/design/features/notifications.md): creates or edits the
  * student's items, one or many; when to notify is an ordinary field of each item.
  *
  * - A new item becomes a card the student confirms (unchanged rule; one card per message).

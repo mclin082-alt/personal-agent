@@ -28,7 +28,7 @@ import type { LlmResponse, ToolDefinition } from '../../platform/llm.ts';
 import { parseJsonReply } from './prompt.ts';
 
 /**
- * Chat tools for typed messages (docs/design/chat-input.md). The model only chooses a tool and
+ * Chat tools for typed messages (docs/design/agent/tools.md). The model only chooses a tool and
  * fills in arguments. `write_items` (ADR 0035 round 2) is the one write tool: a new item ends in
  * a card the student confirms; an edit the student asked for is applied and the reply lists
  * every change, old → new.

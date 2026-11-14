@@ -1,14 +1,14 @@
-> Archived 2026-11-13 ([ADR 0037](../../decisions/0037-feishu-and-repo-split-by-question-and-one-front-door.md)): historical, kept as written; the current design / requirements are listed in [project-map §0](../../project-map.md).
+Status: Replaced → [PRD v0.2](prd-v0.2.md) (2026-11-14). Kept as written.
 
 # PRD · v0.1 瑞幸点单
 
-> **状态（2026-11-03）：Superseded by [PRD v0.2](../prd-v0.2.md)。** 瑞幸点单不再是当前验收基线；本文保留原文与历史证据。见 [项目地图 · 计划登记表](../../project-map.md#5-计划登记表)。
+> **状态（2026-11-03）：Superseded by [PRD v0.2](prd-v0.2.md)。** 瑞幸点单不再是当前验收基线；本文保留原文与历史证据。见 [项目地图 · 计划登记表](../project-map.md#5-计划登记表)。
 
 状态：需求基线草案，依据当前讨论整理；实现尚未开始。
 更新：2026-10-28（补充上线规模与体验边界）。
-关联：[实施计划](../../delivery/implementation-plan.md) · [技术设计](../../design/archive/technical-design.md)。
+关联：[实施计划](../delivery/implementation-plan.md) · [技术设计](../design/platform/technical-design.md)。
 
-文档职责：本文件定义 v0.1 的范围、需求与验收条件；不选择技术路线，不记录逐次实验或任务进度。路线验证见 [Experiments](../../experiments/README.md)，实际验收证据见 [Validation Log](../../delivery/validation-log.md)。
+文档职责：本文件定义 v0.1 的范围、需求与验收条件；不选择技术路线，不记录逐次实验或任务进度。路线验证见 [Experiments](../experiments/README.md)，实际验收证据见 [Validation Log](../delivery/validation-log.md)。
 
 ## 目标与范围
 
@@ -68,4 +68,4 @@
 
 完成首次连接路径验证；凭证、用户隔离、订单确认和防重复提交检查通过；本人真实完成取餐。朋友测试包括首次连接，不以预先代配凭证替代验收。
 
-验证编号、证据与结果记录在 [validation-log](../../delivery/validation-log.md)。
+验证编号、证据与结果记录在 [validation-log](../delivery/validation-log.md)。
