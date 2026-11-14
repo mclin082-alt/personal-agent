@@ -38,6 +38,14 @@ export interface NewProposal {
   readonly draft: Extract<ProposalDraft, { kind: 'proposal' }>;
   /** A question proposal this one answers; it is marked superseded. */
   readonly supersedes: string | null;
+  /** Order within the message when one message holds several new items (chat round 2). */
+  readonly seq?: number;
+}
+
+/** A card still waiting for the student, with when it was made (chat round 2). */
+export interface OpenCard {
+  readonly proposal: ProposalView;
+  readonly createdAt: Date;
 }
 
 export interface Tasks {
@@ -46,6 +54,13 @@ export interface Tasks {
   confirm(scope: UserScope, proposalId: string, edited?: TaskFields): Promise<TaskResult<TaskView>>;
   reject(scope: UserScope, proposalId: string): Promise<TaskResult<null>>;
   proposalViews(scope: UserScope, ids: readonly string[]): Promise<Map<string, ProposalView>>;
+  /** Cards still waiting for the student since `since`, newest first, at most `limit`. */
+  openCards(scope: UserScope, since: Date, limit: number): Promise<OpenCard[]>;
+  /**
+   * Changes a card still waiting for the student (chat round 2: "到十一点半" changes the card in
+   * place). The fields come from `planEdit`; a card that now has its time no longer asks.
+   */
+  editProposal(scope: UserScope, proposalId: string, fields: TaskFields): Promise<TaskResult<ProposalView>>;
   /** For answers to a question: the proposal (and its message) still waiting on one. */
   openQuestion(scope: UserScope, since: Date): Promise<{ proposalId: string; messageId: string } | null>;
   list(scope: UserScope, openOnly: boolean): Promise<TaskView[]>;
@@ -249,7 +264,8 @@ export function createTasks(opts: {
   return {
     async createProposal(scope, p) {
       return withUserScope(db, scope, async (tx) => {
-        const existing = await repo.getProposalByMessage(scope, tx, p.messageId);
+        const seq = p.seq ?? 0;
+        const existing = await repo.getProposalByMessage(scope, tx, p.messageId, seq);
         if (existing) return proposalView(existing);
         const target = await repo.findOpenTaskByKey(scope, tx, dedupeKey(p.draft.fields));
         let fields: TaskFields = p.draft.fields;
@@ -272,6 +288,7 @@ export function createTasks(opts: {
         }
         const row = await repo.insertProposal(scope, tx, {
           messageId: p.messageId,
+          seq,
           extracted: fields,
           fieldConfidence: p.draft.confidence,
           needsInfo: p.draft.needsInfo ? 'yes' : 'no',
@@ -326,6 +343,37 @@ export function createTasks(opts: {
     async proposalViews(scope, ids) {
       const rows = await withUserScope(db, scope, (tx) => repo.getProposals(scope, tx, ids));
       return new Map(rows.map((r) => [r.id, proposalView(r)]));
+    },
+
+    async openCards(scope, since, limit) {
+      const rows = await withUserScope(db, scope, (tx) => repo.openCards(scope, tx, since, limit));
+      return rows.map((r) => ({ proposal: proposalView(r), createdAt: r.createdAt }));
+    },
+
+    async editProposal(scope, proposalId, fields) {
+      return run(scope, async (tx) => {
+        const p = await repo.getProposal(scope, tx, proposalId, true);
+        if (!p) throw new Abort('not_found');
+        if (p.status !== 'pending') throw new Abort('already_decided');
+        // What the student said is known: the card's fields count as sure, and a card with a
+        // title and a time no longer waits on a question.
+        const sure = (v: unknown) => (v ? 0.9 : 0);
+        const complete = !!fields.title && fields.title !== '待补充' && !!fields.dueAt;
+        // Stored like a new card: times as UTC ISO strings.
+        const iso = (v: string | null | undefined) => (v ? new Date(v).toISOString() : null);
+        const row = await repo.updateProposalFields(scope, tx, p.id, {
+          extracted: { ...fields, dueAt: iso(fields.dueAt), startAt: iso(fields.startAt) },
+          fieldConfidence: {
+            type: 0.9,
+            title: sure(fields.title),
+            due_at: sure(fields.dueAt),
+            location: sure(fields.location),
+          },
+          needsInfo: complete ? 'no' : 'yes',
+          question: complete ? null : p.question,
+        });
+        return proposalView(row);
+      });
     },
 
     async openQuestion(scope, since) {

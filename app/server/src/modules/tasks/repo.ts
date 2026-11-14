@@ -166,11 +166,18 @@ export async function getProposalByMessage(
   scope: UserScope,
   tx: Tx,
   messageId: string,
+  seq = 0,
 ): Promise<ProposalRow | null> {
   const rows = await tx
     .select()
     .from(taskProposals)
-    .where(and(eq(taskProposals.userId, scope.userId), eq(taskProposals.messageId, messageId)))
+    .where(
+      and(
+        eq(taskProposals.userId, scope.userId),
+        eq(taskProposals.messageId, messageId),
+        eq(taskProposals.seq, seq),
+      ),
+    )
     .limit(1);
   return rows[0] ?? null;
 }
@@ -271,4 +278,41 @@ export async function dueBetween(scope: UserScope, tx: Tx, start: Date, end: Dat
     )
     .orderBy(tasks.dueAt)
     .limit(1000);
+}
+
+/** Cards still waiting for the student, newest first (chat round 2: given to the model). */
+export async function openCards(
+  scope: UserScope,
+  tx: Tx,
+  since: Date,
+  limit: number,
+): Promise<ProposalRow[]> {
+  return tx
+    .select()
+    .from(taskProposals)
+    .where(
+      and(
+        eq(taskProposals.userId, scope.userId),
+        eq(taskProposals.status, 'pending'),
+        gte(taskProposals.createdAt, since),
+      ),
+    )
+    .orderBy(desc(taskProposals.createdAt), desc(taskProposals.seq))
+    .limit(limit);
+}
+
+export async function updateProposalFields(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+  set: Pick<ProposalRow, 'extracted' | 'fieldConfidence' | 'needsInfo' | 'question'>,
+): Promise<ProposalRow> {
+  const rows = await tx
+    .update(taskProposals)
+    .set(set)
+    .where(and(eq(taskProposals.userId, scope.userId), eq(taskProposals.id, id)))
+    .returning();
+  const row = rows[0];
+  if (!row) throw new Error('proposal update matched no row');
+  return row;
 }

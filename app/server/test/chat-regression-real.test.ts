@@ -1,0 +1,45 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createOpenAiCompatibleClient } from '../src/platform/llm.ts';
+import { CASES } from './chat-regression/cases.ts';
+import { playCase } from './chat-regression/run.ts';
+import { openTestDatabases, resetUserData, type TestDatabases } from './db.ts';
+
+/**
+ * The chat regression set against the real model (chat round 2; owner rule 2026-11-14: every
+ * new version is tested on it). Real server code and database, simulated clock, real model.
+ * Skipped unless REPLAY_MODEL_API_KEY is set; run with `pnpm -F @pa/server replay:chat`.
+ * Optional: REPLAY_MODEL_BASE_URL, REPLAY_MODEL_NAME, REPLAY_MODEL_EXTRA_BODY (JSON).
+ */
+const key = process.env.REPLAY_MODEL_API_KEY;
+
+describe.skipIf(!key)('chat regression (real model)', () => {
+  let dbs: TestDatabases;
+  beforeAll(async () => {
+    dbs = await openTestDatabases();
+  });
+  afterAll(async () => {
+    await dbs.close();
+  });
+  const llm = createOpenAiCompatibleClient({
+    baseUrl: process.env.REPLAY_MODEL_BASE_URL ?? process.env.MODEL_BASE_URL ?? 'https://api.deepseek.com/v1',
+    apiKey: key ?? '',
+    model: process.env.REPLAY_MODEL_NAME ?? process.env.MODEL_NAME ?? 'deepseek-chat',
+    timeoutMs: 60_000,
+    ...(process.env.REPLAY_MODEL_EXTRA_BODY
+      ? { extraBody: JSON.parse(process.env.REPLAY_MODEL_EXTRA_BODY) }
+      : {}),
+  });
+
+  for (const c of CASES) {
+    it(c.name, async () => {
+      await resetUserData(dbs.owner);
+      const results = await playCase(dbs, c, llm, (t) => {
+        // The transcript is the evidence for the delivery record.
+        console.log(
+          `学生：${t.say}\n${t.replies.map((r) => `  助手：${r}`).join('\n')}${t.problems.length ? `\n  ✗ ${t.problems.join('; ')}` : ''}`,
+        );
+      });
+      expect(results.flatMap((r) => r.problems.map((p) => `「${r.say}」: ${p}`))).toEqual([]);
+    }, 180_000);
+  }
+});

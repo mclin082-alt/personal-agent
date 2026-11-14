@@ -1,23 +1,23 @@
-import { alertWord, formatShanghai, type ProposalView, type TaskType } from '@pa/domain';
+import { alertWord, formatShanghai, hasNoEnd, type ProposalView } from '@pa/domain';
 
-/** Student-facing reply texts (product text, Chinese). */
-const TYPE_LABEL: Record<TaskType, string> = {
-  submit: '提交',
-  attend: '参加',
-  collect: '领取',
-  other: '事项',
-};
+// Student-facing reply texts (product text, Chinese).
 
-/** `11月10日 周二 14:00–14:30` for an appointment, else the deadline. */
+/**
+ * Event (日程): `时间 11月10日 周二 14:00–14:30`, or just the start when no end was given.
+ * Task (待办): `截止 …`. The word 截止 is never used for an event (chat round 2).
+ */
 function when(f: { dueAt: string | null; startAt: string | null }): string {
-  if (!f.dueAt) return '截止时间未知';
-  if (!f.startAt) return `截止 ${formatShanghai(new Date(f.dueAt))}`;
-  return `时间 ${formatShanghai(new Date(f.startAt))}–${formatShanghai(new Date(f.dueAt)).slice(-5)}`;
+  if (f.startAt && f.dueAt) {
+    const start = formatShanghai(new Date(f.startAt));
+    return hasNoEnd(f) ? `时间 ${start}` : `时间 ${start}–${formatShanghai(new Date(f.dueAt)).slice(-5)}`;
+  }
+  if (!f.dueAt) return '时间未定';
+  return `截止 ${formatShanghai(new Date(f.dueAt))}`;
 }
 
 export function proposalReply(p: ProposalView): string {
   const f = p.fields;
-  const parts = [`${TYPE_LABEL[f.type]}「${f.title}」`];
+  const parts = [`${f.startAt ? '日程' : '待办'}「${f.title}」`];
   parts.push(when(f));
   if (f.location) parts.push(`地点 ${f.location}`);
   if (f.requirements) parts.push(`要求：${f.requirements}`);

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { alertMinutesSchema, alertWord } from './reminders.ts';
 import { shanghaiDate } from './time.ts';
-import { type TaskFields, taskFieldsSchema } from './understanding.ts';
+import { hasNoEnd, ITEM_KINDS, shapeTimes, type TaskFields, taskFieldsSchema } from './understanding.ts';
 
 /**
  * The one write tool of the chat (ADR 0035 round 2, docs/design/notifications.md). One call
@@ -18,6 +18,10 @@ const score = z.number().min(0).max(1);
 export const writeItemSchema = z.object({
   /** null = a new item. Otherwise a short part of an existing item's title, to edit that item. */
   match: z.string().trim().max(60).nullish(),
+  /** Number of a card still waiting for confirmation (the open cards in the prompt), to change it. */
+  card: z.number().int().min(1).max(9).nullish(),
+  /** event (日程: has a start, the end is optional) or task (待办: has a deadline). */
+  kind: z.enum(ITEM_KINDS).nullish(),
   type: z.enum(['submit', 'attend', 'collect']).nullish(),
   title: z.string().trim().max(80).nullish(),
   due_at: z.string().max(40).nullish(),
@@ -86,7 +90,8 @@ function shortTime(iso: string | null): string {
   const d = new Date(new Date(iso).getTime() + 8 * 3_600_000);
   const hh = String(d.getUTCHours()).padStart(2, '0');
   const mm = String(d.getUTCMinutes()).padStart(2, '0');
-  return `${shanghaiDate(new Date(iso)).slice(5).replace('-', '月').replace(/^0/, '')}日 ${hh}:${mm}`;
+  const [, month, day] = shanghaiDate(new Date(iso)).split('-').map(Number);
+  return `${month}月${day}日 ${hh}:${mm}`;
 }
 
 export type EditPlan =
@@ -109,6 +114,8 @@ export function planEdit(current: TaskFields & { alertMinutes: number | null }, 
     if (item.due_at) dueAt = item.due_at;
     if (item.start_at) startAt = item.start_at;
   }
+  // A kind said in the edit reshapes the times (an event gets an end no earlier than its start).
+  if (item.kind) ({ startAt, dueAt } = shapeTimes(item.kind, startAt, dueAt));
   const alert = stated(item);
   const next = {
     type: item.type ?? current.type,
@@ -127,8 +134,12 @@ export function planEdit(current: TaskFields & { alertMinutes: number | null }, 
   if (time(f.startAt) !== time(current.startAt)) {
     changes.push(`开始：${shortTime(current.startAt ?? null)} → ${shortTime(f.startAt ?? null)}`);
   }
-  if (time(f.dueAt) !== time(current.dueAt)) {
-    changes.push(`${f.startAt ? '结束' : '截止'}：${shortTime(current.dueAt)} → ${shortTime(f.dueAt)}`);
+  const noEnd = (x: { startAt?: string | null; dueAt: string | null }) =>
+    hasNoEnd({ ...x, startAt: x.startAt ?? null });
+  if (time(f.dueAt) !== time(current.dueAt) && !(noEnd(f) && noEnd(current))) {
+    const end = (x: { startAt?: string | null; dueAt: string | null }) =>
+      noEnd(x) ? '无' : shortTime(x.dueAt);
+    changes.push(`${f.startAt ? '结束' : '截止'}：${end(current)} → ${end(f)}`);
   }
   if ((f.location ?? null) !== (current.location ?? null)) {
     changes.push(`地点：${current.location ?? '无'} → ${f.location ?? '无'}`);

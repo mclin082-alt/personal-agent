@@ -8,7 +8,7 @@
 
 - The owner will now read the repository often: some designs must sit next to the code, and the owner is the one who reviews and polishes them.
 - The owner cannot read `docs/design/` today. Three causes, checked in the files:
-  1. **Documents follow history, not concepts.** `chat-input.md` (316 lines) holds a Round 2 proposal, a summary, the tool-calling principle, the tool list, a weather pilot, the input bar, voice, limits, build notes twice and a "paused" note. `notifications.md` (277 lines) opens with Round 2 and has seven sections marked "added, owner question".
+  1. **Documents follow history, not concepts.** `chat-input.md` (316 lines) holds Round 2, a summary, the tool-calling principle, the tool list, a weather pilot, the input bar, voice, limits, build notes twice and a "paused" note. `notifications.md` (277 lines) opens with Round 2 and has seven sections marked "added, owner question".
   2. **One concept is spread over many files.** Tools are described in `chat-input.md`, `agent-runtime.md`, `notifications.md`, ADR 0025 and ADR 0036. The code has them in one place (`app/server/src/modules/understanding/tools.ts`, schemas in `packages/domain/src/chat-tools.ts`): 7 tools.
   3. **Three kinds of text are mixed**: the design now, how it was reached, and the build order and test evidence.
 - `stage1-architecture.md` (449 lines, 15 sections) is architecture, data model, understanding, reminders, deployment, cost and long-term evolution in one file.
@@ -81,7 +81,7 @@ One row per tool, same columns for all:
 | Today | Becomes |
 | --- | --- |
 | `agent-runtime.md` | `agent/loop.md`; its gate section → `agent/guardrails.md` |
-| `chat-input.md` | `features/chat.md` (current behavior + the Round 2 proposal as "Proposed change") · tools → `agent/tools.md` · limits → `agent/models.md` · build notes → `delivery/` |
+| `chat-input.md` | `features/chat.md` (current behavior, Round 2 folded into the body) · tools → `agent/tools.md` · limits → `agent/models.md` · build notes → `delivery/` |
 | `notifications.md` | `features/notifications.md` (current only) · fields and event/task → `features/items.md` · acceptance → `delivery/notifications-r1.md`, `-r2.md` (exist) |
 | `goals.md`, `artifacts.md`, `ui-muse-style.md` | `features/goals.md`, `features/libraries.md`, `features/ui.md` |
 | `stage1-architecture.md` | `platform/architecture.md` (§1 to §3, §9) · `features/items.md` (§4) · `platform/data.md` (§5) · `features/wechat.md` (§6) · `agent/prompts.md` (§7) · `platform/deployment.md` (§11) · `agent/models.md` (§15) · §12 build order → plan · §14 evolution → `product/` |
@@ -114,7 +114,7 @@ One row per tool, same columns for all:
 **Step 1 (about half a day; the owner then judges whether it reads well):**
 
 1. `design/agent/tools.md` with the table and the check in `pnpm check`.
-2. `design/features/chat.md` and `design/features/notifications.md` rewritten to the outline, current state only; the chat Round 2 proposal kept as "Proposed change".
+2. `design/features/chat.md` and `design/features/notifications.md` rewritten to the outline, current state only (chat Round 2, built 2026-11-14, folded into the body).
 3. `design/README.md`: three questions.
 
 **Step 2 (about one day):**

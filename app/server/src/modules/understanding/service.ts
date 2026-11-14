@@ -69,7 +69,8 @@ import {
 } from './replies.ts';
 import {
   chatToolsFor,
-  parseToolsReply,
+  openCardLine,
+  parseToolsReplies,
   type RecentTurn,
   type ToolsOutcome,
   toolArgumentKeys,
@@ -78,11 +79,13 @@ import {
   WEB_ANSWER_SYSTEM_PROMPT,
   webAnswerUserPrompt,
 } from './tools.ts';
-import { applyWriteItems } from './write-items.ts';
+import { applyWriteItems, type NumberedCard } from './write-items.ts';
 
 /** Context for typed messages: the last few turns of the last two hours (goal questions and answers). */
 const RECENT_TURNS = 6;
 const RECENT_WINDOW_MS = 2 * 3_600_000;
+/** Cards still waiting for the student that the model sees and can change (chat round 2). */
+const OPEN_CARDS = 3;
 
 export interface UnderstandingOptions {
   readonly appDb: AppDb;
@@ -225,8 +228,20 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       },
     );
 
+  /** Waiting cards of the last two hours, newest first, numbered 1.. as the model sees them. */
+  const numberedCards = async (scope: UserScope, at: Date): Promise<NumberedCard[]> =>
+    (await opts.tasks.openCards(scope, new Date(at.getTime() - RECENT_WINDOW_MS), OPEN_CARDS))
+      .filter((c) => c.createdAt.getTime() <= at.getTime())
+      .map((c, i) => ({ n: i + 1, proposal: c.proposal }));
+
   /** The message with its time and the last few turns, each inside its own block. */
-  const typedUserPrompt = async (scope: UserScope, messageId: string, text: string, at: Date) => {
+  const typedUserPrompt = async (
+    scope: UserScope,
+    messageId: string,
+    text: string,
+    at: Date,
+    cards: readonly NumberedCard[] = [],
+  ) => {
     const recent: RecentTurn[] = (await inbox.conversation(scope, RECENT_TURNS + 1))
       .filter(
         (m) => m.id !== messageId && m.text && at.getTime() - Date.parse(m.createdAt) < RECENT_WINDOW_MS,
@@ -234,11 +249,21 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       .filter((m) => Date.parse(m.createdAt) <= at.getTime())
       .slice(-RECENT_TURNS)
       .map((m) => ({ from: m.direction === 'in' ? 'student' : 'assistant', text: m.text }));
-    return toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent });
+    const openCards = cards.map((c) =>
+      openCardLine(c.n, c.proposal.fields, c.proposal.question, (d) => shanghaiIso(d)),
+    );
+    return toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent, openCards });
   };
 
   /** Typed messages: the model may call a tool (docs/design/chat-input.md). */
-  const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, text: string, at: Date) => {
+  const chooseTool = async (
+    scope: UserScope,
+    llm: LlmClient,
+    messageId: string,
+    text: string,
+    at: Date,
+    cards: readonly NumberedCard[],
+  ) => {
     const luckin = opts.luckin?.enabledFor(scope) ?? false;
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
     const memoryNames = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
@@ -249,14 +274,14 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       documents: Boolean(opts.documents),
       memoryContext,
     });
-    return callModel<ToolsOutcome | typeof TASK_ARGS_UNUSABLE>(
+    return callModel<ToolsOutcome[] | typeof TASK_ARGS_UNUSABLE>(
       scope,
       llm,
       messageId,
-      { system, user: await typedUserPrompt(scope, messageId, text, at), tools },
+      { system, user: await typedUserPrompt(scope, messageId, text, at, cards), tools },
       (res) => {
-        const parsed = parseToolsReply(res);
-        if (parsed || res.toolCalls?.[0]?.name !== 'write_items') return parsed;
+        const parsed = parseToolsReplies(res);
+        if (parsed || res.toolCalls?.length !== 1 || res.toolCalls[0]?.name !== 'write_items') return parsed;
         // B17: the model chose the right tool but its arguments cannot be used. Asking again
         // gives the same reply (temperature 0), so stop here and extract in JSON mode instead.
         const raw = res.toolCalls[0]?.arguments;
@@ -298,23 +323,46 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     text: string,
     at: Date,
   ): Promise<ProcessOutcome> {
-    let chosen: ToolsOutcome | { kind: 'extracted'; extraction: Extraction } | Limited | null;
-    const picked = await chooseTool(scope, llm, messageId, text, at);
+    type Chosen = ToolsOutcome | { kind: 'extracted'; extraction: Extraction };
+    let chosen: Chosen[] | Limited | null;
+    const cards = await numberedCards(scope, at);
+    const picked = await chooseTool(scope, llm, messageId, text, at, cards);
     if (picked && 'kind' in picked && picked.kind === TASK_ARGS_UNUSABLE.kind) {
       const extraction = await extractTyped(scope, llm, messageId, text, at);
-      chosen = extraction && !('limited' in extraction) ? { kind: 'extracted', extraction } : extraction;
+      chosen = extraction && !('limited' in extraction) ? [{ kind: 'extracted', extraction }] : extraction;
     } else {
-      chosen = picked as ToolsOutcome | Limited | null;
+      chosen = picked as ToolsOutcome[] | Limited | null;
     }
     if (chosen && 'limited' in chosen) return limitedOutcome(scope, messageId, chosen);
-    if (!chosen) {
+    if (!chosen || chosen.length === 0) {
       await inbox.reply(scope, FAILED_REPLY, null);
       await inbox.finish(scope, messageId, 'failed');
       return 'failed';
     }
+    // Every request of the message is done, in order (chat round 2). Each step replies; the
+    // message is finished once at the end, unless a step already finished it (a limit).
+    let outcome: ProcessOutcome = 'answer';
+    for (const step of chosen) {
+      const r = await runStep(scope, llm, messageId, text, at, step, cards);
+      if (r === 'limited' || r === 'document') return r;
+      if (r === 'proposal' || outcome === 'answer') outcome = r;
+    }
+    await inbox.finish(scope, messageId, 'processed');
+    return outcome;
+  }
+
+  /** One tool result of a typed message. Replies to the student; does not finish the message. */
+  async function runStep(
+    scope: UserScope,
+    llm: LlmClient,
+    messageId: string,
+    text: string,
+    at: Date,
+    chosen: ToolsOutcome | { kind: 'extracted'; extraction: Extraction },
+    cards: readonly NumberedCard[],
+  ): Promise<ProcessOutcome> {
     const answer = async (reply: string): Promise<ProcessOutcome> => {
       await inbox.reply(scope, reply, null);
-      await inbox.finish(scope, messageId, 'processed');
       return 'answer';
     };
     switch (chosen.kind) {
@@ -326,11 +374,10 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
           { tasks: opts.tasks, inbox, reminders: opts.reminders ?? null },
           scope,
           chosen.args,
-          { messageId, messageTime: at, cardShown: false },
+          { messageId, messageTime: at, cardShown: false, cards },
         );
         if (!r.shown) return answer(r.notTask ? NOT_TASK_REPLY : FAILED_REPLY);
-        await inbox.finish(scope, messageId, 'processed');
-        return r.notTask ? 'answer' : 'proposal';
+        return r.card ? 'proposal' : 'answer';
       }
       case 'find_my_tasks':
         // Read-only, the student's own tasks; the text comes from our data, not from the model.
@@ -428,7 +475,6 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         if (draft.kind === 'not_task') return answer(NOT_TASK_REPLY);
         const proposal = await opts.tasks.createProposal(scope, { messageId, draft, supersedes: null });
         await inbox.reply(scope, proposalReply(proposal), proposal.id);
-        await inbox.finish(scope, messageId, 'processed');
         return 'proposal';
       }
     }
@@ -483,9 +529,10 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       return 'budget';
     }
 
-    // Typed text on its own may be a question, a weather lookup or a task: let the model pick a tool.
-    // Files and answers to an open question keep the notice-extraction path.
-    if (!hasFiles && !question) {
+    // Typed text may be a question, a weather lookup, a task, or an answer to a card's question:
+    // the model picks the tools and sees the waiting cards (chat round 2). Files keep the
+    // notice-extraction path.
+    if (!hasFiles) {
       if (opts.agent && opts.agentUserIds?.has(scope.userId)) {
         // The run replies and finishes the message itself; here we only start it.
         await opts.agent.startForMessage(scope, {
@@ -506,11 +553,6 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       return 'failed';
     }
     const draft = buildProposalDraft(extraction, message.createdAt);
-    // Typed text sent while a card waits for an answer, but which is not that answer ("你能做什么"):
-    // treat it as a new chat message instead of replying "no task found" (2026-11-11 phone test).
-    if (draft.kind === 'not_task' && question && !hasFiles && message.text.trim()) {
-      return processTyped(scope, llm, messageId, message.text, message.createdAt);
-    }
     if (draft.kind === 'not_task') {
       await inbox.reply(scope, NOT_TASK_REPLY + note, null);
       await inbox.finish(scope, messageId, 'processed');

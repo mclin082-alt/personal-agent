@@ -144,7 +144,8 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
 
   const pending = dashboard?.pending.length ?? 0;
   const tabs: { key: Tab; label: string; icon: ReactNode; badge?: number }[] = [
-    { key: 'chat', label: '对话', icon: <ChatIcon />, badge: pending },
+    // Cards waiting for confirmation; not shown while the student is on the Chat page (chat round 2).
+    { key: 'chat', label: '对话', icon: <ChatIcon />, badge: tab === 'chat' ? 0 : pending },
     { key: 'tasks', label: '待办', icon: <TasksIcon /> },
     { key: 'ideas', label: '灵感', icon: <IdeasIcon /> },
     { key: 'libraries', label: '资料库', icon: <LibrariesIcon /> },

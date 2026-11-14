@@ -113,6 +113,13 @@
       "when": 1794577271248,
       "tag": "0015_alert_field",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794647945357,
+      "tag": "0016_proposal_seq",
+      "breakpoints": true
     }
   ]
 }

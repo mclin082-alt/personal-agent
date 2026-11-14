@@ -36,7 +36,9 @@ export type WeatherArgs = z.infer<typeof weatherArgsSchema>;
 const MAX_LISTED = 8;
 
 function line(t: TaskView): string {
-  const due = t.dueAt ? formatShanghai(new Date(t.dueAt)) : '无截止时间';
+  // An event shows its start; a task its deadline.
+  const at = t.startAt ?? t.dueAt;
+  const due = at ? formatShanghai(new Date(at)) : '无截止时间';
   return `· ${t.title}（${due}${t.location ? `，${t.location}` : ''}）`;
 }
 
