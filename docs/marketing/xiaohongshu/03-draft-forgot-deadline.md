@@ -1,6 +1,6 @@
 # Post 03 · draft · Saw the notice, forgot the deadline
 
-**Status: text draft, second version (2026-11-14, after the owner's review). Not posted.** The owner decided it does not go out until the trial without sign-up is built ([ADR 0038](../../decisions/0038-guest-trial-before-sign-up.md), proposed), so the earliest date is 2026-11-17. Images are not made yet; each page is described below.
+**Status: text draft, second version (2026-11-14, after the owner's review). Not posted.** The owner decided it does not go out until the trial without sign-up is built ([ADR 0038](../../decisions/0038-guest-trial-before-sign-up.md)); it was built on 2026-11-14 and goes to the host with the next update, so the earliest date is 2026-11-16 after the update and the owner's phone check. Images are not made yet; each page is described below.
 
 ## Angle
 
@@ -61,6 +61,8 @@ Other titles: 「通知看到了，转头就忘了交」, 「群通知看了就�
 ```
 
 ## Images, page by page (draft, not made)
+
+**Owner, 2026-11-14: the agent does not make these images.** The plan below stays as a brief.
 
 Six pages, 1080×1440, same look as post 01 (cream background, black headline, yellow highlight). Screens are real app screens with made-up sample tasks.
 

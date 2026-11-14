@@ -3,7 +3,7 @@ import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { fetchMe, logout } from './api/auth.ts';
 import { reportOpened, turnOff } from './api/reminders.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
-import { ChatIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } from './Icons.tsx';
+import { BackIcon, ChatIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } from './Icons.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
 import { ChatPage } from './pages/ChatPage.tsx';
 import { LibrariesPage } from './pages/LibrariesPage.tsx';
@@ -49,7 +49,7 @@ export function App() {
 
   return (
     <main className="page">
-      {session.kind !== 'user' && <h1>学生事务助理</h1>}
+      {session.kind !== 'user' && <h1>AI 助理</h1>}
       {resetToken ? (
         <ResetPage token={resetToken} onDone={leaveReset} />
       ) : (
@@ -60,6 +60,7 @@ export function App() {
           {session.kind === 'user' && (
             <Home
               me={session.me}
+              onAccountChanged={refresh}
               onLogout={() => {
                 // This device stops getting the student's reminders first (RR-16, shared phones).
                 turnOff()
@@ -92,9 +93,19 @@ function openRequest(url: string): OpenRequest | null {
   return { task, reminder: q.get('r'), settings };
 }
 
-function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
+function Home({
+  me,
+  onLogout,
+  onAccountChanged,
+}: {
+  me: MeResponse;
+  onLogout: () => void;
+  /** The guest signed up (ADR 0038): fetch /me again. */
+  onAccountChanged: () => void;
+}) {
   const [tab, setTab] = useState<Tab>('chat');
   const [settings, setSettings] = useState(false);
+  const [signUp, setSignUp] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [version, setVersion] = useState(0);
@@ -123,13 +134,15 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
   }, []);
   const reload = useCallback(() => {
     setVersion((v) => v + 1);
+    // A guest's count of trial messages left lives in /me (ADR 0038).
+    if (me.guest) onAccountChanged();
     fetchDashboard()
       .then(setDashboard)
       .catch(() => undefined);
     fetchUsage()
       .then(setUsage)
       .catch(() => undefined);
-  }, []);
+  }, [me.guest, onAccountChanged]);
   useEffect(reload, [reload]);
   // Deadlines pass while the page is open: refresh the grouping every minute and on return.
   useEffect(() => {
@@ -151,8 +164,35 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
     { key: 'libraries', label: '资料库', icon: <LibrariesIcon /> },
   ];
 
+  if (signUp) {
+    return (
+      <section>
+        <div className="topbar">
+          <button type="button" className="icon-btn" aria-label="Back" onClick={() => setSignUp(false)}>
+            <BackIcon />
+          </button>
+          <h2 className="page-title">注册</h2>
+        </div>
+        <AuthPage
+          sheet
+          onDone={() => {
+            setSignUp(false);
+            onAccountChanged();
+          }}
+        />
+      </section>
+    );
+  }
+
   if (settings) {
-    return <SettingsPage me={me} onBack={() => setSettings(false)} onLogout={onLogout} />;
+    return (
+      <SettingsPage
+        me={me}
+        onBack={() => setSettings(false)}
+        onLogout={onLogout}
+        onSignUp={() => setSignUp(true)}
+      />
+    );
   }
 
   return (
@@ -162,6 +202,16 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
           <MenuIcon />
         </button>
       </header>
+      {me.guest && (
+        <div className="guest-bar small" role="status">
+          <span>
+            {me.guestMessagesLeft ? `试用中 · 还可以发 ${me.guestMessagesLeft} 条` : '试用次数用完了'}
+          </span>
+          <button type="button" onClick={() => setSignUp(true)}>
+            注册
+          </button>
+        </div>
+      )}
       <div className="tab-content">
         {tab === 'tasks' && (
           <TasksPage
@@ -199,7 +249,8 @@ function Home({ me, onLogout }: { me: MeResponse; onLogout: () => void }) {
             onChanged={reload}
             draft={chatDraft}
             onDraftUsed={() => setChatDraft(null)}
-            openReminders={() => setSettings(true)}
+            openReminders={() => (me.guest ? setSignUp(true) : setSettings(true))}
+            onGuestLimit={() => setSignUp(true)}
           />
         )}
       </div>

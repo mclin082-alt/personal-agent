@@ -97,6 +97,8 @@ export interface UnderstandingOptions {
   readonly weather: Weather | null;
   /** Live web search for the `web_search` tool (N15); null means the tool is not offered. */
   readonly webSearch: WebSearch | null;
+  /** Guests (ADR 0038) get no web search and no documents. Absent = nobody is a guest. */
+  readonly isGuest?: (scope: UserScope) => Promise<boolean>;
   /** Searches per student per day (Asia/Shanghai) and the estimated fee per search. */
   readonly webSearchDailyLimit: number;
   readonly webSearchCostFen: number;
@@ -268,10 +270,11 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
     const memoryNames = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
     const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
+    const guest = (await opts.isGuest?.(scope)) ?? false;
     const { tools, system } = chatToolsFor({
       luckin,
-      webSearch: opts.webSearch !== null,
-      documents: Boolean(opts.documents),
+      webSearch: opts.webSearch !== null && !guest,
+      documents: Boolean(opts.documents) && !guest,
       memoryContext,
     });
     return callModel<ToolsOutcome[] | typeof TASK_ARGS_UNUSABLE>(

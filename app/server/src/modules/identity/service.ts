@@ -1,4 +1,4 @@
-import { type AuthErrorCode, type MeResponse, normalizeLoginIdentifier } from '@pa/domain';
+import { type AuthErrorCode, type MeResponse, normalizeLoginIdentifier, shanghaiWindows } from '@pa/domain';
 import type { AppDb } from '../../platform/db.ts';
 import { type UserScope, unsafeCreateUserScope } from '../../platform/scope.ts';
 import type { Storage } from '../../platform/storage.ts';
@@ -13,7 +13,7 @@ import {
   verifyPassword,
 } from './crypto.ts';
 import { DEFAULT_RATE_LIMITS, type IdentityRateLimits, RateLimiter } from './rate-limit.ts';
-import { deleteSession, getProfile } from './repo.ts';
+import { countSentMessages, deleteSession, getProfile } from './repo.ts';
 import type { IdentitySystemRepo, SignupCodeInfo } from './system-repo.ts';
 
 export interface IdentityOptions {
@@ -22,7 +22,26 @@ export interface IdentityOptions {
   readonly registrationMode: 'invite' | 'open';
   readonly sessionTtlDays: number;
   readonly rateLimits?: IdentityRateLimits;
+  /** Guest trial (ADR 0038); null or absent = off. Only offered with open registration. */
+  readonly guestTrial?: GuestTrialOptions | null;
+  /** Open registration: at most this many accounts (ADR 0038); null or absent = no cap. */
+  readonly accountCap?: number | null;
   readonly now?: () => Date;
+}
+
+export interface GuestTrialOptions {
+  /** Messages a guest can send before signing up. */
+  readonly messageLimit: number;
+  /** New guests per client IP per day. */
+  readonly perIpDaily: number;
+  /** New users (guests and accounts) per day for the whole site. */
+  readonly dailyCap: number;
+}
+
+/** Whether the scope is a guest, and how many trial messages are left (null for an account). */
+export interface GuestState {
+  readonly guest: boolean;
+  readonly messagesLeft: number | null;
 }
 
 /** A new session: the raw token goes only into the cookie. */
@@ -44,7 +63,25 @@ export interface RegisterInput {
 }
 
 export interface Identity {
-  register(input: RegisterInput, clientIp: string): Promise<Result<IssuedSession>>;
+  /**
+   * New account, or, when `currentToken` is a guest's session, that guest turned into the account
+   * with everything it sent (ADR 0038).
+   */
+  register(input: RegisterInput, clientIp: string, currentToken?: string): Promise<Result<IssuedSession>>;
+  /**
+   * Starts a guest trial (ADR 0038). `null` when `currentToken` is already a live session (nothing
+   * new is created).
+   */
+  startGuest(
+    dataNoticeVersion: string,
+    clientIp: string,
+    currentToken?: string,
+  ): Promise<Result<IssuedSession | null>>;
+  /** Trial size when the guest trial is on, else null (shown before login). */
+  readonly guestMessageLimit: number | null;
+  /** Invite mode: the sign-up form needs a code. Open mode: it does not (ADR 0038). */
+  readonly signupCodeRequired: boolean;
+  guestState(scope: UserScope): Promise<GuestState>;
   login(loginIdentifier: string, password: string, clientIp: string): Promise<Result<IssuedSession>>;
   /** The only way the rest of the server obtains a UserScope: from a valid session token. */
   authenticate(sessionToken: string | undefined): Promise<UserScope | null>;
@@ -62,6 +99,21 @@ export function createIdentity(opts: IdentityOptions): Identity {
   const loginPerIdentifier = new RateLimiter(limits.loginPerIdentifier, nowMs);
   const loginPerIp = new RateLimiter(limits.loginPerIp, nowMs);
   const registerPerIp = new RateLimiter(limits.registerPerIp, nowMs);
+  const trial = opts.registrationMode === 'open' && opts.guestTrial ? opts.guestTrial : null;
+  const guestPerIp = new RateLimiter({ limit: trial?.perIpDaily ?? 0, windowMs: 86_400_000 }, nowMs);
+
+  const authenticate = async (sessionToken: string | undefined): Promise<UserScope | null> => {
+    if (!sessionToken || sessionToken.length > 128) return null;
+    const userId = await opts.systemRepo.findSessionUser(sha256Hex(sessionToken), now());
+    return userId ? unsafeCreateUserScope(userId) : null;
+  };
+
+  const guestState = async (scope: UserScope): Promise<GuestState> => {
+    const p = await getProfile(scope, opts.appDb);
+    if (!p || p.loginIdentifier !== null) return { guest: false, messagesLeft: null };
+    const sent = await countSentMessages(scope, opts.appDb);
+    return { guest: true, messagesLeft: Math.max(0, (trial?.messageLimit ?? 0) - sent) };
+  };
 
   const newSession = () => {
     const token = randomToken();
@@ -70,7 +122,29 @@ export function createIdentity(opts: IdentityOptions): Identity {
   };
 
   return {
-    async register(input, clientIp) {
+    guestMessageLimit: trial?.messageLimit ?? null,
+    signupCodeRequired: opts.registrationMode === 'invite',
+    guestState,
+
+    async startGuest(dataNoticeVersion, clientIp, currentToken) {
+      if (!trial) return fail('guest_off');
+      if (currentToken && (await authenticate(currentToken))) return { ok: true, value: null };
+      if (guestPerIp.isLimited(clientIp)) return fail('rate_limited');
+      guestPerIp.hit(clientIp);
+      const session = newSession();
+      const at = now();
+      const r = await opts.systemRepo.createGuest(
+        session.record,
+        at,
+        shanghaiWindows(at).dayStart,
+        trial.dailyCap,
+        dataNoticeVersion,
+      );
+      if (r.kind !== 'ok') return fail('guest_off');
+      return { ok: true, value: { token: session.token, expiresAt: session.record.expiresAt } };
+    },
+
+    async register(input, clientIp, currentToken) {
       if (registerPerIp.isLimited(clientIp)) return fail('rate_limited');
       registerPerIp.hit(clientIp);
 
@@ -82,6 +156,9 @@ export function createIdentity(opts: IdentityOptions): Identity {
         inviteHash = inviteCodeHash(input.inviteCode);
       }
       const passwordHash = await hashPassword(input.password);
+      // A guest signing up keeps their row and data (ADR 0038).
+      const current = currentToken ? await authenticate(currentToken) : null;
+      const upgradeUserId = current && (await guestState(current)).guest ? current.userId : null;
       const session = newSession();
       const result = await opts.systemRepo.register(
         {
@@ -94,6 +171,10 @@ export function createIdentity(opts: IdentityOptions): Identity {
         inviteHash,
         session.record,
         now(),
+        {
+          upgradeUserId,
+          accountCap: opts.registrationMode === 'open' ? (opts.accountCap ?? null) : null,
+        },
       );
       if (result.kind !== 'ok') return fail(result.kind);
       return { ok: true, value: { token: session.token, expiresAt: session.record.expiresAt } };
@@ -119,11 +200,7 @@ export function createIdentity(opts: IdentityOptions): Identity {
       return { ok: true, value: { token: session.token, expiresAt: session.record.expiresAt } };
     },
 
-    async authenticate(sessionToken) {
-      if (!sessionToken || sessionToken.length > 128) return null;
-      const userId = await opts.systemRepo.findSessionUser(sha256Hex(sessionToken), now());
-      return userId ? unsafeCreateUserScope(userId) : null;
-    },
+    authenticate,
 
     async logout(scope, sessionToken) {
       await deleteSession(scope, opts.appDb, sha256Hex(sessionToken));
@@ -132,12 +209,15 @@ export function createIdentity(opts: IdentityOptions): Identity {
     async me(scope) {
       const p = await getProfile(scope, opts.appDb);
       if (!p) return null;
+      const g = await guestState(scope);
       return {
         id: p.id,
         displayName: p.displayName,
         loginIdentifier: p.loginIdentifier,
         identifierKind: p.identifierKind,
         identifierVerified: p.identifierVerifiedAt !== null,
+        guest: g.guest,
+        guestMessagesLeft: g.messagesLeft,
       };
     },
 
@@ -249,4 +329,25 @@ export async function deleteAccount(
     }
   }
   return { userId: deleted.userId, files: deleted.storageKeys.length, fileErrors };
+}
+
+/**
+ * Deletes guests who never signed up, older than `ttlDays` (ADR 0038), with their uploaded files.
+ * Run daily by the worker. Returns how many guests were deleted.
+ */
+export async function purgeOldGuests(
+  repo: IdentitySystemRepo,
+  storage: Storage,
+  ttlDays: number,
+  now: Date = new Date(),
+): Promise<number> {
+  const r = await repo.purgeGuests(new Date(now.getTime() - ttlDays * 86_400_000));
+  for (const key of r.storageKeys) {
+    try {
+      await storage.delete(key);
+    } catch {
+      // A file left on disk is unreachable without its row; counted nowhere, harmless.
+    }
+  }
+  return r.users;
 }

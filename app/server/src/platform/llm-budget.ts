@@ -58,7 +58,7 @@ export async function monthlyUsageReport(db: SystemDb, now: Date): Promise<Usage
   const { monthStart } = shanghaiWindows(now);
   const rows = await db.execute<{
     user_id: string;
-    login_identifier: string;
+    login_identifier: string | null;
     messages: number;
     calls: number;
     input_tokens: number;
@@ -77,7 +77,7 @@ export async function monthlyUsageReport(db: SystemDb, now: Date): Promise<Usage
     order by sum(l.estimated_cost_fen) desc`);
   return rows.rows.map((r) => ({
     userId: r.user_id,
-    loginIdentifier: r.login_identifier,
+    loginIdentifier: r.login_identifier ?? '(试用)',
     messages: r.messages,
     calls: r.calls,
     inputTokens: r.input_tokens,

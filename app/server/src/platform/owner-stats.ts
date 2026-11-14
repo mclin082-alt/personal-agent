@@ -16,6 +16,11 @@ export interface OwnerStats {
     /** Sign-ups per day for the last 7 days, oldest first, days with none included. */
     readonly byDay: readonly { readonly date: string; readonly n: number }[];
   };
+  /**
+   * Guest trial (ADR 0038), last 7 days: guests started, guests who used every trial message,
+   * and guests who then signed up.
+   */
+  readonly guests7d: { readonly started: number; readonly usedAll: number; readonly signedUp: number };
   /** Accounts that sent at least one message. */
   readonly active: { readonly today: number; readonly d7: number };
   /** The path from a message to a finished task, last 7 days. */
@@ -73,7 +78,12 @@ function shanghaiDay(at: Date): string {
 
 const int = (v: unknown): number => Number(v ?? 0);
 
-export async function ownerStats(db: SystemDb, now: Date, accountLimit = 50): Promise<OwnerStats> {
+export async function ownerStats(
+  db: SystemDb,
+  now: Date,
+  accountLimit = 50,
+  guestMessageLimit = 3,
+): Promise<OwnerStats> {
   const { dayStart, monthStart } = shanghaiWindows(now);
   const d7Start = new Date(dayStart.getTime() - 6 * DAY_MS);
 
@@ -81,14 +91,22 @@ export async function ownerStats(db: SystemDb, now: Date, accountLimit = 50): Pr
     sql`select beat_at from system_heartbeats where name = 'worker'`,
   );
 
+  // Accounts only: a guest (no login name, ADR 0038) is counted under guests7d.
   const acc = await db.execute<{ total: number; today: number; d7: number }>(sql`
     select count(*)::int as total,
       count(*) filter (where created_at >= ${dayStart})::int as today,
       count(*) filter (where created_at >= ${d7Start})::int as d7
-    from users where deleted_at is null`);
+    from users where deleted_at is null and login_identifier is not null`);
   const days = await db.execute<{ day: string; n: number }>(sql`
     select to_char(created_at at time zone 'Asia/Shanghai', 'YYYY-MM-DD') as day, count(*)::int as n
-    from users where deleted_at is null and created_at >= ${d7Start} group by 1`);
+    from users where deleted_at is null and login_identifier is not null and created_at >= ${d7Start}
+    group by 1`);
+  const guests = await db.execute<{ started: number; used_all: number; signed_up: number }>(sql`
+    select count(*)::int as started,
+      count(*) filter (where (select count(*) from messages m
+        where m.user_id = u.id and m.direction = 'in') >= ${guestMessageLimit})::int as used_all,
+      count(*) filter (where u.login_identifier is not null)::int as signed_up
+    from users u where u.deleted_at is null and u.guest_since >= ${d7Start}`);
   const perDay = new Map(days.rows.map((r) => [r.day, r.n]));
   const byDay = Array.from({ length: 7 }, (_, i) => {
     const date = shanghaiDay(new Date(d7Start.getTime() + i * DAY_MS));
@@ -172,7 +190,7 @@ export async function ownerStats(db: SystemDb, now: Date, accountLimit = 50): Pr
       (select count(*) from tasks t
         where t.user_id = u.id and t.state in ('planned', 'in_progress', 'follow_up'))::int as open_tasks,
       (select count(*) from tasks t where t.user_id = u.id and t.state = 'completed')::int as completed_tasks
-    from users u where u.deleted_at is null
+    from users u where u.deleted_at is null and u.login_identifier is not null
     order by last_message_at desc nulls last, u.created_at desc
     limit ${accountLimit}`);
 
@@ -185,6 +203,11 @@ export async function ownerStats(db: SystemDb, now: Date, accountLimit = 50): Pr
   return {
     workerLastBeatAt: beatAt ? new Date(beatAt) : null,
     accounts: { total: int(a?.total), newToday: int(a?.today), new7d: int(a?.d7), byDay },
+    guests7d: {
+      started: int(guests.rows[0]?.started),
+      usedAll: int(guests.rows[0]?.used_all),
+      signedUp: int(guests.rows[0]?.signed_up),
+    },
     active: { today: int(m?.active_today), d7: int(m?.active_7d) },
     funnel7d: {
       messagesIn: int(m?.in_7d),
@@ -260,6 +283,7 @@ export function formatOwnerStats(
     `== 注册 ==`,
     `总账号 ${s.accounts.total}，今天新增 ${s.accounts.newToday}，近 7 天新增 ${s.accounts.new7d}`,
     `   每天：${s.accounts.byDay.map((d) => `${d.date.slice(5)} ${d.n}`).join(' | ')}`,
+    `试用（不注册先试，近 7 天）：开始 ${s.guests7d.started} → 用完试用 ${s.guests7d.usedAll} → 注册 ${s.guests7d.signedUp}`,
     ``,
     `== 使用（发过消息的账号）==`,
     `今天 ${s.active.today} 人，近 7 天 ${s.active.d7} 人`,

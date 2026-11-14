@@ -2,7 +2,7 @@ import { registerAgentJobs } from './modules/agent/index.ts';
 import { registerChannelJobs, startChannelManager } from './modules/channels/index.ts';
 
 import { registerReminderJobs } from './modules/reminders/index.ts';
-import { registerSystemJobs } from './modules/system/index.ts';
+import { registerGuestPurgeJob, registerSystemJobs } from './modules/system/index.ts';
 import { registerUnderstandingJobs } from './modules/understanding/index.ts';
 import { loadConfig } from './platform/config.ts';
 import { assertRlsEnforced, createAppDatabase } from './platform/db.ts';
@@ -26,6 +26,8 @@ jobs.on('error', (err) => log.error({ err: { message: err.message } }, 'job queu
 const services = createServices({ config, appDb: database.db, systemDb: systemDatabase.db, jobs, log });
 if (!config.MODEL_API_KEY) log.warn('MODEL_API_KEY not set: messages will be saved but not understood');
 await registerSystemJobs(jobs, database.db);
+// Guest trial (ADR 0038): guests who never sign up are deleted after GUEST_TTL_DAYS.
+await registerGuestPurgeJob(jobs, services.purgeGuests, log);
 // The agent queue must exist before an understanding job can queue a run's first step.
 if (services.agent) await registerAgentJobs(jobs, services.agent);
 await registerUnderstandingJobs(jobs, services.understanding);

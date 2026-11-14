@@ -33,11 +33,19 @@ export const users = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     displayName: text('display_name'),
-    /** Normalized phone (11 digits, no +86) or lowercase email. Unverified in the first release (ADR 0013). */
-    loginIdentifier: text('login_identifier').notNull().unique(),
-    identifierKind: text('identifier_kind', { enum: ['phone', 'email'] }).notNull(),
+    /**
+     * Normalized phone (11 digits, no +86) or lowercase email. Unverified in the first release (ADR 0013).
+     * Null for a guest (ADR 0038): login name, kind and password are all set or all null.
+     */
+    loginIdentifier: text('login_identifier').unique(),
+    identifierKind: text('identifier_kind', { enum: ['phone', 'email'] }),
     identifierVerifiedAt: timestamp('identifier_verified_at', { withTimezone: true }),
-    passwordHash: text('password_hash').notNull(),
+    passwordHash: text('password_hash'),
+    /**
+     * Guest trial (ADR 0038): when this row started as a guest. A guest has no login name; after
+     * sign-up the login name is set and this stays, so "started as a guest" can be counted.
+     */
+    guestSince: timestamp('guest_since', { withTimezone: true }),
     /** Version of the data notice accepted at sign-up (ADR 0029); null for accounts created before it. */
     dataNoticeVersion: text('data_notice_version'),
     /**
@@ -50,7 +58,13 @@ export const users = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
-  (t) => [check('users_identifier_kind_check', sql`${t.identifierKind} in ('phone', 'email')`)],
+  (t) => [
+    check('users_identifier_kind_check', sql`${t.identifierKind} in ('phone', 'email')`),
+    check(
+      'users_account_or_guest_check',
+      sql`(${t.loginIdentifier} is null) = (${t.passwordHash} is null) and (${t.loginIdentifier} is null) = (${t.identifierKind} is null) and (${t.loginIdentifier} is not null or ${t.guestSince} is not null)`,
+    ),
+  ],
 );
 
 export const sessions = pgTable(

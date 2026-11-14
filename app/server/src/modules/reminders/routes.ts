@@ -6,7 +6,7 @@ import {
 } from '@pa/domain';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { type Identity, requireUser, scopeOf } from '../identity/index.ts';
+import { type Identity, requireAccount, requireUser, scopeOf } from '../identity/index.ts';
 import { sendTaskResult, type Tasks } from '../tasks/index.ts';
 import type { Reminders } from './service.ts';
 
@@ -18,11 +18,13 @@ export function registerReminderRoutes(
 ): void {
   const { reminders } = deps;
   const auth = { preHandler: requireUser(deps.identity) };
+  // Notifications need an account (ADR 0038): a guest's home-screen app would not share the session.
+  const account = { preHandler: requireAccount(deps.identity) };
   const bad = (reply: FastifyReply) => reply.code(400).send({ error: 'invalid_request' });
 
   app.get('/reminders', auth, async (req, reply) => reply.send(await reminders.state(scopeOf(req))));
 
-  app.post('/reminders/subscribe', auth, async (req, reply) => {
+  app.post('/reminders/subscribe', account, async (req, reply) => {
     const b = subscribeRequestSchema.safeParse(req.body);
     if (!b.success) return bad(reply);
     const r = await reminders.subscribe(scopeOf(req), b.data.subscription, b.data.label);
@@ -51,7 +53,7 @@ export function registerReminderRoutes(
     return reply.send(await reminders.setSettings(scopeOf(req), b.data));
   });
 
-  app.post('/reminders/test', auth, async (req, reply) => {
+  app.post('/reminders/test', account, async (req, reply) => {
     const r = await reminders.test(scopeOf(req));
     if (r === 'off') return reply.code(503).send({ error: 'push_off' });
     if (r === 'no_device') return reply.code(409).send({ error: 'no_device' });

@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { attachments, invites, passwordResets, sessions, users } from '../../db/schema.ts';
 import type { SystemDb } from '../../platform/db-system.ts';
 
@@ -40,14 +40,45 @@ export interface NewSession {
 export type RegisterResult =
   | { readonly kind: 'ok'; readonly userId: string }
   | { readonly kind: 'invite_invalid' }
-  /** A shared code with every use taken (ADR 0029). */
+  /** A shared code with every use taken (ADR 0029), or the open-registration cap reached (ADR 0038). */
   | { readonly kind: 'invite_full' }
   | { readonly kind: 'identifier_taken' };
 
+export interface RegisterOptions {
+  /** A guest's own row to turn into the account, keeping its data (ADR 0038); null = a new row. */
+  readonly upgradeUserId: string | null;
+  /** Open registration: at most this many accounts in total (ADR 0038); null = no cap. */
+  readonly accountCap: number | null;
+}
+
+export type GuestResult = { readonly kind: 'ok'; readonly userId: string } | { readonly kind: 'full' };
+
 export interface IdentitySystemRepo {
   findLoginUser(loginIdentifier: string): Promise<LoginUser | null>;
-  /** One transaction: consume the invite (if given), create the user, create the first session. */
-  register(user: NewUser, inviteHash: string | null, session: NewSession, now: Date): Promise<RegisterResult>;
+  /**
+   * One transaction: consume the invite (if given), create the user or turn the guest into it,
+   * create the first session. A guest's earlier sessions end (a new cookie is issued).
+   */
+  register(
+    user: NewUser,
+    inviteHash: string | null,
+    session: NewSession,
+    now: Date,
+    opts?: RegisterOptions,
+  ): Promise<RegisterResult>;
+  /**
+   * A guest row and its session (ADR 0038), unless `dailyCap` users were already created since
+   * `dayStart` (guests and accounts alike: a conservative guard on public use).
+   */
+  createGuest(
+    session: NewSession,
+    now: Date,
+    dayStart: Date,
+    dailyCap: number,
+    dataNoticeVersion: string,
+  ): Promise<GuestResult>;
+  /** Deletes guests who never signed up and started before `cutoff`, with everything they own. */
+  purgeGuests(cutoff: Date): Promise<{ users: number; storageKeys: string[] }>;
   createSession(userId: string, session: NewSession): Promise<void>;
   /** The owner of a live session whose user is not deleted. */
   findSessionUser(idHash: string, now: Date): Promise<string | null>;
@@ -93,12 +124,24 @@ export function createIdentitySystemRepo(db: SystemDb): IdentitySystemRepo {
         .from(users)
         .where(and(eq(users.loginIdentifier, loginIdentifier), isNull(users.deletedAt)))
         .limit(1);
-      return rows[0] ?? null;
+      const row = rows[0];
+      return row?.passwordHash ? { id: row.id, passwordHash: row.passwordHash } : null;
     },
 
-    async register(user, inviteHash, session, now) {
+    async register(user, inviteHash, session, now, opts) {
+      const upgradeUserId = opts?.upgradeUserId ?? null;
+      const accountCap = opts?.accountCap ?? null;
       try {
         return await db.transaction(async (tx) => {
+          if (inviteHash === null && accountCap !== null) {
+            // Serialize open sign-ups so two racing for the last place cannot both pass the cap.
+            await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('signup-account-cap', 0))`);
+            const n = await tx
+              .select({ n: count() })
+              .from(users)
+              .where(and(isNotNull(users.loginIdentifier), isNull(users.deletedAt)));
+            if ((n[0]?.n ?? 0) >= accountCap) throw new InviteFull();
+          }
           let inviteId: string | null = null;
           if (inviteHash !== null) {
             // Row lock: two sign-ups racing for the last use of a code are serialized here.
@@ -121,11 +164,24 @@ export function createIdentitySystemRepo(db: SystemDb): IdentitySystemRepo {
             }
             inviteId = invite.id;
           }
-          const inserted = await tx
-            .insert(users)
-            .values({ ...user, createdAt: now })
-            .returning({ id: users.id });
-          const userId = inserted[0]?.id;
+          let userId: string | undefined;
+          if (upgradeUserId !== null) {
+            // Only a live guest row can be upgraded; anything else is a plain new account.
+            const upgraded = await tx
+              .update(users)
+              .set({ ...user })
+              .where(and(eq(users.id, upgradeUserId), isNull(users.loginIdentifier), isNull(users.deletedAt)))
+              .returning({ id: users.id });
+            userId = upgraded[0]?.id;
+            if (userId) await tx.delete(sessions).where(eq(sessions.userId, userId));
+          }
+          if (!userId) {
+            const inserted = await tx
+              .insert(users)
+              .values({ ...user, createdAt: now })
+              .returning({ id: users.id });
+            userId = inserted[0]?.id;
+          }
           if (!userId) throw new Error('user insert returned no id');
           if (inviteId !== null) {
             await tx
@@ -142,6 +198,42 @@ export function createIdentitySystemRepo(db: SystemDb): IdentitySystemRepo {
         if (isUniqueViolation(err, 'users_login_identifier_unique')) return { kind: 'identifier_taken' };
         throw err;
       }
+    },
+
+    async createGuest(session, now, dayStart, dailyCap, dataNoticeVersion) {
+      return db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('guest-daily-cap', 0))`);
+        const n = await tx.select({ n: count() }).from(users).where(gte(users.createdAt, dayStart));
+        if ((n[0]?.n ?? 0) >= dailyCap) return { kind: 'full' } as const;
+        const inserted = await tx
+          .insert(users)
+          .values({ guestSince: now, createdAt: now, dataNoticeVersion })
+          .returning({ id: users.id });
+        const userId = inserted[0]?.id;
+        if (!userId) throw new Error('guest insert returned no id');
+        await tx.insert(sessions).values({ ...session, userId, createdAt: now });
+        return { kind: 'ok', userId } as const;
+      });
+    },
+
+    async purgeGuests(cutoff) {
+      return db.transaction(async (tx) => {
+        const old = await tx
+          .select({ id: users.id })
+          .from(users)
+          .where(and(isNull(users.loginIdentifier), lt(users.guestSince, cutoff)));
+        if (old.length === 0) return { users: 0, storageKeys: [] };
+        const keys: string[] = [];
+        for (const u of old) {
+          const files = await tx
+            .select({ storageKey: attachments.storageKey })
+            .from(attachments)
+            .where(eq(attachments.userId, u.id));
+          keys.push(...files.map((f) => f.storageKey));
+          await tx.delete(users).where(and(eq(users.id, u.id), isNull(users.loginIdentifier)));
+        }
+        return { users: old.length, storageKeys: keys };
+      });
     },
 
     async createSession(userId, session) {

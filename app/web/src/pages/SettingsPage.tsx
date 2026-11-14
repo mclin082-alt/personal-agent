@@ -113,10 +113,13 @@ export function SettingsPage({
   me,
   onBack,
   onLogout,
+  onSignUp,
 }: {
   me: MeResponse;
   onBack: () => void;
   onLogout: () => void;
+  /** A guest (ADR 0038): open the sign-up form. */
+  onSignUp: () => void;
 }) {
   const contact = useSupportContact();
   return (
@@ -133,12 +136,33 @@ export function SettingsPage({
         <MemoryFiles />
       </ul>
 
-      <h3 className="group-title">连接</h3>
-      <ul className="list-plain settings-group">
-        <WechatCard />
-      </ul>
+      {!me.guest && (
+        <>
+          <h3 className="group-title">连接</h3>
+          <ul className="list-plain settings-group">
+            <WechatCard />
+          </ul>
+        </>
+      )}
 
-      <RemindersCard />
+      {me.guest ? (
+        <>
+          <h3 className="group-title">提醒</h3>
+          <ul className="list-plain settings-group">
+            <li className="settings-row">
+              <span>
+                到点提醒
+                <span className="muted small settings-hint">注册后才能收到提醒，试过的内容都还在。</span>
+              </span>
+              <button type="button" onClick={onSignUp}>
+                注册
+              </button>
+            </li>
+          </ul>
+        </>
+      ) : (
+        <RemindersCard />
+      )}
 
       <h3 className="group-title">帮助</h3>
       <ul className="list-plain settings-group">
@@ -155,11 +179,30 @@ export function SettingsPage({
       <h3 className="group-title">账号</h3>
       <ul className="list-plain settings-group">
         <li className="settings-row">
-          <span>{me.displayName ?? me.loginIdentifier}</span>
+          {me.guest ? (
+            <>
+              <span>
+                试用中（未注册）
+                <span className="muted small settings-hint">7 天内不注册，试用内容会自动删除。</span>
+              </span>
+              <button type="button" onClick={onSignUp}>
+                注册
+              </button>
+            </>
+          ) : (
+            <span>{me.displayName ?? me.loginIdentifier}</span>
+          )}
         </li>
       </ul>
-      <button type="button" className="secondary signout" onClick={onLogout}>
-        退出登录
+      <button
+        type="button"
+        className="secondary signout"
+        onClick={() => {
+          if (me.guest && !window.confirm('退出后试用内容就找不回来了。确定退出？')) return;
+          onLogout();
+        }}
+      >
+        {me.guest ? '退出试用' : '退出登录'}
       </button>
     </section>
   );

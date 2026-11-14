@@ -1,5 +1,6 @@
 import {
   type AuthErrorCode,
+  DATA_NOTICE_VERSION,
   errorResponseSchema,
   type LoginRequest,
   type MeResponse,
@@ -40,6 +41,8 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeResponse | null> 
 }
 
 export const register = (req: RegisterRequest) => post('/api/auth/register', req);
+/** Guest trial (ADR 0038): tapping 「先试试」 accepts the data notice shown next to it. */
+export const startGuest = () => post('/api/auth/guest', { dataNoticeVersion: DATA_NOTICE_VERSION });
 export const login = (req: LoginRequest) => post('/api/auth/login', req);
 export const logout = () => post('/api/auth/logout', {});
 export const resetPassword = (req: ResetPasswordRequest) => post('/api/auth/reset', req);
@@ -55,6 +58,9 @@ export const ERROR_TEXT: Record<AuthErrorCode | 'network', string> = {
   reset_invalid: '重置链接无效、已使用或已过期，请联系我们重新获取。',
   rate_limited: '尝试次数过多，请稍后再试。',
   unauthenticated: '请先登录。',
+  guest_limit: '试用的次数用完了，注册后继续用，试过的内容都还在。',
+  guest_off: '今天试用的人太多了，请注册后使用。',
+  account_required: '注册后才能用这个功能。',
   network: '无法连接服务器，请稍后再试。',
 };
 
