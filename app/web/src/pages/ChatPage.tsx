@@ -25,7 +25,7 @@ import { ArtifactCard } from './Artifacts.tsx';
 import { ChatComposer } from './ChatComposer.tsx';
 import { GoalCard } from './GoalCard.tsx';
 import { LuckinCard } from './LuckinCard.tsx';
-import { formatWhen, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
+import { formatWhen, TaskForm } from './TaskForm.tsx';
 
 const PENDING = new Set(['received', 'processing']);
 
@@ -183,7 +183,15 @@ function Bubble({
   return (
     <div className={`bubble ${m.direction}`}>
       {m.attachments.length > 0 && <Attachments items={m.attachments} />}
-      {m.text && <p className="pre">{m.text}</p>}
+      {/* A card says it all; its reply text was written when the card was made and can be out of
+          date after the card is changed in chat (round 2). Only its open question is shown. */}
+      {m.proposal ? (
+        m.proposal.status === 'pending' && m.proposal.needsInfo && m.proposal.question ? (
+          <p className="pre">{m.proposal.question}</p>
+        ) : null
+      ) : (
+        m.text && <p className="pre">{m.text}</p>
+      )}
       {m.direction === 'in' && (m.status === 'limited' || m.status === 'failed') && (
         <button type="button" className="link" onClick={() => act(() => reprocessMessage(m.id))}>
           重新识别
@@ -221,12 +229,14 @@ const STATUS_TEXT: Record<ProposalView['status'], string> = {
   edited: '已修改并确认',
   rejected: '已忽略',
   duplicate: '已在任务列表中',
-  superseded: '已由后续消息补充',
+  superseded: '已更新，见下方新卡片',
 };
 
 function ProposalCard({ p, act }: { p: ProposalView; act: (fn: () => Promise<unknown>) => Promise<void> }) {
   const [editing, setEditing] = useState(false);
   const low = (c: number) => (c < 0.6 ? 'low' : undefined);
+  // One thing, one card (chat round 2): a card replaced by a later one folds to one line.
+  if (p.status === 'superseded') return <p className="muted small">已更新，见下方新卡片</p>;
   if (editing) {
     return (
       <div className="proposal">
@@ -246,11 +256,13 @@ function ProposalCard({ p, act }: { p: ProposalView; act: (fn: () => Promise<unk
     <div className="proposal">
       <dl>
         <dt>类型</dt>
-        <dd className={low(p.confidence.type)}>{TYPE_LABEL[p.fields.type]}</dd>
+        <dd>{p.fields.startAt ? '日程' : '待办'}</dd>
         <dt>事项</dt>
         <dd className={low(p.confidence.title)}>{p.fields.title}</dd>
         <dt>{p.fields.startAt ? '时间' : '截止'}</dt>
-        <dd className={low(p.confidence.due_at)}>{formatWhen(p.fields)}</dd>
+        <dd className={low(p.confidence.due_at)}>
+          {p.fields.startAt || p.fields.dueAt ? formatWhen(p.fields) : '未定'}
+        </dd>
         {p.fields.location && (
           <>
             <dt>地点</dt>

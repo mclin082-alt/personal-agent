@@ -12,6 +12,10 @@ export const NOTICE_TASK_TYPES = ['submit', 'attend', 'collect'] as const;
 export const TASK_TYPES = [...NOTICE_TASK_TYPES, 'other'] as const;
 export type TaskType = (typeof TASK_TYPES)[number];
 
+/** Event (日程, has a start) or task (待办, has a deadline). Chat round 2. */
+export const ITEM_KINDS = ['event', 'task'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
 /**
  * A missing or null score counts as 0 (unsure), so the field is shown for checking. Models often
  * leave out the score of a field they set to null (e.g. no location); rejecting the whole reply
@@ -35,6 +39,11 @@ const optionalText = (max: number) =>
 /** Exactly what the model must return (JSON). Extra keys are ignored. */
 export const extractionSchema = z.object({
   is_task: z.boolean(),
+  /** event (has a start) or task (has a deadline); null = not said, read from the times. */
+  kind: z
+    .enum(ITEM_KINDS)
+    .nullish()
+    .transform((v) => v ?? null),
   /** True when this message answers the open question about the earlier notice in the prompt. */
   answers_previous: z.boolean().optional().default(false),
   type: z
@@ -95,11 +104,42 @@ export const taskFieldsSchema = z
   });
 export type TaskFields = z.infer<typeof taskFieldsSchema>;
 
-/** A start time is valid only with an end after it. */
+/**
+ * A start time needs an end at or after it. An end equal to the start means an event whose end
+ * was not given ("明早十点去健身", chat round 2): it is stored as start = end.
+ */
 export function validTimeRange(startAt: string | null | undefined, dueAt: string | null): boolean {
   if (!startAt) return true;
   if (!dueAt) return false;
-  return new Date(startAt).getTime() < new Date(dueAt).getTime();
+  return new Date(startAt).getTime() <= new Date(dueAt).getTime();
+}
+
+/** The kind of stored fields: an item with a start is an event. */
+export function kindOf(f: { readonly startAt?: string | null }): ItemKind {
+  return f.startAt ? 'event' : 'task';
+}
+
+/** True for an event whose end was not given (start = end). */
+export function hasNoEnd(f: { readonly startAt?: string | null; readonly dueAt: string | null }): boolean {
+  return !!f.startAt && !!f.dueAt && new Date(f.startAt).getTime() === new Date(f.dueAt).getTime();
+}
+
+/**
+ * Puts a model's times in the shape of the kind (chat round 2). Event: the start is required and
+ * the end is optional (missing end = the start). Task: one deadline, no start. Without a kind, a
+ * start alone means an event. Models sometimes put an event's start in due_at: that is the start.
+ */
+export function shapeTimes(
+  kind: ItemKind | null | undefined,
+  startAt: string | null,
+  dueAt: string | null,
+): { startAt: string | null; dueAt: string | null } {
+  const k = kind ?? (startAt ? 'event' : 'task');
+  if (k === 'task') return { startAt: null, dueAt: dueAt ?? startAt };
+  const start = startAt ?? dueAt;
+  if (!start) return { startAt: null, dueAt: null };
+  const end = startAt && dueAt ? dueAt : start;
+  return { startAt: start, dueAt: new Date(end).getTime() < new Date(start).getTime() ? start : end };
 }
 
 /** Older stored proposals have no startAt. */
@@ -143,9 +183,10 @@ export function buildProposalDraft(x: Extraction, receivedAt: Date): ProposalDra
     if (Number.isNaN(t.getTime()) || t.getTime() < receivedAt.getTime() - MAX_PAST_MS) return null;
     return t.toISOString();
   };
-  const dueAt = plausible(x.due_at);
-  let startAt = plausible(x.start_at);
-  if (!validTimeRange(startAt, dueAt)) startAt = null;
+  const times = shapeTimes(x.kind, plausible(x.start_at), plausible(x.due_at));
+  const dueAt = times.dueAt;
+  const startAt = times.startAt;
+  const event = (x.kind ?? (startAt ? 'event' : 'task')) === 'event';
   if (!dueAt) conf.due_at = 0;
   if (!x.type) conf.type = 0;
   if (!x.title) conf.title = 0;
@@ -160,7 +201,9 @@ export function buildProposalDraft(x: Extraction, receivedAt: Date): ProposalDra
   let question = needsInfo ? x.question : null;
   if (needsInfo && !question) {
     question = unsure.dueAt
-      ? '截止时间是什么时候？'
+      ? event
+        ? '什么时候开始？'
+        : '截止时间是什么时候？'
       : unsure.title
         ? '这件事具体是什么？'
         : '这是要提交、参加还是领取？';

@@ -213,6 +213,7 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
         messageId: ctx.messageId ?? null,
         messageTime: await messageTime(ctx),
         cardShown,
+        maxNewCards: 1,
       });
       if (!r.shown) return error(r.notTask ? 'This is not something the student has to do.' : ONE_CARD);
       return ok(r.summary, { ...SHOWN, card: r.card });

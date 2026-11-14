@@ -38,7 +38,9 @@ function layout(tasks: TaskView[]): Placed[] {
           cols: 1,
         };
       }
-      const end = Math.max(minutesOfDay(t.dueAt as string), 15);
+      // An event with no end (start = end, chat round 2) takes half an hour from its start.
+      const noEnd = new Date(t.startAt).getTime() === new Date(t.dueAt as string).getTime();
+      const end = Math.max(minutesOfDay(t.dueAt as string) + (noEnd ? 2 * PILL_MIN : 0), 15);
       // An appointment runs from its start (same day; one that began yesterday starts at 0:00).
       const start = Math.min(
         end - 15,

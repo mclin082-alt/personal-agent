@@ -32,6 +32,9 @@ export function formatDue(iso: string | null): string {
 /** `11月10日 周二 14:00–14:30` for an appointment, else the deadline. */
 export function formatWhen(t: { dueAt: string | null; startAt: string | null }): string {
   if (!t.startAt || !t.dueAt) return formatDue(t.dueAt);
+  // An event whose end was not given is stored with start = end (chat round 2).
+  if (t.startAt === t.dueAt || new Date(t.startAt).getTime() === new Date(t.dueAt).getTime())
+    return formatShanghai(new Date(t.startAt));
   return `${formatShanghai(new Date(t.startAt))}–${formatShanghai(new Date(t.dueAt)).slice(-5)}`;
 }
 
@@ -55,17 +58,19 @@ export function TaskForm({
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? '').trim();
+    const startAt = fromLocalInput(text('startAt'));
     const fields: TaskFields = {
       type: text('type') as TaskType,
       title: text('title'),
-      dueAt: fromLocalInput(text('dueAt')),
-      startAt: fromLocalInput(text('startAt')),
+      // An event may leave the end empty: it is stored as start = end (chat round 2).
+      dueAt: fromLocalInput(text('dueAt')) ?? startAt,
+      startAt,
       location: text('location') || null,
       requirements: text('requirements') || null,
       ...(alert !== undefined ? { alertMinutes: alert } : {}),
     };
     if (!validTimeRange(fields.startAt, fields.dueAt)) {
-      setProblem('有开始时间时，结束时间要填，并且晚于开始时间。');
+      setProblem('结束时间要晚于开始时间。');
       return;
     }
     setProblem(null);
@@ -97,7 +102,7 @@ export function TaskForm({
         <input name="startAt" type="datetime-local" defaultValue={toLocalInput(initial.startAt)} />
       </label>
       <label>
-        截止 / 结束时间
+        截止 / 结束时间（日程可不填）
         <input name="dueAt" type="datetime-local" defaultValue={toLocalInput(initial.dueAt)} />
       </label>
       {alert === undefined ? (

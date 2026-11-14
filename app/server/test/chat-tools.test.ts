@@ -212,11 +212,11 @@ describe('chat tools', () => {
     );
     const card = await ask(a, '高数作业记得交');
     expect(card.proposal).toMatchObject({ needsInfo: true });
-    llm.push(
-      JSON.stringify(extraction({ is_task: false, answers_previous: false })),
-      '我可以把通知变成任务。',
-    );
+    llm.push('我可以把通知变成任务。');
     const reply = await ask(a, '你能做什么');
     expect(reply.text).toBe('我可以把通知变成任务。');
+    // One model call, which saw the waiting card; the card is unchanged.
+    expect(llm.calls).toHaveLength(2);
+    expect(llm.calls[1]?.user).toContain('<open_cards>');
   });
 });

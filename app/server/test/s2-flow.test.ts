@@ -196,7 +196,7 @@ describe('S2 notice to task', () => {
     expect(events.rows.map((r) => r.event).sort()).toEqual(['confirm', 'edit']);
   });
 
-  it('low confidence asks a question; the answer is understood together with the notice (F04)', async () => {
+  it('low confidence asks a question; the answer changes the same card (F04, chat round 2)', async () => {
     llm.push(
       extraction({
         due_at: null,
@@ -214,16 +214,24 @@ describe('S2 notice to task', () => {
     });
     expect(ask.text).toContain('截止时间是什么时候？');
 
-    llm.push(extraction({ answers_previous: true }));
+    // The model sees the waiting card, with its question, and changes it by its number.
+    llm.push(toolCall('write_items', { items: [{ card: 1, due_at: '2026-11-06T23:59:00+08:00' }] }));
     await send(a, '周五晚上 23:59');
     await stack.drain();
-    expect(llm.calls[1]?.user).toContain('<earlier_notice>\n高数作业记得交');
+    expect(llm.calls[1]?.user).toContain('<open_cards>\n[1] task | title 高数作业第三章');
     expect(llm.calls[1]?.user).toContain('截止时间是什么时候？');
-    const statuses = (await conversation(a)).flatMap((m: { proposal: { status: string } | null }) =>
-      m.proposal ? [m.proposal.status] : [],
+    // One thing, one card: the card was changed in place, no second card.
+    const cards = (await conversation(a)).flatMap(
+      (m: { proposal: { status: string; needsInfo: boolean; fields: { dueAt: string } } | null }) =>
+        m.proposal ? [m.proposal] : [],
     );
-    expect(statuses).toEqual(['superseded', 'pending']);
-    expect((await lastReply(a)).proposal.fields.dueAt).toBe('2026-11-06T15:59:00.000Z');
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toMatchObject({
+      status: 'pending',
+      needsInfo: false,
+      fields: { dueAt: '2026-11-06T15:59:00.000Z' },
+    });
+    expect((await lastReply(a)).text).toContain('已更新卡片「高数作业第三章」：截止：无 → 11月6日 23:59');
     // The answer counted as a model-processed message (ADR 0014).
     expect(new Set((await usageRows(a.id)).map((r) => r.message_id)).size).toBe(2);
   });

@@ -4,7 +4,7 @@
 
 **中文摘要：** 聊天改成 **tool calling**：模型从一张工具清单里自己选工具，第一版工具是「出任务卡」「查我的任务」「查天气」，其中**天气是第一个试点**。改数据的工具只出确认卡，事实来自数据库和天气接口。语音用浏览器自带识别，浏览器不支持时提示用输入法语音。用量改成按 token 计算，给学生显示百分比条，见 [ADR 0022](../decisions/0022-token-based-usage-limits.md)。**你要做的：**定天气服务商、token 额度数值，以及周日 review 的预算和停止线。
 
-**Round 2 (proposed 2026-11-14, not built, waiting for the owner's yes):** a conversation that remembers the card; events and tasks as two kinds. See the next section. The status line below is the state of round 1.
+**Round 2 (owner said yes 2026-11-14; built the same day, not on the host; record: [chat-r2.md](../delivery/chat-r2.md)):** a conversation that remembers the card; events and tasks as two kinds. See the next section. The status line below is the state of round 1.
 
 Status: **Paused by the owner on 2026-11-08 ("不做了"); nothing more is planned until the owner or the Sunday review reopens it.** State when paused: **Orders 1–3 built 2026-11-08 (input bar, browser mic, tool calling with `propose_task` and `find_my_tasks`, weather pilot); tests pass; not run against the real model. Order 4 (token limits, ADR 0022) and v2 tools not built.** Design below as proposed, with the notes under "Build notes". Owner decisions of 2026-11-08 are folded in: typing yes, **tool calling** instead of a separate intent step, **weather as the first pilot tool**, voice through the browser's built-in recognition, token-based limits with a percentage bar. Follows the gap in [ui-muse-style](ui-muse-style.md#gaps-this-design-does-not-fix). Budget and stop line: the 2026-11-08 review. Build status will live in [implementation-plan.md](../delivery/implementation-plan.md).
 
@@ -14,7 +14,7 @@ Change note: the first version of this file (same day) used a fixed intent class
 
 **中文摘要：** 对话要像正常聊天一样记得上下文：一件事只出一张卡，追问和修改都在这张卡上改；日程（event）和待办（task）分开，各自问各自缺的东西；一条消息里有几件事就都处理。**你要做的：**看下面「用户看到的样子」，回「可以」就开始做。
 
-Not built. Build only after the owner says yes (AGENTS.md, document first).
+Built 2026-11-14 after the owner's yes; checks and what is still open: [delivery record](../delivery/chat-r2.md). **Change while building:** no `kind` column; the kind is read from the data (a start = an event), so old rows need nothing. Migration 0016 only lets one message hold several cards.
 
 ### Why (owner test, 2026-11-14, two iPad screenshots)
 

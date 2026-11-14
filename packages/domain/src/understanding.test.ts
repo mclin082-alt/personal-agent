@@ -126,9 +126,46 @@ describe('dedup helpers', () => {
     const d = buildProposalDraft(coffee, received);
     expect(d.kind === 'proposal' && d.fields.startAt).toBe('2026-11-05T06:00:00.000Z');
     expect(d.kind === 'proposal' && d.fields.dueAt).toBe('2026-11-05T06:30:00.000Z');
+    // An end before the start is impossible: the event keeps its start and drops the end.
     const reversed = buildProposalDraft({ ...coffee, start_at: '2026-11-05T15:00:00+08:00' }, received);
-    expect(reversed.kind === 'proposal' && reversed.fields.startAt).toBeNull();
+    expect(reversed).toMatchObject({
+      fields: { startAt: '2026-11-05T07:00:00.000Z', dueAt: '2026-11-05T07:00:00.000Z' },
+    });
     expect(buildProposalDraft(good, received)).toMatchObject({ fields: { startAt: null } });
+  });
+
+  it('two kinds (chat round 2): an event needs only its start, a task only its deadline', () => {
+    const gym = extractionSchema.parse({
+      ...good,
+      kind: 'event',
+      type: 'attend',
+      title: '健身',
+      start_at: '2026-11-14T10:00:00+08:00',
+      due_at: null,
+      confidence: { type: 0.9, title: 0.9, due_at: 0.9, location: 0 },
+    });
+    // Start only: stored as start = end, no question asked.
+    expect(buildProposalDraft(gym, received)).toMatchObject({
+      needsInfo: false,
+      question: null,
+      fields: { startAt: '2026-11-14T02:00:00.000Z', dueAt: '2026-11-14T02:00:00.000Z' },
+    });
+    // A model that puts an event's start in due_at: still the start.
+    expect(
+      buildProposalDraft({ ...gym, start_at: null, due_at: '2026-11-14T10:00:00+08:00' }, received),
+    ).toMatchObject({ fields: { startAt: '2026-11-14T02:00:00.000Z' } });
+    // No kind said: a start alone is an event.
+    expect(buildProposalDraft({ ...gym, kind: null }, received)).toMatchObject({
+      fields: { startAt: '2026-11-14T02:00:00.000Z' },
+    });
+    // An event with no time asks when it starts, not for a deadline.
+    expect(
+      buildProposalDraft({ ...gym, start_at: null, confidence: { ...gym.confidence, due_at: 0 } }, received),
+    ).toMatchObject({ needsInfo: true, question: '什么时候开始？' });
+    // A task never keeps a start.
+    expect(
+      buildProposalDraft({ ...good, kind: 'task', start_at: '2026-11-05T14:00:00+08:00' }, received),
+    ).toMatchObject({ fields: { startAt: null } });
   });
 
   it('taskFieldsSchema rejects a start without a later end', () => {
@@ -138,6 +175,8 @@ describe('dedup helpers', () => {
     expect(t('2026-11-05T14:00:00+08:00', '2026-11-05T14:30:00+08:00')).toBe(true);
     expect(t('2026-11-05T14:30:00+08:00', '2026-11-05T14:00:00+08:00')).toBe(false);
     expect(t('2026-11-05T14:00:00+08:00', null)).toBe(false);
+    // Start = end: an event whose end was not given (chat round 2).
+    expect(t('2026-11-05T14:00:00+08:00', '2026-11-05T14:00:00+08:00')).toBe(true);
     // Old clients send no startAt at all.
     expect(taskFieldsSchema.parse({ ...base, dueAt: null }).startAt).toBeNull();
   });

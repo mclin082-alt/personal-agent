@@ -7,6 +7,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -257,6 +258,8 @@ export const taskProposals = pgTable(
     messageId: uuid('message_id')
       .notNull()
       .references(() => messages.id, { onDelete: 'cascade' }),
+    /** Order of the card within its message: one message can hold several new items (chat round 2). */
+    seq: smallint('seq').notNull().default(0),
     /** Validated TaskFields as proposed (model output after domain rules). */
     extracted: jsonb('extracted').notNull(),
     fieldConfidence: jsonb('field_confidence').notNull(),
@@ -273,7 +276,7 @@ export const taskProposals = pgTable(
   },
   (t) => [
     index('task_proposals_user_idx').on(t.userId, t.createdAt),
-    uniqueIndex('task_proposals_message_idx').on(t.messageId),
+    uniqueIndex('task_proposals_message_seq_idx').on(t.messageId, t.seq),
   ],
 );
 
