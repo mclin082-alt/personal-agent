@@ -12,6 +12,10 @@
 
 Also check before posting: **no links in the body or comments** (小红书 throttles outside links); site and sign-up code go in the group announcement, if the owner confirms that route (open since 2026-11-12, see post 02).
 
+## Wording (owner decision, 2026-11-14)
+
+**The product is always "Personal Agent · AI 助理"; each post shows one scene and never puts a group's name on the product.** Do not write 私人, 大学生的… or 小工具. Old posts are not edited. Reasons and the full rules are in Feishu: Messaging https://jcn6q1v5652h.feishu.cn/wiki/PO5lwXXAFiMu2Gk2Y3NchYUgnZd and Positioning https://jcn6q1v5652h.feishu.cn/wiki/Psg1wvBE8ikPYWkPtHcccsCqntw
+
 Rules:
 
 - One file per post: `NN-YYYY-MM-DD-<topic>.md`. A draft is `NN-draft-<topic>.md` until it goes out; rename it on the day it is posted.
