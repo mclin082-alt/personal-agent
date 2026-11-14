@@ -4,7 +4,7 @@
 
 中文摘要（已接受）：现在的规则按「定没定」分（没定放飞书，定了搬进 repo），所以同一件事两边都有，你记不住哪边放了什么。建议改成按「问题」分：**为什么做、给谁做 → 飞书（PM）；具体做什么、怎么做、做成没有 → repo（工程师）**，一件事永远只在一边。再加一个入口页，列出你必须知道的约 15 个标题。需要你回答文末 4 个问题，说 yes 后我才动飞书和 repo。
 
-Date: 2026-11-13. Status: **Accepted** (owner: "行, 做吧", 2026-11-13; all four recommendations taken: split as in §1, 小红书 files stay in the repo, competitor research stays in `research/`, the list of 8 repo titles as in §3). If accepted it replaces the content test of [ADR 0027](0027-feishu-and-repo-what-and-structure.md) §1 and §2; the three homes of [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) and the feedback tables of [ADR 0034](0034-feedback-and-competitors-in-feishu.md) stay.
+Date: 2026-11-13. **Amended 2026-11-14:** §5 below replaces the Feishu section list of ADR 0027 §3. Status: **Accepted** (owner: "行, 做吧", 2026-11-13; all four recommendations taken: split as in §1, 小红书 files stay in the repo, competitor research stays in `research/`, the list of 8 repo titles as in §3). If accepted it replaces the content test of [ADR 0027](0027-feishu-and-repo-what-and-structure.md) §1 and §2; the three homes of [ADR 0020](0020-three-homes-feishu-planning-feishu-pa-repo.md) and the feedback tables of [ADR 0034](0034-feedback-and-competitors-in-feishu.md) stay.
 
 ## Context
 
@@ -124,3 +124,85 @@ All build-list items done except `pnpm check` (dependencies not installed in thi
 ## Validation / Revisit
 
 One week after it is applied, the owner names from memory where five random topics live. Fewer than four right → revisit.
+
+## 5. Amendment 2026-11-14: inside Feishu, one section per PM job
+
+中文摘要（已接受）：飞书内部按「PM 的 6 项职责」分区，每个分区回答一个问题、有固定页面；没写的固定页面也先建，标 `Status: Empty`，缺什么一眼能看到。旧的 01–05 分区改名、页面挪位，内容一字不改。你要做的：看一眼新首页，以后加页面按分区页上写的问题放。
+
+Owner, 2026-11-14 (accepted: "先把这次的设计补充到 ADR 0037，然后动飞书"; the three open questions were taken as recommended).
+
+### Context
+
+- §1 to §3 settled Feishu versus repo. **Inside Feishu the sections still gave no guidance.** Owner: "the second-level titles do nothing; only a keyword such as Users helps."
+- The owner's pages are not complete, so the structure must come from **what a PM is supposed to do**, not from the pages that happen to exist. A missing page should show up as a gap.
+
+Read on 2026-11-14 (67 pages):
+
+- The User Feedback table sat under 01 Market, not 02 Users.
+- "小红书第 1 帖" (post results) sat under 02 Users; its own first line says to split it.
+- 04 Direction & Business held the bet, four theses, business model and growth in one flat list; its section page held an essay.
+- A competitor teardown ("Set Alarm( Today") sat under 05 Tech Reading.
+- Section pages still quoted the replaced ADR 0027 rule.
+
+### Standard practice
+
+A PM's work is one chain: **set direction → know the market → know the users → choose what to try → get users → check that it works and pays.** Product teams' wikis are usually sectioned this way (strategy, market, users, discovery and ideas, go-to-market, metrics), with the PRD and specs handed to engineering. Each section answers one question, so "where does this go?" is answered by "which question does it answer?".
+
+### Decision
+
+| Section | Question it answers | Standing pages | Not here |
+| --- | --- | --- | --- |
+| **01 Strategy** | What do we bet on, and why? | Positioning · Current bet (Remember & Remind) · Theses and principles (the thesis pages, Direction, 10× rule) · Bet log | Features → repo PRD |
+| **02 Market** | What are others doing? | Landscape · one page per competitor · Competitor Features table (link) · Trends | Our users' feedback → 03 |
+| **03 Users** | Who is it for, and what hurts? | Target user · Problems & use cases · Conversations log · User Feedback table (Base lives here) · How to find users | Post data → 05 |
+| **04 Ideas** | What could we build, and which is worth a try? | Idea list · one page per big idea; this section page is the parking lot | Decided items → repo PRD / ADR |
+| **05 Growth** | How do people hear of it and start? | Channel strategy · Messaging · Post results | Post files and images → repo `docs/marketing/` |
+| **06 Business & Metrics** | Does it work, and can it pay? | Business model · Scoreboard · Bet reviews | Task progress → repo plan |
+| **90 Reference** | Learning material, not PM work | Architecture reading · Model selection | Our own design → repo |
+| **99 Archive** | Built, replaced or dropped | (unchanged) | |
+
+Rules:
+
+1. **A section page is a table of contents only:** its question, what goes in, what does not, and the list of standing pages. No essays.
+2. **Standing pages exist even when empty**, with the first line `Status: Empty`. The gap is visible; the structure does not depend on what has been written.
+3. **Competitor pages share one outline:** Positioning · Use cases · What they built · My trial · What we take from it. Applied when a page is next edited.
+4. Page status lines (§2) are unchanged. A page answering two questions is split, or placed by its main question with a one-line link from the other.
+5. Metrics and Business share one section while each is small; split when either passes about five pages.
+
+### Page map
+
+| Existing page | New place |
+| --- | --- |
+| Remember & Remind; Win by getting things done; Personal means said once…; GUI where allowed…; the 04 section-page essay (Direction) and the 10× rule, each made its own page | 01 Strategy |
+| Product Landscape and the competitor pages under it; Set Alarm( Today; Market ceiling and paths to scale | 02 Market |
+| Use Cases; Use Cases Research; 找用户; 回复 guide; Feedback & Competitors Base and its guide | 03 Users |
+| The four pages of 03 Ideas | 04 Ideas |
+| Growth: 小红书; 小红书第 1 帖 | 05 Growth |
+| Business Model & Monetization | 06 Business & Metrics |
+| The rest of 05 Tech Reading | 90 Reference |
+
+Content of every moved page is unchanged. Not moved: the career reflection at the top of the "Today" competitor page is the owner's personal content; it moves to Planning only if the owner says so.
+
+### Gaps a standard PM set has and Feishu did not
+
+Created as `Status: Empty` pages: Positioning, Bet log, Trends, Target user, Conversations log, Messaging, Scoreboard, Bet reviews. Only Feishu was checked for these; some may already be partly covered in the repo PRD.
+
+### Build list
+
+1. Feishu: rename 04 → 01 Strategy, 01 → 02 Market, 02 → 03 Users, 03 → 04 Ideas, 05 → 90 Reference; create 05 Growth and 06 Business & Metrics; reorder the sections.
+2. Move the 04 section-page essay and the 10× rule into their own pages under 01; rewrite every section page as a table of contents.
+3. Move pages per the page map; create the empty standing pages.
+4. Rewrite the "live pages" part of the Feishu home; leave the rest of the home as written.
+5. Repo: AGENTS.md structure paragraph; mark ADR 0027 §3 as replaced; today's daily file.
+
+
+### Applied on 2026-11-14
+
+All five build-list items done. The Feishu tree was read back and matches the page map. Details:
+
+- Sections renamed and reordered: 01 Strategy, 02 Market, 03 Users, 04 Ideas, 05 Growth (new), 06 Business & Metrics (new), 90 Reference, 99 Archive.
+- The essay on the old 04 section page became "Direction: where the value lives, now and later"; the 10× rule became "Rule: 10× better, or don't build it". Both under 01, text unchanged.
+- Eight standing pages created. Seven are `Status: Empty`. "Bet log" was seeded with the two bets already recorded in AGENTS.md.
+- The Feishu home: only the summary and part 2 (Feishu) were replaced; part 1, part 3 and the older content below are as written. The link to "00 Repo" was dropped: that page no longer resolves.
+- Not done, left to the owner: the career reflection at the top of the "Today" page; "Busy people" has two status lines that disagree (Thinking, and replaced by Remember & Remind); "小红书第 1 帖" is not yet split into the user part (03) and the post data (05).
+- `pnpm check` not run (documents only).
