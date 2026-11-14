@@ -93,6 +93,8 @@ We build neither a Calendar app nor a Reminders app. We build the step before bo
 | Notification | before the start, then nothing more | before the deadline; the task stays open |
 | Done? | never asked: we cannot know if the student went (PRD: a class ending ≠ attended) | the student ticks it; after the deadline we ask once (F09, S5) |
 
+Update 2026-11-14: as built, an event needs an end (`start_at` only with `due_at`), so 「十点去健身」 had nowhere to go. Round 2 of the chat design makes the two kinds separate, with an event needing only a start: [chat-input.md, Round 2](chat-input.md#round-2-proposed-2026-11-14-a-conversation-that-remembers-the-card).
+
 Consequence for S5 (not built yet): the "Did you finish?" follow-up applies to tasks only, not to events.
 
 ## Fields: what we keep from Apple Calendar and Reminders (added 2026-11-13, owner screenshots)
