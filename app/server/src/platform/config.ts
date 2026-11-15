@@ -21,6 +21,19 @@ const configSchema = z.object({
   WORKER_STALE_AFTER_SECONDS: z.coerce.number().int().positive().default(180),
   /** `invite` during the pilot (ADR 0013); `open` switches registration on without a code change. */
   REGISTRATION_MODE: z.enum(['invite', 'open']).default('invite'),
+  /**
+   * Guest trial (ADR 0038), only with REGISTRATION_MODE=open: messages a visitor can send before
+   * signing up. 0 = off.
+   */
+  GUEST_MESSAGE_LIMIT: z.coerce.number().int().nonnegative().default(3),
+  /** New guests per client IP per day (ADR 0038). */
+  GUEST_PER_IP_DAILY: z.coerce.number().int().positive().default(5),
+  /** New users (guests and accounts) per day for the whole site (ADR 0038). */
+  GUEST_DAILY_CAP: z.coerce.number().int().positive().default(300),
+  /** Guests who never sign up are deleted after this many days (ADR 0038). */
+  GUEST_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  /** REGISTRATION_MODE=open: at most this many accounts in total (ADR 0038). */
+  SIGNUP_CAP: z.coerce.number().int().positive().default(200),
   /** Secure flag on the session cookie. Browsers accept Secure cookies on http://localhost. */
   COOKIE_SECURE: bool.default(true),
   /** True only behind a reverse proxy (Caddy): Fastify then trusts X-Forwarded-For so per-IP limits see the real client. */

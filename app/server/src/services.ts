@@ -16,6 +16,7 @@ import {
   createIdentitySystemRepo,
   type Identity,
   type IdentityRateLimits,
+  purgeOldGuests,
 } from './modules/identity/index.ts';
 import { createInbox, type Inbox } from './modules/inbox/index.ts';
 import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from './modules/luckin/index.ts';
@@ -62,6 +63,11 @@ export type ServiceConfig = Pick<
   | 'LLM_WEEKLY_LIMIT'
   | 'LLM_MONTHLY_BUDGET_FEN'
 > & {
+  readonly GUEST_MESSAGE_LIMIT?: number | undefined;
+  readonly GUEST_PER_IP_DAILY?: number | undefined;
+  readonly GUEST_DAILY_CAP?: number | undefined;
+  readonly GUEST_TTL_DAYS?: number | undefined;
+  readonly SIGNUP_CAP?: number | undefined;
   readonly WEB_SEARCH_API_KEY?: string | undefined;
   readonly WEB_SEARCH_BASE_URL?: string | undefined;
   readonly WEB_SEARCH_DAILY_LIMIT?: number | undefined;
@@ -128,6 +134,8 @@ export interface Services {
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
+  /** Daily worker job: deletes guests who never signed up (ADR 0038). Returns how many. */
+  readonly purgeGuests: () => Promise<number>;
 }
 
 export function createServices(deps: ServiceDeps): Services {
@@ -153,11 +161,22 @@ export function createServices(deps: ServiceDeps): Services {
         : client(config.MODEL_VISION_NAME);
   const storage = deps.storage ?? createLocalStorage(config.STORAGE_DIR);
   const limits = { daily: config.LLM_DAILY_LIMIT, weekly: config.LLM_WEEKLY_LIMIT };
+  const identitySystemRepo = createIdentitySystemRepo(deps.systemDb);
+  const guestMessages = config.GUEST_MESSAGE_LIMIT ?? 3;
   const identity = createIdentity({
     appDb: deps.appDb,
-    systemRepo: createIdentitySystemRepo(deps.systemDb),
+    systemRepo: identitySystemRepo,
     registrationMode: config.REGISTRATION_MODE,
     sessionTtlDays: config.SESSION_TTL_DAYS,
+    guestTrial:
+      guestMessages > 0
+        ? {
+            messageLimit: guestMessages,
+            perIpDaily: config.GUEST_PER_IP_DAILY ?? 5,
+            dailyCap: config.GUEST_DAILY_CAP ?? 300,
+          }
+        : null,
+    accountCap: config.SIGNUP_CAP ?? 200,
     ...timeOpt,
     ...(deps.rateLimits ? { rateLimits: deps.rateLimits } : {}),
   });
@@ -280,6 +299,7 @@ export function createServices(deps: ServiceDeps): Services {
     maxOutputTokens: config.MODEL_MAX_OUTPUT_TOKENS,
     agent,
     agentUserIds: new Set(config.AGENT_RUNTIME_USER_IDS ?? []),
+    isGuest: async (scope) => (await identity.guestState(scope)).guest,
     documents,
     log: deps.log,
     ...timeOpt,
@@ -309,6 +329,7 @@ export function createServices(deps: ServiceDeps): Services {
     limits,
     appDb: deps.appDb,
     now,
+    purgeGuests: () => purgeOldGuests(identitySystemRepo, storage, config.GUEST_TTL_DAYS ?? 7, now()),
   };
 }
 

@@ -21,10 +21,12 @@ Rules:
 - One file per post: `NN-YYYY-MM-DD-<topic>.md`. A draft is `NN-draft-<topic>.md` until it goes out; rename it on the day it is posted.
 - Keep the text **exactly as posted** (Chinese, product text). If the post is edited after publishing, add the new version below the old one, with the time; never overwrite.
 - Record numbers with the date they were read (views, likes, saves, comments, sign-ups on the post's code).
+- **From post 03 there is no sign-up code** (owner decision 2026-11-14, [ADR 0038](../../decisions/0038-guest-trial-before-sign-up.md)): readers tap 「开始试用」 and try 3 messages first. Sign-ups per post are counted by date in `pnpm admin stats`.
+- **Open question (2026-11-14):** the line above says no links in comments, but posts 01 and 03 put the site in the pinned comment. Ask the owner which one holds before post 03 goes out.
 - No user names, profiles, private messages or contact lists here: those stay in Feishu (outreach never enters the repo). Sign-up codes themselves are not written here either; only their label (e.g. "xhs post 1").
 
 | # | Date | Topic | Title | Sign-up code label |
 | --- | --- | --- | --- | --- |
 | 01 | 2026-11-11 | Notices → tasks (DDL) | 群通知太多记不住DDL？我做了个小工具 | xhs post 1 |
 | 02 | draft | Personal Agent: CET-6 30-day countdown (goals) | 距六级30天，AI助理帮我排好每一天 | xhs post 2 (planned) |
-| 03 | draft | Saw the notice, forgot the deadline (reminders) | 不是没看到通知，是到点没想起来 | xhs post 3 (planned) |
+| 03 | draft | Saw the notice, forgot the deadline (reminders) | 不是没看到通知，是到点没想起来 | none (guest trial, counted by date) |

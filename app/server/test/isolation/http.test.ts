@@ -8,6 +8,7 @@ const PUBLIC_ROUTES = new Set([
   'GET /api/healthz',
   'GET /api/site',
   'POST /api/auth/register',
+  'POST /api/auth/guest',
   'POST /api/auth/login',
   'POST /api/auth/reset',
 ]);

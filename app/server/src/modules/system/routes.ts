@@ -7,6 +7,10 @@ export interface SystemRouteDeps {
   readonly staleAfterSeconds: number;
   /** Public contact line (ADR 0030); null = the web app shows a generic line. */
   readonly supportContact: string | null;
+  /** Guest trial size (ADR 0038); null = off, the login page shows no 「先试试」. */
+  readonly guestMessageLimit?: number | null;
+  /** Whether the sign-up form shows the code field (ADR 0038). */
+  readonly signupCodeRequired?: boolean;
   readonly now?: () => Date;
 }
 
@@ -18,5 +22,9 @@ export function registerSystemRoutes(app: FastifyInstance, deps: SystemRouteDeps
     return reply.code(health.db === 'ok' ? 200 : 503).send(health);
   });
   // Public, before login: only text the owner chose to publish.
-  app.get('/site', async () => ({ supportContact: deps.supportContact }));
+  app.get('/site', async () => ({
+    supportContact: deps.supportContact,
+    guestMessageLimit: deps.guestMessageLimit ?? null,
+    signupCodeRequired: deps.signupCodeRequired ?? true,
+  }));
 }

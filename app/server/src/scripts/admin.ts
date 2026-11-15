@@ -166,7 +166,7 @@ try {
     }
   } else if (command === 'stats') {
     const now = new Date();
-    const stats = await ownerStats(database.db, now);
+    const stats = await ownerStats(database.db, now, 50, config.GUEST_MESSAGE_LIMIT);
     console.log(
       formatOwnerStats(stats, {
         now,

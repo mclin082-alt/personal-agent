@@ -4,8 +4,10 @@
 export { scopeForTrustedJob } from './job-scope.ts';
 export { DEFAULT_RATE_LIMITS, type IdentityRateLimits, type RateLimitRule } from './rate-limit.ts';
 export {
+  guestMessageGate,
   type IdentityRouteDeps,
   registerIdentityRoutes,
+  requireAccount,
   requireUser,
   SESSION_COOKIE,
   scopeOf,
@@ -19,8 +21,11 @@ export {
   deleteAccount,
   disableAllSignupCodes,
   disableSignupCode,
+  type GuestState,
+  type GuestTrialOptions,
   type Identity,
   type IdentityOptions,
   listSignupCodes,
+  purgeOldGuests,
 } from './service.ts';
 export { createIdentitySystemRepo, type IdentitySystemRepo, type SignupCodeInfo } from './system-repo.ts';

@@ -6,7 +6,7 @@ import {
 } from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { type Identity, requireUser, scopeOf } from '../identity/index.ts';
+import { guestMessageGate, type Identity, requireUser, scopeOf } from '../identity/index.ts';
 import type { Inbox } from './service.ts';
 import { prepareFiles, type RawFile } from './uploads.ts';
 
@@ -15,8 +15,10 @@ const idParams = z.object({ id: z.uuid() });
 export function registerInboxRoutes(app: FastifyInstance, deps: { inbox: Inbox; identity: Identity }): void {
   const { inbox } = deps;
   const auth = { preHandler: requireUser(deps.identity) };
+  // A guest stops after the trial messages (ADR 0038); accounts pass straight through.
+  const send = { preHandler: [requireUser(deps.identity), guestMessageGate(deps.identity)] };
 
-  app.post('/messages', auth, async (req, reply) => {
+  app.post('/messages', send, async (req, reply) => {
     const body = sendMessageRequestSchema.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'invalid_request' });
     const result = await inbox.send(scopeOf(req), body.data.text);
@@ -26,7 +28,7 @@ export function registerInboxRoutes(app: FastifyInstance, deps: { inbox: Inbox; 
   const uploadError = (error: UploadErrorCode) => ({ error });
 
   /** multipart/form-data: optional `text` field and 1–4 `files` (ADR 0017). */
-  app.post('/messages/upload', auth, async (req, reply) => {
+  app.post('/messages/upload', send, async (req, reply) => {
     if (!req.isMultipart()) return reply.code(400).send({ error: 'invalid_request' });
     const raw: RawFile[] = [];
     let text = '';

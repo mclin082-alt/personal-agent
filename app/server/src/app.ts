@@ -67,6 +67,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         db: deps.db,
         staleAfterSeconds: deps.config.WORKER_STALE_AFTER_SECONDS,
         supportContact: deps.config.SUPPORT_CONTACT ?? null,
+        guestMessageLimit: identity.guestMessageLimit,
+        signupCodeRequired: identity.signupCodeRequired,
         ...(deps.now ? { now: deps.now } : {}),
       });
       registerIdentityRoutes(api, { identity, cookieSecure: deps.config.COOKIE_SECURE });

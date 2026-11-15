@@ -2,7 +2,7 @@
  * Data notice shown on the sign-up form (ADR 0029). Product text, in Chinese.
  * When the text changes in substance, bump DATA_NOTICE_VERSION in @pa/domain.
  */
-export function DataNotice({ contact }: { contact: string | null }) {
+export function DataNotice({ contact, checkbox = true }: { contact: string | null; checkbox?: boolean }) {
   return (
     <div className="data-notice small">
       <p>
@@ -32,14 +32,20 @@ export function DataNotice({ contact }: { contact: string | null }) {
             ，我们会删除你的账号和全部数据；备份大约一周后自动删除。
           </li>
           <li>
+            <strong>不注册试用：</strong>
+            试用时发来的内容同样保存；7 天内没有注册，会连同试用记录一起自动删除。
+          </li>
+          <li>
             <strong>用量：</strong>测试期间免费，每天和每周有使用上限，到时间会自动恢复。
           </li>
         </ul>
       </details>
-      <label className="checkbox">
-        <input type="checkbox" name="dataNotice" required />
-        我已阅读并同意以上说明
-      </label>
+      {checkbox && (
+        <label className="checkbox">
+          <input type="checkbox" name="dataNotice" required />
+          我已阅读并同意以上说明
+        </label>
+      )}
     </div>
   );
 }

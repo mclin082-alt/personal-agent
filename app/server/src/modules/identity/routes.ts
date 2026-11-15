@@ -1,5 +1,6 @@
 import {
   type AuthErrorCode,
+  guestRequestSchema,
   loginRequestSchema,
   registerRequestSchema,
   resetPasswordRequestSchema,
@@ -20,6 +21,9 @@ const STATUS: Record<AuthErrorCode, number> = {
   reset_invalid: 400,
   rate_limited: 429,
   unauthenticated: 401,
+  guest_limit: 403,
+  guest_off: 403,
+  account_required: 403,
 };
 
 declare module 'fastify' {
@@ -50,6 +54,30 @@ export function requireUser(identity: Identity) {
   };
 }
 
+/**
+ * Like requireUser, but a guest is refused with `account_required` (ADR 0038): notifications and
+ * the WeChat connection need an account.
+ */
+export function requireAccount(identity: Identity) {
+  return async (req: FastifyRequest, reply: FastifyReply) => {
+    const scope = await identity.authenticate(req.cookies[SESSION_COOKIE]);
+    if (!scope) return sendError(reply, 'unauthenticated');
+    if ((await identity.guestState(scope)).guest) return sendError(reply, 'account_required');
+    req.userScope = scope;
+  };
+}
+
+/**
+ * Behind requireUser: a guest who has used every trial message is refused with `guest_limit`
+ * (ADR 0038). Used on the routes that send a message.
+ */
+export function guestMessageGate(identity: Identity) {
+  return async (req: FastifyRequest, reply: FastifyReply) => {
+    const g = await identity.guestState(scopeOf(req));
+    if (g.guest && (g.messagesLeft ?? 0) <= 0) return sendError(reply, 'guest_limit');
+  };
+}
+
 /** Narrow helper for handlers behind requireUser. */
 export function scopeOf(req: FastifyRequest): UserScope {
   if (!req.userScope) throw new Error('route is missing the requireUser preHandler');
@@ -70,10 +98,24 @@ export function registerIdentityRoutes(app: FastifyInstance, deps: IdentityRoute
   app.post('/auth/register', async (req, reply) => {
     const body = registerRequestSchema.safeParse(req.body);
     if (!body.success) return sendError(reply, 'invalid_request');
-    const result = await identity.register(body.data, req.ip);
+    const result = await identity.register(body.data, req.ip, req.cookies[SESSION_COOKIE]);
     if (!result.ok) return sendError(reply, result.error);
     setSessionCookie(reply, result.value);
     return reply.code(201).send({ ok: true });
+  });
+
+  // Guest trial (ADR 0038): one tap on 「先试试」. Already logged in: nothing new is created.
+  app.post('/auth/guest', async (req, reply) => {
+    const body = guestRequestSchema.safeParse(req.body);
+    if (!body.success) return sendError(reply, 'invalid_request');
+    const result = await identity.startGuest(
+      body.data.dataNoticeVersion,
+      req.ip,
+      req.cookies[SESSION_COOKIE],
+    );
+    if (!result.ok) return sendError(reply, result.error);
+    if (result.value) setSessionCookie(reply, result.value);
+    return reply.code(result.value ? 201 : 200).send({ ok: true });
   });
 
   app.post('/auth/login', async (req, reply) => {

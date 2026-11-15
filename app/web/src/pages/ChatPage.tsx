@@ -18,6 +18,7 @@ import {
   rejectProposal,
   reprocessMessage,
   sendMessage,
+  TaskApiError,
   taskErrorText,
   uploadMessage,
 } from '../api/tasks.ts';
@@ -34,6 +35,7 @@ export function ChatPage({
   draft,
   onDraftUsed,
   openReminders,
+  onGuestLimit,
 }: {
   onChanged: () => void;
   /** Settings → 提醒, for the one-time prompt after the first confirmed task with a time. */
@@ -42,6 +44,8 @@ export function ChatPage({
   draft?: { text: string; at: number } | null;
   /** The draft is in the field; forget it so it does not come back next visit (B13). */
   onDraftUsed?: () => void;
+  /** A guest's trial is used up (ADR 0038): open the sign-up form. */
+  onGuestLimit?: () => void;
 }) {
   const [messages, setMessages] = useState<MessageView[]>([]);
   const [orders, setOrders] = useState<LuckinOrderView[]>([]);
@@ -102,12 +106,19 @@ export function ChatPage({
     }
     setBusy(true);
     setNotice(null);
+    let trialOver = false;
     await act(async () => {
-      const r = files.length > 0 ? await uploadMessage(text, files) : await sendMessage(text);
-      setFiles([]);
-      if (r.duplicate) setNotice('这条消息之前已经收到过，没有重复处理。');
+      try {
+        const r = files.length > 0 ? await uploadMessage(text, files) : await sendMessage(text);
+        setFiles([]);
+        if (r.duplicate) setNotice('这条消息之前已经收到过，没有重复处理。');
+      } catch (err) {
+        if (!(err instanceof TaskApiError && (err.code as string) === 'guest_limit')) throw err;
+        trialOver = true;
+      }
     });
     setBusy(false);
+    if (trialOver) onGuestLimit?.();
   }
 
   return (

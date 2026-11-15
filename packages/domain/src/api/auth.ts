@@ -35,7 +35,7 @@ const loginIdentifier = z.string().min(1).max(254);
  * Version of the data notice shown on the sign-up form (ADR 0029). Bump it when the notice text
  * changes; the server stores the version each account accepted.
  */
-export const DATA_NOTICE_VERSION = '2026-11-11';
+export const DATA_NOTICE_VERSION = '2026-11-14';
 
 export const registerRequestSchema = z.object({
   /**
@@ -63,12 +63,23 @@ export const resetPasswordRequestSchema = z.object({
 });
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
 
+/** Starts a guest trial (ADR 0038). The visitor accepts the data notice by starting it. */
+export const guestRequestSchema = z.object({
+  dataNoticeVersion: z.literal(DATA_NOTICE_VERSION),
+});
+export type GuestRequest = z.infer<typeof guestRequestSchema>;
+
 export const meResponseSchema = z.object({
   id: z.uuid(),
   displayName: z.string().nullable(),
-  loginIdentifier: z.string(),
-  identifierKind: z.enum(['phone', 'email']),
+  /** Null for a guest (ADR 0038). */
+  loginIdentifier: z.string().nullable(),
+  identifierKind: z.enum(['phone', 'email']).nullable(),
   identifierVerified: z.boolean(),
+  /** A guest has no login name yet and can send only a few messages (ADR 0038). */
+  guest: z.boolean(),
+  /** Messages a guest can still send; null for an account. */
+  guestMessagesLeft: z.number().int().nonnegative().nullable(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
@@ -83,6 +94,12 @@ export const authErrorCodes = [
   'reset_invalid',
   'rate_limited',
   'unauthenticated',
+  /** A guest has used all trial messages; sign up to continue (ADR 0038). */
+  'guest_limit',
+  /** The guest trial is off, or today's guest places are taken (ADR 0038). */
+  'guest_off',
+  /** This needs an account, not a guest trial (notifications, WeChat; ADR 0038). */
+  'account_required',
 ] as const;
 export type AuthErrorCode = (typeof authErrorCodes)[number];
 

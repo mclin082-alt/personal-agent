@@ -2,10 +2,10 @@
 
 > Language: English.
 
-中文摘要：打开网站不用注册、不用注册码，直接试 3 条；第 4 条时请他注册，注册后试过的内容都还在。提醒要注册后才有。**这是提案，还没做**：你要回答下面「Open questions」里的 5 个问题，说可以之后我再开工（约 2 天）。
+中文摘要：打开网站点「开始试用」，不用注册、不用注册码，就能试 3 条；第 4 条时请他注册，注册后试过的内容都还在。提醒和微信要注册后才有。**已做好，还没上服务器**：下次更新服务器时自动打开，你不用改任何设置。
 
-Date: 2026-11-14. Status: **Proposed** (owner's idea, 2026-11-14: "no sign-up code this time, nobody registers; open the page, try 3 for free, then log in; the 3 stay in the database"). Not built.
-If accepted, supersedes decisions 1, 3 and 4 of [ADR 0029](0029-public-signup-code-with-cap.md) (a code is always needed). ADR 0029 decisions 2, 5 and 6 and [ADR 0013](0013-pilot-invite-and-login.md) decisions 2 to 6 stay.
+Date: 2026-11-14. Status: **Accepted** (owner's idea, 2026-11-14: "no sign-up code this time, nobody registers; open the page, try 3 for free, then log in; the 3 stay in the database"; owner said "开始做" without answering the five open questions, so the agent's proposed answers below are in force and open to change). **Built 2026-11-14, not on the host** ([record](../delivery/guest-trial.md)).
+Supersedes decisions 1, 3 and 4 of [ADR 0029](0029-public-signup-code-with-cap.md) (a code is always needed). ADR 0029 decisions 2, 5 and 6 and [ADR 0013](0013-pilot-invite-and-login.md) decisions 2 to 6 stay.
 Design: [sign-up-and-limits](../design/features/sign-up-and-limits.md), section "Proposed change".
 
 ## Context
@@ -14,9 +14,9 @@ Design: [sign-up-and-limits](../design/features/sign-up-and-limits.md), section 
 - The owner wants data first: let people use it, then ask them to sign up.
 - The current bet (remember and remind) is judged by returning users, so the step that loses people before first use is worth removing.
 
-## Decision (proposed)
+## Decision
 
-1. **A visitor can send 3 messages without an account.** The first message creates a guest: an ordinary user row without a login name or password, with its own session cookie. Opening the page creates nothing.
+1. **A visitor can send 3 messages without an account.** One tap on 「开始试用」 on the first page creates a guest: an ordinary user row without a login name or password, with its own session cookie. Opening the page creates nothing. (Changed while building: the proposal had the first message create the guest. A button is one tap more but keeps the whole app the same for guests and accounts, and the tap is where the visitor accepts the data notice.)
 2. **Sign-up turns the guest into an account.** The same row gets the login name and password, so messages, cards and tasks stay where they are. Nothing is copied.
 3. **No sign-up code.** Registration is open, with a total cap on accounts and an off switch (both by configuration). Personal invite codes keep working.
 4. **Notifications need an account.** On iPhone the home-screen app does not share the browser's session, so a guest would arrive there as a new, empty guest. The student signs up, adds the site to the home screen, logs in there and turns notifications on.
@@ -38,13 +38,23 @@ Design: [sign-up-and-limits](../design/features/sign-up-and-limits.md), section 
 - Privacy: guest content is stored before the full data notice is ticked. A one-line notice with a link sits under the input; the full notice and its box stay at sign-up.
 - Security: a guest is an ordinary user for row-level security, so no new cross-user path. Deleting old guests is one new allowlisted `pa_system` job.
 
-## Open questions (for the owner, before building)
+## Answers in force (agent's proposals; the owner said "start" without answering)
 
-1. **What counts as "3"?** Proposed: 3 messages sent. (The other reading, 3 confirmed tasks, lets a guest chat without end.)
-2. **Is it right that notifications come only after sign-up?** Proposed: yes; the sign-up prompt says 「注册后到点提醒你」. Needs one check on a device that the home-screen app really does not share the session.
-3. **Total account cap without a code.** Proposed: 200, switchable off.
-4. **Guest caps.** Proposed: 5 new guests per IP per day, 300 per day for the site.
-5. **Do you accept the compliance risk above?**
+1. **"3" means 3 messages sent** (text, screenshot or both). Confirming or editing a card is free.
+2. **Notifications only after sign-up.** Still to check on a device that the home-screen app does not share the browser's session (it is the agent's understanding of iOS, not tested).
+3. **Account cap without a code: 200** (`SIGNUP_CAP`). Back to codes: `REGISTRATION_MODE=invite`.
+4. **Guest caps: 5 new guests per IP per day, 300 new users per day for the site** (`GUEST_PER_IP_DAILY`, `GUEST_DAILY_CAP`).
+5. **Compliance risk:** taken as accepted by "start"; the owner can switch back to codes in one line.
+
+## Built (2026-11-14)
+
+- Migration 0017: `users.login_identifier`, `identifier_kind`, `password_hash` nullable (all set or all null), `guest_since`.
+- `POST /api/auth/guest`; `POST /api/auth/register` with a guest's cookie fills in the guest's row and ends its old sessions.
+- `/api/me` adds `guest` and `guestMessagesLeft`; `/api/site` adds `guestMessageLimit` and `signupCodeRequired`.
+- Sending a message as a guest after 3: `403 guest_limit`. Notifications and WeChat as a guest: `403 account_required`. Guests get no web search and no documents.
+- Daily worker job at 04:10 Shanghai deletes guests older than 7 days with everything they sent.
+- The data notice gained one line about the trial; its version is now `2026-11-14`.
+- The first page's title is 「AI 助理」 (was 「学生事务助理」), following the positioning decided the same day.
 
 ## Validation / Revisit
 
