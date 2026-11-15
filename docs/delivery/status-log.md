@@ -6,6 +6,11 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-14 · Chat round 2 built; Feishu and design documents reorganized; outward 0
+
+**中文摘要：** chat round 2 做完并通过真实模型回归，还没上服务器；飞书和 repo 设计文档按新结构整理完；对外为零。你要做：回答「免注册试用」提案的五个问题。
+**Done:** chat round 2 ([record](chat-r2.md)); ADR 0037 (Feishu by PM question, design in agent / features / platform, tools table checked by `pnpm check`); chat regression set rule; positioning decided; post 03 drafted. Day: [daily/2026-11-14.md](daily/2026-11-14.md)
+
 ## 2026-11-13 · Bet changed to remember and remind; notifications live on iPad; outward 0
 
 **中文摘要：** 赌注换成「记住 + 按时提醒」，提醒做到第 2 版并在 iPad 上测通；对外为零。你要做：明天先对外；给 agent 环境一个能用的 DeepSeek key。

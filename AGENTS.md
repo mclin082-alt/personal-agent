@@ -99,11 +99,12 @@ The owner's Feishu app `claude-lark` can read and write Feishu docs and wiki pag
 How the owner organizes work and life (layers, project states, rhythm, where content goes, rules for agents) lives in Feishu and is the source of truth. Do not copy it into this repository (ADR 0020: link, never copy); read it.
 
 - START HERE (system manual): https://jcn6q1v5652h.feishu.cn/wiki/BzMbwrOr8iCbdAkfbU4c5lMun9b
-- Dispatch room, Planning + Execution (current cycle, scoreboard, project states; links to the current week and daily page): https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
+- Dispatch room, Planning + Execution (root; one line that links to the month, the current week and the daily page): https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
+- Month page, Nov (current cycle, scoreboard, project states, four-week plan; moved here from the root on 2026-11-15; week pages sit under it): https://jcn6q1v5652h.feishu.cn/wiki/Anixwu24Ii6cCmkMAsjc5LTVnVd
 
 Rules for using it:
 
-- At session start, after getting a token: read START HERE, then the dispatch room. Read the current daily page only if the task concerns the day's plan. Follow START HERE's own section "rules for agents".
+- At session start, after getting a token: read START HERE, then the dispatch room and the month page it links to. Read the current daily page only if the task concerns the day's plan. Follow START HERE's own section "rules for agents".
 - Division of authority: the owner's Feishu plan decides how much attention this repository gets (for example frozen to packaging, ADR 0019); this repository decides what is true about the product (decisions, design, status, evidence). If the two disagree, report it and ask; do not pick one silently.
 - If Feishu cannot be read (token, permission, network), say so and continue from repository documents only. Do not guess what the pages say, and do not block repository work on it (ADR 0020 §6).
 - Never write the owner's personal content (career, money, mood, time split) or a copy of START HERE into this repository. A link is fine.
