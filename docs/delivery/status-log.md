@@ -8,8 +8,8 @@
 
 ## 2026-11-14 · Chat round 2 built; Feishu and design documents reorganized; outward 0
 
-**中文摘要：** chat round 2 做完并通过真实模型回归，还没上服务器；飞书和 repo 设计文档按新结构整理完；对外为零。你要做：回答「免注册试用」提案的五个问题。
-**Done:** chat round 2 ([record](chat-r2.md)); ADR 0037 (Feishu by PM question, design in agent / features / platform, tools table checked by `pnpm check`); chat regression set rule; positioning decided; post 03 drafted. Day: [daily/2026-11-14.md](daily/2026-11-14.md)
+**中文摘要：** chat round 2 和「不注册先试 3 条」都做完，还没上服务器；飞书和 repo 设计文档按新结构整理完；对外为零。你要做：下次更新服务器后做手机验收，再发 post 03。
+**Done:** chat round 2 ([record](chat-r2.md)); guest trial ([ADR 0038](../decisions/0038-guest-trial-before-sign-up.md), [record](guest-trial.md)); ADR 0037 (Feishu by PM question, design in agent / features / platform, tools table checked by `pnpm check`); chat regression set rule; positioning decided; post 03 drafted. Day: [daily/2026-11-14.md](daily/2026-11-14.md)
 
 ## 2026-11-13 · Bet changed to remember and remind; notifications live on iPad; outward 0
 
