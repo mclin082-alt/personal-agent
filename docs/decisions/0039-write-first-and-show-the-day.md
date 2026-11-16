@@ -2,7 +2,7 @@
 
 > Language: English.
 
-中文摘要：提议把「先出卡片、点确认才生效」改成「直接写进日历，在对话里把当天的日历给学生看，写错了在日历上手改或让助手改，一键撤销整批」。同时把手动添加做得和 Apple 日历一样顺手，并补上全天、重复、第二次提醒三个字段。**需要你做的：** 回答文末 4 个问题并说「同意」，同意之前不动代码。
+中文摘要：提议把「先出卡片、点确认才生效」改成「直接写进日历，在对话里把当天的日历给学生看，写错了在日历上手改或让助手改，一键撤销整批」。同时把手动添加做得和 Apple 日历一样顺手，并补上全天、重复、第二次提醒三个字段。第二稿（11-16 下午）加入：助手和手动走同一个入口、时间重叠不拦截、不做 Today 那种「先预览再提交」。**需要你做的：** 回答文末 5 个问题并说「同意」，同意之前不动代码。
 
 Date: 2026-11-16. Status: **Proposed** (owner's direction 2026-11-16; not accepted, not built). If accepted it supersedes [ADR 0036](0036-alert-as-a-field-and-one-write-tool.md) decision 4 ("new items still need the student's confirm") and the rule "a card is confirmed before it becomes an item" in [items](../design/features/items.md). Related: [chat](../design/features/chat.md) · [research: reminder channels](../research/reminder-channels-2026-11.md).
 
@@ -22,12 +22,19 @@ Date: 2026-11-16. Status: **Proposed** (owner's direction 2026-11-16; not accept
 5. **Adding by hand is a first-class path**: tap an empty slot or +, choose 日程 or 待办, fill the fields. No model call.
 6. **Fields follow Apple Calendar where a notice or a notification can use them.** Added: all-day, repeat on any item, a second alert. Left out: invitees, travel time, attachments, URL.
 7. **One record.** Items written by the assistant and by hand are the same rows; the last edit wins; an edit by the assistant is listed old → new, as today.
+8. **One door** (second draft). The form and the assistant's tool call the same server function with the same field rules. The assistant has no store, draft or card of its own; it is a second pair of hands on the same form. The history row says which hand: the form, or a chat message.
+9. **An overlap never blocks a write.** Both items are saved, drawn side by side, and named in one line of the reply. Today blocks by default; the owner's test write failed on it ([research](../research/today/2026-11-16-calendar-write/README.md)).
+10. **No preview step.** Today previews every write and commits with a fingerprint, because it writes into the user's real Apple Calendar and has no undo there. We own the store: the write is cheap to undo, so the saved day is the preview. If we later write into Apple Calendar ourselves, this is decided again for that path.
+11. **The record follows Apple's two objects** (event, reminder) and keeps the zone and the repeat rule, so a later export to Apple Calendar (bet step 2) is a mapping, not a redesign. The export itself is not part of this decision.
 
 ## Alternatives
 
 - **Keep cards (today, with chat round 2's several cards per message).** Safest: nothing is saved without a tap. But 5 items need 5 taps, and an untapped card never reminds.
 - **An editable box in chat, with replaced versions greyed out (as ChatGPT does for writing).** Good for text; for dated items it is a second place that shows them, beside the calendar. The owner prefers one place.
 - **One card for the whole batch, one confirm.** One tap instead of five, but still a step before the calendar, and the student cannot see how the day looks.
+
+- **Preview, then commit with a fingerprint (Today).** Right when the write lands somewhere we cannot undo. For our own store it is the confirm card again under another name.
+- **Write straight into the student's Apple Calendar instead of our own.** The student already looks there and Apple's alerts are reliable. But from a web page it is one-way at best, Today needs the user's Mac switched on to do it, and our reminders and "did you finish" need our own record anyway.
 
 ## Consequences
 
@@ -41,4 +48,5 @@ Date: 2026-11-16. Status: **Proposed** (owner's direction 2026-11-16; not accept
 1. Write-first for every new item, or only when a message has 2 or more (a single item keeps its card)? Proposed: **every item**, one rule.
 2. Fields: is the add list (all-day, repeat, second alert) and the leave-out list right?
 3. How long does 「撤销」 stay? Proposed: it stays on the message; it removes only items not edited or ticked since.
-4. Repeat on any item: proposed to reuse how goal items repeat (each occurrence is its own item), with an end date required.
+4. Repeat on any item: proposed to reuse how goal items repeat (each occurrence is its own item), with an end date required; the rule is kept beside them.
+5. May the assistant delete or cancel an item when the student says 「把健身删了」? Proposed: **not in this change**; the student deletes in the form. It can be added later behind a 「撤销」.

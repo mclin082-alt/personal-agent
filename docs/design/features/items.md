@@ -6,49 +6,71 @@
 
 **Status:** on the host. "An event needs only a start" built 2026-11-14 (chat round 2), not on the host yet.
 
-## Proposed change (2026-11-16): write first and show the day; Apple-style hand entry
+## Proposed change (2026-11-16, second draft): one record, two writers
 
-Not built; waiting for the owner's yes and four answers. Reasons and alternatives: [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md) (Proposed).
+Not built; waiting for the owner's yes and five answers. Reasons and alternatives: [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md) (Proposed). What Today does: [research](../../research/today/2026-11-16-calendar-write/README.md).
 
-**What the student sees**
+**The idea in four layers** (owner's model, 2026-11-16)
 
-- **Many items from one input, no cards.** 「明早十点健身，周五前交实验报告，周三下午两点开组会」 → the reply says 「已添加 3 项」 and shows each day that got something, as a small day view: items already there in grey, new ones in colour with 「新」.
-- **Correct where you see it.** Tap an item in that view to open its form; or say 「组会改到三点」 (applied at once, listed old → new). 「撤销」 under the reply removes what that message added.
-- **Still asked, not guessed:** an event with no start or a task with no deadline gets one question; it is written after the answer.
-- **More than 3 days touched:** a list grouped by day instead of day views.
-- **By hand, as in Apple Calendar:** tap an empty slot in the day view (or +) → a new item at that time, one hour long; a switch 日程 / 待办 on top; fill and save. No model call.
-- **Form order:** title · starts / ends (or deadline) · all-day · repeat · place · alert · second alert · notes.
+```
+ 4 Change   student: tap the item, edit the form      assistant: 「组会改到三点」
+ 3 Show     the same day view, in the reply and in the Calendar tab, drawn from saved rows
+ 2 Fill     student: the form                         assistant: write_items (fills the same fields)
+            └───────────── one door: same checks, same save, same history ─────────────┘
+ 1 Record   日程 (Apple's Event)  ·  待办 (Apple's Reminder)
+```
 
-**Fields added**
+The assistant is a second pair of hands on the same form. It has no store, no draft and no card of its own.
 
-| Field | Column | Notes |
+**1 · Record: Apple's two objects**
+
+| | 日程 Event | 待办 Reminder |
 | --- | --- | --- |
-| All-day | `all_day` | Shown in a strip above the day's hours; alert counts from 09:00 that day |
-| Repeat (any item) | reuses the goal repeat | Each occurrence is its own item; an end date is required |
-| Second alert | `alert_minutes_2` | Same choices as the alert; null = off |
+| Required | title, start | title, deadline |
+| Time forms | start + end · start only · all-day | date + time · date only (shown 23:59, 「可改」) |
+| Optional | place, repeat, alert, second alert, notes | place, repeat, alert, second alert, notes |
+| Done? | never asked | the student ticks it |
 
-Still left out: invitees, travel time, attachments, URL, tags, subtasks.
+New columns: `all_day`; `alert_minutes_2`; `repeat_rule` (daily / weekly + weekdays / monthly, with a required end date; each occurrence is still its own item, the rule is kept so an Apple Calendar export can send it later). Times are stored with the zone (Asia/Shanghai); the model gives local wall time and the server adds the zone.
 
-**Rules**
+Still left out: invitees, travel time, attachments, URL, tags, subtasks, priority, lists, calendars.
 
-- An item written from chat is `planned` at once and is notified like any other.
-- The day view in the reply is drawn from the saved rows, not from the model's words (the read-back check).
-- Each written item records the chat message it came from; 「撤销」 cancels those not edited or ticked since.
-- A duplicate (type + title + date) updates the open item, as today.
-- The model still cannot mark done, cancel or delete.
-- Goal plans keep their card.
+**2 · Fill: one door**
+
+- The form and `write_items` call the same server function with the same field rules. What differs is only what is recorded: 「手动」 or the chat message it came from.
+- **By hand, as in Apple Calendar:** tap an empty slot (or +) → a one-hour block appears at that time and the form opens; a switch 日程 / 待办 on top; save. No model call.
+- **By the assistant:** an item with its required time is saved at once, no card. A missing start or deadline gets one question; nothing is saved for that item until the answer.
+- Form order: title · starts / ends (or deadline) · all-day · repeat · place · alert · second alert · notes.
+
+**3 · Show: the day, read back**
+
+- 「明早十点健身，周五前交实验报告，周三下午两点开组会」 → 「已添加 3 项」 and a small day view for each day touched: items already there in grey, new ones in colour with 「新」. More than 3 days: a list grouped by day.
+- The view is drawn from the saved rows, never from the model's words. This is the read-back check.
+- **An overlap never blocks.** Both items are saved and drawn side by side; the reply adds one line: 「与『组会』时间重叠」.
+
+**4 · Change: either writer, same item**
+
+- Tap an item (in the reply or the Calendar tab) → the same form. Or tell the assistant; the edit is applied at once and listed old → new.
+- **An edit names the item by the number the server showed** in this conversation; a title keyword is the fallback, and two matches get a question.
+- 「撤销」 under a reply removes what that message added, except items edited or ticked since.
+- The last edit wins. Every change is a history row: who (form or chat message), old → new.
+- The assistant still cannot mark done, cancel or delete.
+
+**Rules kept:** duplicates (type + title + date) update the open item · goal plans keep their card · written items are `planned` and notified like any other.
 
 **Build list** (after the yes)
 
 | Step | Files |
 | --- | --- |
-| Migration: `all_day`, `alert_minutes_2`, source message on the item event | `app/server/db/migrations/0018_*.sql` |
-| Field rules, second alert in "what is due now" | `packages/domain/src/write-items.ts`, `understanding.ts`, `reminders.ts` |
-| Write new items directly; undo for a message; repeat for any item | `app/server/src/modules/understanding/write-items.ts`, `app/server/src/modules/tasks/service.ts`, `repo.ts`, `routes.ts` |
+| Migration: `all_day`, `alert_minutes_2`, `repeat_rule`, source on the item event | `app/server/db/migrations/0018_*.sql` |
+| One save function for form and tool; field rules; second alert in "what is due now"; overlap check | `packages/domain/src/write-items.ts`, `understanding.ts`, `reminders.ts`, `app/server/src/modules/tasks/service.ts` |
+| Write new items directly; undo for a message; repeat for any item; edit by number | `app/server/src/modules/understanding/write-items.ts`, `app/server/src/modules/tasks/repo.ts`, `routes.ts` |
 | Prompt and tool text: write, do not propose; ask only for a missing required time | `app/server/src/modules/understanding/prompt.ts`, `tools.ts`, `docs/design/agent/tools.md` |
-| Day view inside a reply, 「新」 mark, 「撤销」 | `app/web/src/pages/ChatPage.tsx`, `DayView.tsx` |
-| Tap a slot to add; switch 日程 / 待办; new field rows | `app/web/src/pages/DayView.tsx`, `CalendarPage.tsx`, `TaskForm.tsx`, `AlertSelect.tsx` |
-| Regression cases: 5 items in one message; a missing time is asked; undo | `app/server/test/chat-regression/cases.ts` |
+| Day view inside a reply, 「新」, overlap line, 「撤销」 | `app/web/src/pages/ChatPage.tsx`, `DayView.tsx` |
+| Tap a slot to add; switch 日程 / 待办; all-day strip; new field rows | `app/web/src/pages/DayView.tsx`, `CalendarPage.tsx`, `TaskForm.tsx`, `AlertSelect.tsx` |
+| Regression cases: 5 items in one message; a missing time is asked; undo; an overlap is written and named | `app/server/test/chat-regression/cases.ts` |
+
+**Not in this change:** sending items to Apple Calendar. The record is shaped so that it can be exported later (bet step 2); whether a subscription link is usable needs the iPhone test in [reminder channels](../../research/reminder-channels-2026-11.md).
 
 ## What the student sees
 
