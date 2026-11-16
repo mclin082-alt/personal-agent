@@ -78,6 +78,12 @@ export function reminderAnchor(t: Pick<ReminderTask, 'startAt' | 'dueAt' | 'allD
   return t.startAt ?? t.dueAt;
 }
 
+/**
+ * A 「准点」 alert (0 minutes) is sent at the anchor itself, so it may still go out this long after
+ * it (owner decision 2026-11-16: it never sent before). Other alerts stop at the anchor.
+ */
+export const ON_TIME_GRACE_MS = 10 * MINUTE;
+
 /** An all-day event's alerts count back from 09:00 of its day (its start is 00:00). */
 export const ALL_DAY_ANCHOR_MS = 9 * 3_600_000;
 
@@ -117,7 +123,9 @@ export function dueReminder(
   sent: ReadonlySet<string>,
 ): PlannedReminder | null {
   for (const r of reminderSlots(task)) {
-    if (r.at > now || r.anchor <= now) continue;
+    const onTime = r.at.getTime() === r.anchor.getTime();
+    const last = onTime ? r.anchor.getTime() + ON_TIME_GRACE_MS : r.anchor.getTime() - 1;
+    if (r.at > now || now.getTime() > last) continue;
     if (r.at < task.updatedAt) continue;
     if (!sent.has(reminderKey(r))) return r;
   }
@@ -173,7 +181,9 @@ export function reminderText(task: ReminderTask, r: PlannedReminder, now: Date):
     return { title, body: parts.join(' · ') };
   }
   const when = `${dayWord(r.anchor, now)} ${spokenTime(r.anchor)}`;
-  const left = `还有 ${timeLeft(r.anchor.getTime() - now.getTime())}`;
+  const ms = r.anchor.getTime() - now.getTime();
+  // A 「准点」 alert arrives at the time itself: 「现在」, not 「还有 1 分钟」.
+  const left = ms < MINUTE ? '现在' : `还有 ${timeLeft(ms)}`;
   const parts = isEvent(task) ? [`${when} 开始`, left] : [`${when} 截止`, left];
   if (isEvent(task) && task.location) parts.push(task.location.slice(0, 30));
   return { title, body: parts.join(' · ') };

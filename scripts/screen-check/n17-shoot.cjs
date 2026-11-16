@@ -116,6 +116,17 @@ const ITEMS = [
     await step('form-new-task', () => page.locator('.fm-kind').getByRole('tab', { name: '待办' }).click());
     await step('form-repeat-weekly', async () => { await page.locator('.fm select').filter({ hasText: '永不' }).first().selectOption({ index: 2 }); });
     await page.getByRole('button', { name: '取消' }).click().catch(() => {});
+    if (name === 'phone') {
+      // Tick a task's circle in the panel, then look at chat and tap 「撤销」 on the first reply.
+      await step('tick', () => page.locator('.cv-panel .check').first().click());
+      await step('undo', async () => {
+        await page.getByRole('tab', { name: '对话' }).click();
+        // Wait for the conversation to load before looking for the button.
+        await page.getByRole('button', { name: /撤销这/ }).first().click({ timeout: 15000 });
+        await page.waitForTimeout(800);
+      });
+      await page.locator('.tabbar').getByRole('tab', { name: '待办' }).click();
+    }
     // Tap an empty slot (15:00 on the shown day).
     await step('slot-tap', async () => {
       const col = page.locator('.cv-col').first();

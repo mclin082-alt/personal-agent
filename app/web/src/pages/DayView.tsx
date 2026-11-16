@@ -70,7 +70,7 @@ export function TimeGrid({
   }
 
   return (
-    <div className="cv-grid" style={{ ['--cols' as string]: days.length }}>
+    <div className={`cv-grid${days.length > 1 ? ' week' : ''}`} style={{ ['--cols' as string]: days.length }}>
       {showHeader && (
         <div className="cv-grid-head">
           <span />
@@ -135,10 +135,15 @@ export function TimeGrid({
                       onClick={() => act.onOpen(x.task)}
                     >
                       <span className="cv-title">{x.task.title}</span>
-                      <span className="cv-sub">
-                        {timeText(x.task, p.date)}
-                        {x.task.location ? ` · ${x.task.location}` : ''}
-                      </span>
+                      {days.length === 1 ? (
+                        <span className="cv-sub">
+                          {timeText(x.task, p.date)}
+                          {x.task.location ? ` · ${x.task.location}` : ''}
+                        </span>
+                      ) : (
+                        // Week columns are narrow: the place only, as in mock-up 6; the time is the block.
+                        x.task.location && <span className="cv-sub">{x.task.location}</span>
+                      )}
                     </button>
                   );
                 }

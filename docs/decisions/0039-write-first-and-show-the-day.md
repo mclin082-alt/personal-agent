@@ -2,9 +2,9 @@
 
 > Language: English.
 
-中文摘要：提议把「先出卡片、点确认才生效」改成「直接写进日历，在对话里把当天的日历给学生看，写错了在日历上手改或让助手改，一键撤销整批」。同时把手动添加做得和 Apple 日历一样顺手，并补上全天、重复、第二次提醒三个字段。第二稿（11-16 下午）加入：助手和手动走同一个入口、时间重叠不拦截、不做 Today 那种「先预览再提交」。**状态：已接受（11-16），还没做。需要你做的：** 做完后在手机上验收一次；文末「Answers」里的任何一条都可以再改。
+中文摘要：提议把「先出卡片、点确认才生效」改成「直接写进日历，在对话里把当天的日历给学生看，写错了在日历上手改或让助手改，一键撤销整批」。同时把手动添加做得和 Apple 日历一样顺手，并补上全天、重复、第二次提醒三个字段。第二稿（11-16 下午）加入：助手和手动走同一个入口、时间重叠不拦截、不做 Today 那种「先预览再提交」。**状态：已接受（11-16），已做完（11-16，N17），还没上服务器。需要你做的：** 做完后在手机上验收一次；文末「Answers」里的任何一条都可以再改。
 
-Date: 2026-11-16. Status: **Accepted** 2026-11-16 (owner judged the six mock-up screens and said to build; not built yet). It supersedes [ADR 0036](0036-alert-as-a-field-and-one-write-tool.md) decision 4 ("new items still need the student's confirm") and the rule "a card is confirmed before it becomes an item" in [items](../design/features/items.md). Related: [chat](../design/features/chat.md) · [research: reminder channels](../research/reminder-channels-2026-11.md).
+Date: 2026-11-16. Status: **Accepted** 2026-11-16 (owner judged the six mock-up screens and said to build). Built 2026-11-16 (task N17, [record](../delivery/n17-calendar.md)); not on the host yet. It supersedes [ADR 0036](0036-alert-as-a-field-and-one-write-tool.md) decision 4 ("new items still need the student's confirm") and the rule "a card is confirmed before it becomes an item" in [items](../design/features/items.md). Related: [chat](../design/features/chat.md) · [research: reminder channels](../research/reminder-channels-2026-11.md).
 
 ## Context
 

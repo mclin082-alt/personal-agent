@@ -1,3 +1,4 @@
+import { ON_TIME_GRACE_MS } from '@pa/domain';
 import { and, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { pushSubscriptions, tasks } from '../../db/schema.ts';
 import type { SystemDb } from '../../platform/db-system.ts';
@@ -33,7 +34,8 @@ export function createRemindersSystemRepo(db: SystemDb): RemindersSystemRepo {
           and(
             inArray(tasks.state, ['planned', 'in_progress']),
             or(isNotNull(tasks.alertMinutes), isNotNull(tasks.alertMinutes2)),
-            sql`${anchor} > ${now.toISOString()}`,
+            // A 「准点」 alert may still be due a little after its anchor (domain ON_TIME_GRACE_MS).
+            sql`${anchor} > ${new Date(now.getTime() - ON_TIME_GRACE_MS).toISOString()}`,
             sql`${anchor} < ${until.toISOString()}`,
             inArray(tasks.userId, withDevice),
           ),

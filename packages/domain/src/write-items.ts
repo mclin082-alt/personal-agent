@@ -129,6 +129,18 @@ export function shortTime(iso: string | null, dateOnly = false): string {
   return dateOnly ? `${month}月${day}日` : `${month}月${day}日 ${hh}:${mm}`;
 }
 
+/**
+ * `11月18日 14:00 → 15:00`: an old → new time, the date written once when it stays the same
+ * (N17, mock-up 5).
+ */
+export function timeMove(from: string | null, to: string | null, fromDateOnly: boolean, toDateOnly: boolean) {
+  const a = shortTime(from, fromDateOnly);
+  const b = shortTime(to, toDateOnly);
+  const sameDay =
+    from && to && !fromDateOnly && !toDateOnly && shanghaiDate(new Date(from)) === shanghaiDate(new Date(to));
+  return `${a} → ${sameDay ? b.slice(b.indexOf(' ') + 1) : b}`;
+}
+
 /** `YYYY-MM-DD` + `HH:MM` in Asia/Shanghai as an ISO instant. */
 export function shanghaiAt(date: string, hhmm: string): string {
   return new Date(`${date}T${hhmm}:00+08:00`).toISOString();
@@ -266,15 +278,18 @@ export function changeLines(current: Current, f: Current): string[] {
   const dOnly = !!f.allDay;
   if (dOnly !== dOnlyOld) changes.push(dOnly ? (f.startAt ? '改为全天' : '改为只有日期') : '改为指定时间');
   if (time(f.startAt) !== time(current.startAt)) {
-    changes.push(
-      `开始：${shortTime(current.startAt ?? null, dOnlyOld)} → ${shortTime(f.startAt ?? null, dOnly)}`,
-    );
+    changes.push(`开始：${timeMove(current.startAt ?? null, f.startAt ?? null, dOnlyOld, dOnly)}`);
   }
   const noEnd = (x: { startAt?: string | null; dueAt: string | null }) =>
     hasNoEnd({ ...x, startAt: x.startAt ?? null });
   if (time(f.dueAt) !== time(current.dueAt) && !(noEnd(f) && noEnd(current))) {
-    const end = (x: Current, d: boolean) => (noEnd(x) ? '无' : shortTime(x.dueAt, d));
-    changes.push(`${f.startAt ? '结束' : '截止'}：${end(current, dOnlyOld)} → ${end(f, dOnly)}`);
+    const label = f.startAt ? '结束' : '截止';
+    if (noEnd(f) || noEnd(current)) {
+      const end = (x: Current, d: boolean) => (noEnd(x) ? '无' : shortTime(x.dueAt, d));
+      changes.push(`${label}：${end(current, dOnlyOld)} → ${end(f, dOnly)}`);
+    } else {
+      changes.push(`${label}：${timeMove(current.dueAt, f.dueAt, dOnlyOld, dOnly)}`);
+    }
   }
   if ((f.location ?? null) !== (current.location ?? null)) {
     changes.push(`地点：${current.location ?? '无'} → ${f.location ?? '无'}`);

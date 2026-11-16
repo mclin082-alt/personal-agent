@@ -167,7 +167,8 @@ export function createReminders(o: {
         scope,
         claimed.devices,
         { ...text, url: `/?task=${c.task.id}&r=${c.row.id}`, tag: `task-${c.task.id}` },
-        (c.plan.anchor.getTime() - now().getTime()) / 1000,
+        // At least a minute: a 「准点」 alert is sent at (or just after) its anchor.
+        Math.max(60, (c.plan.anchor.getTime() - now().getTime()) / 1000),
       );
       if (r.ok > 0) counts.sent++;
       else counts.failed++;

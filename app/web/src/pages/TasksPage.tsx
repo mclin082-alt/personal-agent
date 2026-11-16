@@ -120,6 +120,10 @@ export function TasksPage({
         onOpen={(t) => setForm({ kind: 'task', task: t })}
         onSlot={(date, minute) => setForm({ kind: 'new', draft: { date, minute } })}
         onAdd={(date) => setForm({ kind: 'new', draft: { date, minute: null } })}
+        onView={(v) => {
+          // Phone: the month's day list needs the room (mock-up 2); the panel folds to one line.
+          if (!wide) setPanel(v === 'month' ? 'folded' : 'open');
+        }}
         onTick={(t) => void act(() => completeTask(t.id))}
       />
       {error && (

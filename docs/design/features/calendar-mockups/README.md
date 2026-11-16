@@ -1,6 +1,6 @@
 # Calendar redesign: the six screens
 
-> Language: English. Status: **accepted by the owner 2026-11-16, not built** (task N17). The owner judged the design from these screens, so they are the target look; the rules are in [items](../items.md) and [UI layout](../ui.md). If a screen and a rule disagree, ask the owner.
+> Language: English. Status: **accepted by the owner 2026-11-16; built 2026-11-16, not on the host** (task N17). The built screens: [n17-calendar](../../../delivery/n17-calendar.md). The owner judged the design from these screens, so they are the target look; the rules are in [items](../items.md) and [UI layout](../ui.md). If a screen and a rule disagree, ask the owner.
 
 Sample data only (invented courses and tasks). Live canvas, private to the owner: https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu
 

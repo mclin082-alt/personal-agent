@@ -28,6 +28,7 @@ export function CalendarPage({
   version,
   ghost,
   onAdd,
+  onView,
   ...act
 }: GridActions & {
   wide: boolean;
@@ -35,15 +36,21 @@ export function CalendarPage({
   ghost: Ghost | null;
   /** + : a new item on this day (no hour tapped). */
   onAdd: (date: string) => void;
+  /** The view changed (a phone folds the 待办 panel for the month, mock-up 2). */
+  onView?: (view: CalendarView) => void;
 }) {
   const today = shanghaiDate(new Date());
-  const [view, setView] = useState<CalendarView>(wide ? 'week' : 'day');
+  const [view, setViewState] = useState<CalendarView>(wide ? 'week' : 'day');
+  const setView = (v: CalendarView) => {
+    setViewState(v);
+    onView?.(v);
+  };
   const [date, setDate] = useState(today);
   const [byMonth, setByMonth] = useState<Record<string, TaskView[]>>({});
   const [error, setError] = useState<string | null>(null);
   // A phone has no week view: turning the screen narrow falls back to the day.
   useEffect(() => {
-    if (!wide && view === 'week') setView('day');
+    if (!wide && view === 'week') setViewState('day');
   }, [wide, view]);
 
   const months =
@@ -175,7 +182,6 @@ function MonthView({
             }
             const on = itemsOn(tasks, d);
             const all = [...on.allDay, ...on.timed];
-            const late = all.some((t) => tone(t, now) === ' late');
             return (
               <button
                 key={d}
@@ -187,9 +193,9 @@ function MonthView({
               >
                 <span className="cv-month-num">{Number(d.slice(8))}</span>
                 <span className="cv-month-dots" aria-hidden="true">
-                  {late && <span className="late" />}
-                  {all.slice(0, late ? 2 : 3).map((t) => (
-                    <span key={t.id} />
+                  {/* One dot per item, at most 3; an overdue item's dot is red. */}
+                  {all.slice(0, 3).map((t) => (
+                    <span key={t.id} className={tone(t, now) === ' late' ? 'late' : undefined} />
                   ))}
                 </span>
               </button>

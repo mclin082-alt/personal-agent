@@ -314,7 +314,7 @@ describe('reminders', () => {
     );
     const moved = await ask(a, '高数考试改到十点，物理不用提醒');
     expect(moved).toContain(
-      '已修改「高数考试」：开始：11月20日 09:00 → 11月20日 10:00；结束：11月20日 11:00 → 11月20日 12:00。',
+      '已修改「高数考试」：开始：11月20日 09:00 → 10:00；结束：11月20日 11:00 → 12:00。',
     );
     expect(moved).toContain('没有找到和「物理」有关的事项。');
 
@@ -418,6 +418,56 @@ describe('reminders', () => {
     expect((await req(a, 'PUT', '/api/reminders/settings', { defaultAlertMinutes: 10 })).json().rule).toBe(
       '新事项默认提前 10 分钟提醒',
     );
+  });
+
+  it('N17 owner test: five items from one message ring on time; 「准点」 rings; undo stops the rest', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('ipad'));
+    at('2026-11-17T08:00:00');
+    const item = (title: string, start: string, alert: number) => ({
+      match: null,
+      type: 'attend',
+      title,
+      start_at: `2026-11-17T${start}:00+08:00`,
+      alert_minutes: alert,
+      confidence: { type: 0.9, title: 0.9, due_at: 0.95, location: 0.9 },
+    });
+    llm.push(
+      toolCall('write_items', {
+        items: [
+          item('健身', '10:00', 0),
+          item('组会', '14:00', 10),
+          item('取快递', '15:00', 10),
+          item('社团例会', '16:00', 10),
+          item('自习', '19:00', 10),
+        ],
+      }),
+    );
+    await req(a, 'POST', '/api/messages', {
+      text: '今天十点健身准点提醒我，两点组会，三点取快递，四点社团例会，七点自习',
+    });
+    await stack.drain();
+    const messages = (await req(a, 'GET', '/api/conversation')).json().messages;
+    const reply = messages.at(-1);
+    expect(reply.items.added).toHaveLength(5);
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toHaveLength(5);
+
+    for (const t of ['2026-11-17T09:59:00', '2026-11-17T10:00:00', '2026-11-17T10:01:00']) {
+      at(t);
+      await tick();
+    }
+    expect(pushes.map((p) => [p.payload.title, p.payload.body])).toEqual([
+      ['健身', '今天 上午 10:00 开始 · 现在'],
+    ]);
+
+    // 「撤销」 at 11:00: the four not yet due are removed (none was edited or ticked) and never ring.
+    at('2026-11-17T11:00:00');
+    expect((await req(a, 'POST', `/api/messages/${reply.items.messageId}/undo`)).json().removed).toBe(5);
+    for (const t of ['2026-11-17T13:50:00', '2026-11-17T14:50:00', '2026-11-17T18:50:00']) {
+      at(t);
+      await tick();
+    }
+    expect(pushes).toHaveLength(1);
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toHaveLength(0);
   });
 
   it('N17: an all-day event rings at 09:00 of its day; a second alert rings too, each once', async () => {

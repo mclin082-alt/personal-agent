@@ -89,10 +89,13 @@ export function ChatPage({
     const t = setInterval(() => void refresh().then(onChanged), 1500);
     return () => clearInterval(t);
   }, [waiting, refresh, onChanged]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the message count changes
+  // Scroll when a message arrives or the last one changes (its reply and day views are drawn later).
+  const last = messages.at(-1);
+  const lastKey = `${messages.length}:${last?.id}:${last?.status}:${last?.items ? 'items' : ''}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll when the last message changes
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
+  }, [lastKey]);
 
   async function act(fn: () => Promise<unknown>) {
     setError(null);
@@ -175,7 +178,7 @@ export function ChatPage({
         })}
         {openReminders && <ReminderNudge messages={messages} onOpen={openReminders} />}
         {waiting && <p className="muted small">正在识别…</p>}
-        <div ref={endRef} />
+        <div ref={endRef} className="chat-end" />
       </div>
       {open && (
         <div className="cv-sheet" role="dialog" aria-modal="true" aria-label="事项">

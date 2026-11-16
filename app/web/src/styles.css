@@ -854,6 +854,15 @@ button.add {
   flex: 1;
   justify-content: flex-start;
 }
+/* The end of the conversation stops above the message box and the tab bar, not behind them. */
+.chat-end {
+  scroll-margin-bottom: calc(150px + env(safe-area-inset-bottom));
+}
+@media (min-width: 960px) {
+  .chat-end {
+    scroll-margin-bottom: 90px;
+  }
+}
 
 /* Goals (ADR 0024) */
 .goal-list {
@@ -1442,6 +1451,25 @@ button.switch.on::after {
   font-size: 1.1rem;
   min-height: 36px;
 }
+@media (max-width: 420px) {
+  .cv-head {
+    flex-wrap: nowrap;
+  }
+  .cv-nav {
+    gap: 2px;
+  }
+  .cv-arrow {
+    padding: 4px 6px;
+    min-width: 28px;
+  }
+  .cv-today {
+    padding: 4px 6px;
+  }
+  /* 「今天」 shows: the year gives way. */
+  .cv-head:has(.cv-today) .cv-title-month .muted {
+    display: none;
+  }
+}
 .cv-today {
   font-size: 0.875rem;
   border: 1px solid var(--line);
@@ -1692,6 +1720,32 @@ button.switch.on::after {
   padding: 0;
   text-align: left;
 }
+/* Week (seven narrow columns): titles wrap to two lines; smaller task circle. */
+.cv-grid.week .cv-event .cv-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.cv-grid.week .cv-event {
+  padding: 3px 4px;
+}
+.cv-grid.week .cv-task {
+  gap: 3px;
+  padding: 0 3px;
+}
+.cv-grid.week .cv-task button.check {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  padding: 0;
+  flex: none;
+}
+.cv-grid.week .cv-task .cv-title {
+  text-overflow: clip;
+}
 .cv-task.late .cv-title,
 .cv-task.late .cv-sub {
   color: var(--red);
@@ -1817,7 +1871,7 @@ button.switch.on::after {
   padding: 0 16px 8px;
 }
 .cv-shell.panel-open .cv-panel {
-  height: 34%;
+  height: 45%;
 }
 .cv-shell.panel-full .cv-panel {
   flex: 1;
@@ -1945,12 +1999,26 @@ button.check.late {
   .page:has(.cv-shell.wide) {
     max-width: 1360px;
   }
+  /* The menu sits left of the page; this page is wider than the others (1360px, not 1040px). */
+  .page:has(.cv-shell.wide) .tabbar {
+    left: max(24px, calc(50% - 656px));
+  }
+  /* No bottom tab bar at this width: the calendar reaches the bottom of the window. */
+  .cv-shell {
+    height: calc(100dvh - 72px - 24px);
+  }
+  .cv-shell.wide {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
 }
 
 /* The item form (N17): Apple's two forms behind a 日程 / 待办 switch. */
 .fm {
   display: grid;
+  /* The column's width, not the children's natural width (the right column is 300 to 340px). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+  min-width: 0;
 }
 .fm-top {
   display: flex;
@@ -2001,7 +2069,17 @@ button.check.late {
   justify-content: space-between;
   gap: 10px;
   min-height: 50px;
+  min-width: 0;
   border-bottom: 1px solid var(--line);
+}
+/* The row's name stays on one line (开始, 结束, 第二次提醒). */
+.fm-row > span:first-child {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.fm-row select {
+  min-width: 0;
+  max-width: 60%;
 }
 .fm-group > .fm-row:last-child,
 .fm-group.fm-row {
@@ -2027,8 +2105,15 @@ button.check.late {
 }
 .fm-when {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
   align-items: center;
+  min-width: 0;
+}
+.fm-when input {
+  min-width: 0;
+  padding: 6px 6px;
 }
 .fm-sr {
   position: absolute;

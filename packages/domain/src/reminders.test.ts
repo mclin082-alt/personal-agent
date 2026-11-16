@@ -144,3 +144,36 @@ describe('N17: second alert and all-day', () => {
     expect(reminderText(e, must(reminderSlot(e)), t('2026-11-20T09:00:00')).body).toBe('今天 全天');
   });
 });
+
+describe('「准点」 (0 minutes; owner decision 2026-11-16: it never sent before)', () => {
+  const onTime = task({ startAt: t('2026-11-13T16:00:00'), alertMinutes: 0 });
+  const none = new Set<string>();
+
+  it('is due at the time and for 10 minutes after, then no more', () => {
+    expect(dueReminder(onTime, t('2026-11-13T15:59:00'), none)).toBeNull();
+    expect(dueReminder(onTime, t('2026-11-13T16:00:00'), none)?.slot).toBe('alert');
+    expect(dueReminder(onTime, t('2026-11-13T16:05:00'), none)?.slot).toBe('alert');
+    expect(dueReminder(onTime, t('2026-11-13T16:11:00'), none)).toBeNull();
+  });
+
+  it('is sent once', () => {
+    const r = must(dueReminder(onTime, t('2026-11-13T16:00:00'), none));
+    expect(dueReminder(onTime, t('2026-11-13T16:01:00'), new Set([reminderKey(r)]))).toBeNull();
+  });
+
+  it('says 「现在」, not 「还有 1 分钟」', () => {
+    const r = must(dueReminder(onTime, t('2026-11-13T16:00:00'), none));
+    expect(reminderText(onTime, r, t('2026-11-13T16:00:20')).body).toBe('今天 下午 4:00 开始 · 现在');
+  });
+
+  it('a second alert of 0 minutes works the same', () => {
+    const two = task({ startAt: t('2026-11-13T16:00:00'), alertMinutes: 10, alertMinutes2: 0 });
+    const first = must(dueReminder(two, t('2026-11-13T15:50:00'), none));
+    expect(dueReminder(two, t('2026-11-13T16:02:00'), new Set([reminderKey(first)]))?.slot).toBe('alert2');
+  });
+
+  it('other alerts still stop at the time', () => {
+    const ten = task({ startAt: t('2026-11-13T16:00:00'), alertMinutes: 10 });
+    expect(dueReminder(ten, t('2026-11-13T16:01:00'), none)).toBeNull();
+  });
+});

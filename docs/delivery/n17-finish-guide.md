@@ -1,6 +1,6 @@
 # N17: guide for finishing the calendar redesign
 
-> Language: English. Written 2026-11-16 for the next coding session (any model). **Status: waiting for the owner's review; do not build before the owner says yes.**
+> Language: English. Written 2026-11-16 for the next coding session (any model). Status: **Replaced → [n17-calendar](n17-calendar.md)** (owner said "build, as recommended" 2026-11-16; all seven answers as recommended; built the same evening).
 
 中文摘要：N17 还剩约 40%。服务器已完成，全部检查通过，真实模型回归 9/9 通过，所以**剩下的只有三件事：修屏幕上的 15 处差异、把 4 份设计文档改成新设计、写记录并合并到 main**。这份文件把每一步写成了可以照做的清单。**需要你做的：** 回答第 2 节的 7 个问题（每个都有我的建议，同意就回「都按建议」），然后说「开始」。
 

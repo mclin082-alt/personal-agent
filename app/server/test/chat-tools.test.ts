@@ -234,7 +234,7 @@ describe('chat tools', () => {
     const reply = await ask(a, '组会改到三点');
     expect(llm.calls[1]?.user).toContain('<items_in_conversation>\n[1] event | title 健身');
     expect(llm.calls[1]?.user).toContain('[2] event | title 开组会 | start 2026-11-06T14:00:00+08:00');
-    expect(reply.text).toBe('已修改「开组会」：开始：11月6日 14:00 → 11月6日 15:00。');
+    expect(reply.text).toBe('已修改「开组会」：开始：11月6日 14:00 → 15:00。');
     expect(reply.items.changed).toHaveLength(1);
     const first = (await req(a, 'GET', '/api/conversation')).json().messages[1];
     expect(first.items.changedLater).toEqual([reply.items.changed[0].id]);
