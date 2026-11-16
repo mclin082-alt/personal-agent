@@ -10,13 +10,13 @@
 
 Not built; waiting for the owner's yes. It goes with the proposed change in [items](items.md) and [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). Pictures of all six screens: "Calendar redesign" mock-up, https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu (private to the owner). Apple's forms: [research](../../research/apple-calendar/README.md).
 
-**The tab 待办 becomes 日历.** Today the calendar is a toggle inside Tasks and opens on the month. Proposed:
+**The tab keeps its name, 待办** (owner, 2026-11-16: no new names; the first draft renamed it 日历). What changes is the inside: today the calendar is a toggle inside Tasks and opens on the month. Proposed:
 
 ```
  phone                                   iPad / computer
  ┌───────────────────────────────┐      ┌────┬──────────────────────────┬──────────┐
  │ 11月 2026        日 周 月   + │      │对话│ 11月 2026    日 周 月  + │ 待办     │
- │ 一  二  三  四  五  六  日     │      │日历│ 一 二 三 四 五 六 日      │ 已过期   │
+ │ 一  二  三  四  五  六  日     │      │待办│ 一 二 三 四 五 六 日      │ 已过期   │
  │ ⑯  17  18  19  20  21  22    │      │灵感│ ┌──┐                     │ ○ …      │
  │ 全天  四级报名                 │      │资料│ │  │ ┌──┐                │ 今天     │
  │ 08 ┌ 高等数学 ───────────┐    │      │ 库 │ └──┘ │  │                │ ○ …      │
@@ -27,7 +27,7 @@ Not built; waiting for the owner's yes. It goes with the proposed change in [ite
  │ ○ 填助学金申请表   昨天 18:00  │      │    │                          │ here)    │
  │ ○ 交实验报告       周五 23:59  │      └────┴──────────────────────────┴──────────┘
  ├───────────────────────────────┤
- │ 对话    日历    灵感    资料库  │
+ │ 对话    待办    灵感    资料库  │
  └───────────────────────────────┘
 ```
 
@@ -46,7 +46,7 @@ Not built; waiting for the owner's yes. It goes with the proposed change in [ite
 
 | Step | Files |
 | --- | --- |
-| Tab 待办 → 日历; calendar as the page; view switch 日 / 周 / 月; opens on 日 (phone) or 周 (wide) | `app/web/src/App.tsx`, `Icons.tsx`, `pages/CalendarPage.tsx`, `styles.css` |
+| Calendar as the page of the 待办 tab; view switch 日 / 周 / 月; opens on 日 (phone) or 周 (wide) | `app/web/src/App.tsx`, `Icons.tsx`, `pages/CalendarPage.tsx`, `styles.css` |
 | Week strip, all-day strip, now line; a week grid from the same day column | `app/web/src/pages/DayView.tsx`, new `WeekView.tsx` |
 | 待办 panel under (phone) or beside (wide) the calendar, foldable; goals row | `app/web/src/pages/TasksPage.tsx` → panel, `TaskRow.tsx` |
 | Form as a sheet (phone) or right column (wide), with the 日程 / 待办 switch and the time switch | `app/web/src/pages/TaskForm.tsx` |
