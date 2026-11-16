@@ -6,6 +6,50 @@
 
 **Status:** on the host. "An event needs only a start" built 2026-11-14 (chat round 2), not on the host yet.
 
+## Proposed change (2026-11-16): write first and show the day; Apple-style hand entry
+
+Not built; waiting for the owner's yes and four answers. Reasons and alternatives: [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md) (Proposed).
+
+**What the student sees**
+
+- **Many items from one input, no cards.** 「明早十点健身，周五前交实验报告，周三下午两点开组会」 → the reply says 「已添加 3 项」 and shows each day that got something, as a small day view: items already there in grey, new ones in colour with 「新」.
+- **Correct where you see it.** Tap an item in that view to open its form; or say 「组会改到三点」 (applied at once, listed old → new). 「撤销」 under the reply removes what that message added.
+- **Still asked, not guessed:** an event with no start or a task with no deadline gets one question; it is written after the answer.
+- **More than 3 days touched:** a list grouped by day instead of day views.
+- **By hand, as in Apple Calendar:** tap an empty slot in the day view (or +) → a new item at that time, one hour long; a switch 日程 / 待办 on top; fill and save. No model call.
+- **Form order:** title · starts / ends (or deadline) · all-day · repeat · place · alert · second alert · notes.
+
+**Fields added**
+
+| Field | Column | Notes |
+| --- | --- | --- |
+| All-day | `all_day` | Shown in a strip above the day's hours; alert counts from 09:00 that day |
+| Repeat (any item) | reuses the goal repeat | Each occurrence is its own item; an end date is required |
+| Second alert | `alert_minutes_2` | Same choices as the alert; null = off |
+
+Still left out: invitees, travel time, attachments, URL, tags, subtasks.
+
+**Rules**
+
+- An item written from chat is `planned` at once and is notified like any other.
+- The day view in the reply is drawn from the saved rows, not from the model's words (the read-back check).
+- Each written item records the chat message it came from; 「撤销」 cancels those not edited or ticked since.
+- A duplicate (type + title + date) updates the open item, as today.
+- The model still cannot mark done, cancel or delete.
+- Goal plans keep their card.
+
+**Build list** (after the yes)
+
+| Step | Files |
+| --- | --- |
+| Migration: `all_day`, `alert_minutes_2`, source message on the item event | `app/server/db/migrations/0018_*.sql` |
+| Field rules, second alert in "what is due now" | `packages/domain/src/write-items.ts`, `understanding.ts`, `reminders.ts` |
+| Write new items directly; undo for a message; repeat for any item | `app/server/src/modules/understanding/write-items.ts`, `app/server/src/modules/tasks/service.ts`, `repo.ts`, `routes.ts` |
+| Prompt and tool text: write, do not propose; ask only for a missing required time | `app/server/src/modules/understanding/prompt.ts`, `tools.ts`, `docs/design/agent/tools.md` |
+| Day view inside a reply, 「新」 mark, 「撤销」 | `app/web/src/pages/ChatPage.tsx`, `DayView.tsx` |
+| Tap a slot to add; switch 日程 / 待办; new field rows | `app/web/src/pages/DayView.tsx`, `CalendarPage.tsx`, `TaskForm.tsx`, `AlertSelect.tsx` |
+| Regression cases: 5 items in one message; a missing time is asked; undo | `app/server/test/chat-regression/cases.ts` |
+
 ## What the student sees
 
 - A **card** in chat first; tapping 确认 makes it an item.

@@ -6,6 +6,10 @@
 
 **Status:** on the host. Chat round 2 (open cards, events with a start only, several cards per message, no badge on Chat) built 2026-11-14, passed the real-model regression set; **not on the host yet**.
 
+## Proposed change (2026-11-16): new items are written at once, not put on cards
+
+Not built; waiting for the owner's yes. The whole proposal is in [items](items.md) and [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). For this page it means: the item cards, several cards per message and the "cards waiting" badge go away; a reply that added items shows the day and one 「撤销」.
+
 ## What the student sees
 
 **Input bar:** + (attach image or PDF) · a text field that grows to 6 lines · a microphone that becomes Send when there is text. On an empty chat, example chips fill the box. Enter sends on a computer and makes a new line on a phone.
