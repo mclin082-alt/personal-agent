@@ -9,7 +9,7 @@
 ## What the student sees
 
 - **Lock screen:** 「小组会议 · 今天 下午 3:00 开始 · 还有 10 分钟」 (title = item title, up to 40 characters). Tapping it opens the app on Tasks with that item expanded. An item no longer open shows 「这个任务已经完成或取消了」.
-- **Settings → 提醒:** a switch 「任务提醒」 for this device, 「默认提前」 (准点, 5, 10, 15, 30 min, 1 h, 2 h, 1 day), the devices that receive notifications, and 「发一条试试」. After permission, one hint: 「想在锁屏直接看到是什么事：设置 → 通知 → 事务助理 → 显示预览 → 始终」 (iOS hides content on a locked screen by default; an app cannot change that).
+- **Settings → 提醒:** three rows, no explanatory lines (owner, 2026-11-16): 「任务提醒」 (the switch for this device, or the guide to get there), 「新事项默认」 (准点, 5, 10, 15, 30 min, 1 h, 2 h, 1 day, off), and 「已开启的设备 N 台 ›」, folded; open, it lists each device with 「移除」 and 「发一条试试」. The same iPad can appear more than once (each re-install subscribes again). The lock-screen preview hint was removed.
 - **Item detail:** a 「提醒」 row with the item's own value, never 「默认」.
 - **Chat:** 「这个考试提前一天提醒我」 changes one item; 「以后默认提前 20 分钟」 changes the default for new items; 「不用提醒」 turns one item off.
 - **First-value prompt:** after the first confirmed item with a time on a device without notifications: 「要在快到时间时提醒你吗？」 once per device.

@@ -71,7 +71,8 @@ function Guide({ state, onOn, busy }: { state: DeviceState; onOn: () => void; bu
 
 /**
  * Settings → 提醒 (ADR 0035): the switch for this device, the guide to get there, the default
- * alert for new items (also changed by talking to the assistant), and the devices.
+ * alert for new items (also changed by talking to the assistant), and the devices, folded.
+ * Owner, 2026-11-16: no explanatory lines here; the rows say enough.
  */
 export function RemindersCard() {
   const [info, setInfo] = useState<RemindersState | null>(null);
@@ -117,10 +118,7 @@ export function RemindersCard() {
       <h3 className="group-title">提醒</h3>
       <ul className="list-plain settings-group">
         <li className="settings-row reminder-card">
-          <span>
-            任务提醒
-            <span className="muted small settings-hint">{info.rule}</span>
-          </span>
+          <span>任务提醒</span>
           {place === 'ready' ? (
             <button
               type="button"
@@ -134,57 +132,55 @@ export function RemindersCard() {
           ) : (
             <Guide state={place} onOn={() => void switchOn()} busy={busy} />
           )}
-          <p className="small muted wechat-note">
-            每一项的提醒时间在它的详情里改，或者直接在对话里说，比如「这个考试提前一天提醒我」。
-          </p>
-          {on && (
-            <p className="small muted wechat-note">
-              想在锁屏直接看到是什么事：iPhone 设置 → 通知 → 事务助理 → 显示预览 → 始终。
-            </p>
-          )}
           {note && <p className="small wechat-note">{note}</p>}
         </li>
         <li className="settings-row">
-          <span>
-            新事项默认
-            <span className="muted small settings-hint">没说什么时候提醒时用它；已有的事项不变</span>
-          </span>
+          <span>新事项默认</span>
           <AlertSelect
             label=""
             value={info.settings.defaultAlertMinutes}
             onChange={(m) => void run(() => putReminderSettings({ defaultAlertMinutes: m }))}
           />
         </li>
-        {info.devices.map((d) => (
-          <li key={d.id} className="settings-row">
-            <span>
-              {d.label}
-              <span className="muted small settings-hint">
-                {d.lastSentAt
-                  ? `上次提醒 ${new Date(d.lastSentAt).toLocaleString('zh-CN', { hour12: false })}`
-                  : '还没收到过提醒'}
-              </span>
-            </span>
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={() => void run(() => removeDevice(d.id))}
-            >
-              移除
-            </button>
-          </li>
-        ))}
         {info.devices.length > 0 && (
-          <li className="settings-row">
-            <button
-              type="button"
-              className="link-btn small"
-              disabled={busy}
-              onClick={() => void run(sendTestReminder, '已发出一条测试通知。')}
-            >
-              发一条试试
-            </button>
+          <li className="settings-row devices-row">
+            {/* Folded: the same iPad can appear several times (each re-install subscribes again). */}
+            <details className="devices">
+              <summary>
+                <span>已开启的设备</span>
+                <span className="muted">{info.devices.length} 台 ›</span>
+              </summary>
+              <ul className="list-plain">
+                {info.devices.map((d) => (
+                  <li key={d.id} className="settings-row">
+                    <span>
+                      {d.label}
+                      <span className="muted small settings-hint">
+                        {d.lastSentAt
+                          ? `上次提醒 ${new Date(d.lastSentAt).toLocaleString('zh-CN', { hour12: false })}`
+                          : '还没收到过提醒'}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="secondary"
+                      disabled={busy}
+                      onClick={() => void run(() => removeDevice(d.id))}
+                    >
+                      移除
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="link-btn small"
+                disabled={busy}
+                onClick={() => void run(sendTestReminder, '已发出一条测试通知。')}
+              >
+                发一条试试
+              </button>
+            </details>
           </li>
         )}
       </ul>

@@ -84,7 +84,7 @@ describe('S2 notice to task', () => {
     expect(llm.calls).toHaveLength(1);
     expect(llm.calls[0]?.user).toContain(NOTICE);
     expect(llm.calls[0]?.user).toContain('2026-11-04T10:00:00+08:00');
-    expect(llm.calls[0]?.maxOutputTokens).toBe(800);
+    expect(llm.calls[0]?.maxOutputTokens).toBe(2500);
 
     const msgs = await conversation(a);
     expect(msgs.map((m: { direction: string }) => m.direction)).toEqual(['in', 'out']);

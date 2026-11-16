@@ -104,7 +104,7 @@ const configSchema = z.object({
     .string()
     .optional()
     .transform((v) => v || undefined),
-  MODEL_NAME: z.string().min(1).default('deepseek-v4.1-flash'),
+  MODEL_NAME: z.string().min(1).default('deepseek-v4.1-flash-1017'),
   /** Used when a message has images or scanned PDF pages (ADR 0017). */
   MODEL_VISION_NAME: z.string().min(1).default('qwen3.8-omni-flash'),
   /**
@@ -131,7 +131,8 @@ const configSchema = z.object({
       return parsed as Record<string, unknown>;
     }),
   MODEL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
-  MODEL_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4000).default(800),
+  /** Chat reply cap. 800 cut off a five-item write_items call (N17, 2026-11-16); up to 10 items fit in 2500. */
+  MODEL_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4000).default(2500),
   /** Price in fen per million tokens, for the cost estimate; defaults are the high end of §15.2. */
   MODEL_PRICE_INPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(600),
   MODEL_PRICE_OUTPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(2000),

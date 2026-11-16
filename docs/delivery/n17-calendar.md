@@ -45,17 +45,24 @@ Date: 2026-11-16. Task: N17 in the [plan](implementation-plan.md). Decision: [AD
 
 The real model sometimes writes fewer items than the message holds (1 run in 4 for the five-item case). The reply then says 「已添加 1 项」, so the student can see it, but it is easy to miss. If it shows up with real students, the next step is a server check that compares the number of times and dates in the message with the items written, and asks.
 
-## Owner's device check (after the next host update, about 5 minutes)
+## Release package of 2026-11-16 (also in it)
 
-On the phone, from the home-screen app, notifications on:
+Owner's request at 19:30: package now, change the model, tidy Settings → 提醒, add a version number.
 
-1. In 对话 send: 「明早十点健身，周五前交实验报告，周三下午两点开组会」. **Expect** 「已添加 3 项」 and three small days.
-2. Tap 「撤销这 3 项」. **Expect** the three gone from 待办.
-3. Send the same message again, then 「组会改到三点」. **Expect** 组会 struck through in the first reply, 「已修改 1 项」 with 14:00 → 15:00.
-4. Tap 健身 in a reply. **Expect** the form with its time.
-5. Open 待办. **Expect** today's day view, the week strip, tasks below; 月 folds the panel.
-6. Tap an empty hour. **Expect** a blue one-hour block and the form; switch to 待办 and back.
-7. Add a 日程 3 minutes from now with 提醒 「准点」. **Expect** one notification at that minute saying 「现在」.
-8. Tick a task's circle. **Expect** it marked done.
+- **Model:** `deepseek-v4.1-flash-1017` (the old model's quota ran out). Regression set: 8, 7, 9 of 9 in three runs; `qwen3.8-max-0902` 8 and 8, slower. `update.sh` changes `MODEL_NAME` on the host if it still names the old model. Details: [models](../design/agent/models.md).
+- **Root cause of "fewer items written":** the chat reply was capped at 800 tokens; five items need about 900, so the reply was cut and items lost (measured: 800 out of 800 in each failed run). Cap now 2,500. After the change the five-item case passed in every run.
+- **Settings → 提醒:** three rows; devices folded; explanatory lines removed ([notifications](../design/features/notifications.md)).
+- **Version:** each package has one (commit + date); the app shows 「有新版本 · 更新」 when the host has a newer one, and the version at the bottom of Settings ([deployment](../design/platform/deployment.md)). Checked on a production build: the bar appears when `version.json` differs, and 更新 reloads.
+- **Checks:** `pnpm check` passes (domain 128, server 245, update script 29); screen check of Settings at 390 and 820 wide.
+- **Earlier owner test lists are replaced** by the one below: the chat round-2 list tested cards, which no longer exist, and the guest-trial list is cut to what needs a real iPhone.
 
-Write what failed (with a screenshot) as a row in the Feishu table "Feedback & Competitors".
+## Owner's device check (after this update, about 5 minutes)
+
+1. **Version.** Close the home-screen app fully and open it again (this first time the old app cannot show the update bar). Settings → bottom: 「版本 2026-11-16 · …」.
+2. **Write first.** In 对话 send 「明早十点健身，周五前交实验报告，周三下午两点开组会」. **Expect** 「已添加 3 项」 and three small days.
+3. **Edit.** Send 「组会改到三点」. **Expect** 组会 struck through above, 「已修改 1 项 · 14:00 → 15:00」 below.
+4. **Undo.** Tap 「撤销这 2 项」 under the first reply. **Expect** 健身 and 交实验报告 gone from 待办.
+5. **Reminder on time.** In 待办 tap an empty hour, make a 日程 starting 3 minutes from now, 提醒 「准点」, save. **Expect** one notification at that minute, saying 「现在」.
+6. **New user (iPhone, Safari private tab).** Open the site, 「开始试用」, send one notice. **Expect** it written into the calendar; then 注册 keeps it.
+
+Send a screenshot of any step that is wrong.

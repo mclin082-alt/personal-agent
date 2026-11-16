@@ -12,7 +12,8 @@
 **Done:** ADR 0039 accepted; N17 built ([record](n17-calendar.md)); reminder-channel research; memory proposal written (waiting). Day: [daily/2026-11-16.md](daily/2026-11-16.md)
 **Evidence:** `pnpm check` passes; N17 owner-test simulation; screen check at four widths; real-model regression 9, 7, 8, 9 of 9 in four runs.
 **Not done / blocked:** host update (next release); owner's device check; outward quota not reported.
-**Next:** one host update with N17, chat round 2 and the guest trial; 11-19 judge the bet.
+**Evening:** package sent: new model `deepseek-v4.1-flash-1017`, chat output cap 800 → 2,500 (it cut off five items), Settings → 提醒 tidied, version number and update bar.
+**Next:** the owner deploys it and does the 6-step device check ([record](n17-calendar.md)); 11-19 judge the bet.
 
 ## 2026-11-14 · Chat round 2 built; Feishu and design documents reorganized; outward 0
 

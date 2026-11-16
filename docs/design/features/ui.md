@@ -59,6 +59,8 @@ The tab keeps its name (owner, 2026-11-16: no new names).
 | Adding | **+**, or tap an empty slot: a one-hour block appears there and the form opens. Phone: a full-screen sheet. Wide: in the right column; the calendar stays visible |
 | The form | A switch 日程 / 待办 on top. 日程: 标题 · 开始 · 结束 · 全天 · 重复 · 地点 · 提醒 · 第二次提醒 · 备注. 待办: 标题 · 备注 · 截止日期 · 时间 (a switch; off = date only, due 23:59) · 重复 · 提醒 · 第二次提醒 · 地点. 「删除」 only on an existing item. Dates and times use the device's own pickers |
 
+**Version and update (2026-11-16):** when the host has a newer version than the open page, a blue bar 「有新版本 · 更新」 sits at the top; 更新 reloads into the new version. Settings shows the version at the bottom. How it works: [deployment](../platform/deployment.md).
+
 **Settings (⚙):** 记忆 ([memory](../agent/memory.md)) · 提醒 ([notifications](notifications.md)) · Connectors: WeChat for listed students, Luckin for listed students · 帮助 (contact line) · 账号 (sign out).
 
 ## Rules

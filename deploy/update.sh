@@ -210,6 +210,10 @@ fi
 [[ "$site" != http* ]] || die "SITE_ADDRESS 不要带 http:// 或 https://" "nano $dir/deploy/.env 改成只写地址"
 [ -n "$(env_get "$envf" PUBLIC_BASE_URL)" ] || { env_set "$envf" PUBLIC_BASE_URL "https://$site"; ok "PUBLIC_BASE_URL 设为 https://$site"; }
 [ -n "$(env_get "$envf" MODEL_API_KEY)" ] || ask MODEL_API_KEY "模型 key（百炼）" secret
+# Model switch (2026-11-16): the quota of deepseek-v4.1-flash ran out; a host that names it moves on.
+if [ "$(env_get "$envf" MODEL_NAME)" = "deepseek-v4.1-flash" ]; then
+  env_set "$envf" MODEL_NAME deepseek-v4.1-flash-1017; ok "模型换成 deepseek-v4.1-flash-1017（原模型额度用完）"
+fi
 # Settings that are new in this version: add them with the example's default (empty = feature off).
 added=""
 while IFS= read -r line; do

@@ -49,7 +49,7 @@ export const testConfig: TestConfig = {
   // Uploaded files in tests go to the git-ignored data directory.
   STORAGE_DIR: fileURLToPath(new URL('../data/test-uploads', import.meta.url)),
   MODEL_TIMEOUT_MS: 1_000,
-  MODEL_MAX_OUTPUT_TOKENS: 800,
+  MODEL_MAX_OUTPUT_TOKENS: 2500,
   MODEL_PRICE_INPUT_FEN_PER_MTOK: 600,
   MODEL_PRICE_OUTPUT_FEN_PER_MTOK: 2000,
   LLM_DAILY_LIMIT: 15,

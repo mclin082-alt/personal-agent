@@ -42,7 +42,7 @@ services:
       MODEL_BASE_URL: ${MODEL_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
       # JSON object of extra request fields; N09 found the Qwen models time out without {"enable_thinking":false}.
       MODEL_EXTRA_BODY: ${MODEL_EXTRA_BODY:-{"enable_thinking":false}}
-      MODEL_NAME: ${MODEL_NAME:-deepseek-v4.1-flash}
+      MODEL_NAME: ${MODEL_NAME:-deepseek-v4.1-flash-1017}
       MODEL_VISION_NAME: ${MODEL_VISION_NAME:-qwen3.8-omni-flash}
       # Web search (N15, ADR 0025): a DeepSeek API key. Empty = tool not offered.
       WEB_SEARCH_API_KEY: ${WEB_SEARCH_API_KEY:-}

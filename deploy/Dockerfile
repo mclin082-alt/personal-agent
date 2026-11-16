@@ -9,6 +9,8 @@ COPY packages/domain/package.json packages/domain/
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
+# The version stamped into the web app (app/web/vite.config.ts); git archive fills it in.
+COPY deploy/VERSION deploy/VERSION
 COPY app/server app/server
 COPY app/web app/web
 COPY packages/domain packages/domain

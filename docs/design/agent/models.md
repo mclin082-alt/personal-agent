@@ -2,7 +2,7 @@
 
 > Language: English.
 
-中文摘要：文字用 DeepSeek Flash，图片用 Qwen Omni，都走阿里云百炼。每个学生每天 15 条、每周 50 条消息；全站每月花费到上限就停。用完额度可以在小红书群里领重置卡。
+中文摘要：文字用 DeepSeek Flash（2026-11-16 起是 `-1017` 版，原版额度用完），图片用 Qwen Omni，都走阿里云百炼。每个学生每天 15 条、每周 50 条消息；全站每月花费到上限就停。用完额度可以在小红书群里领重置卡。
 
 **Status:** on the host.
 
@@ -14,12 +14,13 @@ A message beyond the limit is saved but not processed; the reply gives the limit
 
 | Use | Model (default) | Setting |
 | --- | --- | --- |
-| Text, tool calls, documents | `deepseek-v4.1-flash` | `MODEL_NAME` |
+| Text, tool calls, documents | `deepseek-v4.1-flash-1017` (from 2026-11-16; before, `deepseek-v4.1-flash`, whose free quota ran out) | `MODEL_NAME` |
 | Images and scanned PDF pages | `qwen3.8-omni-flash` | `MODEL_VISION_NAME` |
 | Web search | DeepSeek Search | `WEB_SEARCH_BASE_URL` |
 
 - Provider: DashScope (阿里云百炼), OpenAI-compatible API (`MODEL_BASE_URL`). Thinking off.
-- Timeout 30 s (documents 120 s); output 800 tokens (documents 3,000).
+- Timeout 30 s (documents 120 s); output 2,500 tokens (documents 3,000). 800 cut off a five-item reply (2026-11-16).
+- **Choosing `-1017` (2026-11-16):** on the chat regression set it scored 8, 7 and 9 of 9 in three runs, like the old model (9, 7, 8, 9), and was the fastest (about 6.3 s per case). `qwen3.8-max-0902` scored 8 and 8, failing the same case twice (needless questions), 7.9 s per case. `glm-5.3` was not tried (its quota ends 2026-11-23).
 
 ## Limits
 

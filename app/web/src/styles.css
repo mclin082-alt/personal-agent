@@ -2077,9 +2077,14 @@ button.check.late {
   white-space: nowrap;
   flex-shrink: 0;
 }
-.fm-row select {
+.fm .fm-row select {
   min-width: 0;
   max-width: 60%;
+}
+/* The alert select used outside the form (Settings): no form row line or height. */
+.settings-row .fm-row {
+  border-bottom: none;
+  min-height: 0;
 }
 .fm-group > .fm-row:last-child,
 .fm-group.fm-row {
@@ -2322,4 +2327,56 @@ button.danger {
 }
 .ir-foot button {
   min-height: 44px;
+}
+
+/* Settings → 提醒: the devices folded into one row (2026-11-16). */
+.devices-row {
+  display: block;
+}
+.devices summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+.devices summary::-webkit-details-marker {
+  display: none;
+}
+.devices[open] summary .muted {
+  visibility: hidden;
+}
+.devices .settings-row {
+  padding-left: 0;
+  padding-right: 0;
+}
+.devices .link-btn {
+  margin-top: 8px;
+}
+
+/* A newer version is on the host (src/version.ts). */
+.update-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.9rem;
+}
+.update-bar button {
+  background: #fff;
+  color: var(--accent);
+  padding: 6px 14px;
+  min-height: 0;
+}
+.app-version {
+  text-align: center;
+  margin: 16px 0 0;
 }

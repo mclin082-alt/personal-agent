@@ -22,6 +22,7 @@ Host: a self-managed Alibaba Cloud VM in Hong Kong (no 备案 filing needed). Ad
 ## How it works
 
 - **Update:** the agent builds a package (`pnpm pack:host`) and sends it; the owner runs `deploy/update.sh` on the host. It backs up, unpacks beside the live folder, checks settings (asks only for missing ones, secrets typed hidden), swaps, builds, restarts and verifies, and rolls back on failure. Messages are in Chinese.
+- **Version (2026-11-16):** `deploy/VERSION` reads `$Format:%h %cs$`; `git archive` fills it with the commit and date, so every package has its own version (`aa3d886 2026-11-16`). `update.sh` prints old → new. The web build stamps it into the app and writes `/version.json` beside it (not cached by the service worker). An open app compares the two on open and when it comes back to the front (at most every 5 minutes); when they differ it shows 「有新版本 · 更新」, which loads the new service worker and reloads. Settings shows 「版本 2026-11-16 · aa3d886」 at the bottom. A local run shows `dev` and never checks.
 - **Settings:** `deploy/.env` on the host only (model key, search key, VAPID keys, `CHANNEL_CREDENTIAL_KEY`, budget, user lists). Never in Git.
 - **Three database URLs:** table owner (migrations, job queue), `pa_app`, `pa_system` ([data](data.md)).
 - **Backup:** `deploy/backup.sh` nightly at 03:30: database dump and uploads to `~/backups`, 7 days kept. `deploy/restore-check.sh` restores into a scratch database as a drill.
@@ -40,6 +41,7 @@ Host: a self-managed Alibaba Cloud VM in Hong Kong (no 备案 filing needed). Ad
 | Services | `deploy/compose.yaml`, `deploy/Dockerfile`, `deploy/Caddyfile` |
 | Update, backup, restore drill | `deploy/update.sh`, `deploy/backup.sh`, `deploy/restore-check.sh` |
 | Package for the host | `scripts/pack-host/` |
+| Version stamp, update check | `app/web/vite.config.ts`, `app/web/src/version.ts` |
 
 ## Open questions
 

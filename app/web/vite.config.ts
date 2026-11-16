@@ -1,10 +1,30 @@
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+/** deploy/VERSION as `git archive` fills it ("<commit> <date>"); "dev" in a checkout. */
+function appVersion(): string {
+  try {
+    const raw = readFileSync(new URL('../../deploy/VERSION', import.meta.url), 'utf8').trim();
+    return raw && !raw.startsWith('$Format') ? raw : 'dev';
+  } catch {
+    return 'dev';
+  }
+}
+const version = appVersion();
+
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [
     react(),
+    {
+      // /version.json: an open app compares it with its own version (src/version.ts).
+      name: 'version-file',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version }) });
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],

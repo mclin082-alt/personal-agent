@@ -23,10 +23,10 @@ describe.skipIf(!key)('chat regression (real model)', () => {
     await dbs.close();
   });
   const llm = createOpenAiCompatibleClient({
-    // Defaults: the model the host uses (DashScope, deepseek-v4.1-flash, thinking off).
+    // Defaults: the model the host uses (DashScope, deepseek-v4.1-flash-1017, thinking off).
     baseUrl: process.env.REPLAY_MODEL_BASE_URL ?? 'https://dashscope.aliyuncs.com/compatible-mode/v1',
     apiKey: key ?? '',
-    model: process.env.REPLAY_MODEL_NAME ?? 'deepseek-v4.1-flash',
+    model: process.env.REPLAY_MODEL_NAME ?? 'deepseek-v4.1-flash-1017',
     timeoutMs: 60_000,
     ...(process.env.REPLAY_MODEL_EXTRA_BODY
       ? { extraBody: JSON.parse(process.env.REPLAY_MODEL_EXTRA_BODY) }

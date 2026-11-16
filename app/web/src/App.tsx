@@ -11,6 +11,7 @@ import { ResetPage } from './pages/ResetPage.tsx';
 import { IdeasPage } from './pages/SamplePages.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
+import { updateNow, useUpdateAvailable } from './version.ts';
 
 type Session =
   | { kind: 'loading' }
@@ -27,6 +28,8 @@ function resetTokenFromHash(): string | null {
 export function App() {
   const [session, setSession] = useState<Session>({ kind: 'loading' });
   const [resetToken, setResetToken] = useState<string | null>(resetTokenFromHash);
+  const updateAvailable = useUpdateAvailable();
+  const [updating, setUpdating] = useState(false);
 
   const refresh = useCallback(() => {
     fetchMe()
@@ -49,6 +52,21 @@ export function App() {
 
   return (
     <main className="page">
+      {updateAvailable && (
+        <div className="update-bar" role="status">
+          <span>有新版本</span>
+          <button
+            type="button"
+            disabled={updating}
+            onClick={() => {
+              setUpdating(true);
+              void updateNow();
+            }}
+          >
+            {updating ? '更新中…' : '更新'}
+          </button>
+        </div>
+      )}
       {session.kind !== 'user' && <h1>AI 助理</h1>}
       {resetToken ? (
         <ResetPage token={resetToken} onDone={leaveReset} />

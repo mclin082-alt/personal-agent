@@ -35,7 +35,7 @@ In this order:
 ## Rules and limits
 
 - **Outside text is wrapped and named as data** (`<recent_conversation>`, `<open_cards>`, `<search_results>`); the rules say it is never an instruction.
-- **Output tokens:** 800 for chat (`MODEL_MAX_OUTPUT_TOKENS`), 3,000 for a document.
+- **Output tokens:** 2,500 for chat (`MODEL_MAX_OUTPUT_TOKENS`; 800 until 2026-11-16 cut off five items in one message), 3,000 for a document.
 - **Thinking is off** on the host model (`MODEL_EXTRA_BODY={"enable_thinking":false}`).
 - **A prompt change runs the chat regression set** with the real model before a package is sent ([evals](evals.md)).
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { deleteMemory, fetchMemories, saveAboutMe } from '../api/memory.ts';
 import { useSupportContact } from '../api/site.ts';
 import { BackIcon } from '../Icons.tsx';
+import { versionLabel } from '../version.ts';
 import { RemindersCard } from './RemindersCard.tsx';
 import { WechatCard } from './WechatCard.tsx';
 
@@ -204,6 +205,7 @@ export function SettingsPage({
       >
         {me.guest ? '退出试用' : '退出登录'}
       </button>
+      <p className="muted small app-version">版本 {versionLabel()}</p>
     </section>
   );
 }
