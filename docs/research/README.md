@@ -14,6 +14,8 @@
 - [参考产品概览](reference-products.md)：Muse、Instinct 与外部集成路径。
 - [Personal agent scale and cost](personal-agent-scale-and-cost.md): public usage, funding and pricing data for Muse, Today AI and Qwen (2026-11-04; partly to be verified).
 - [Reminder channels a web app can use](reminder-channels-2026-11.md): phone call (not open to individuals, ¥0.11 per minute), alarm (native App only), Apple Calendar by subscription link (one-way); nothing tested (2026-11-16).
+- [Apple Calendar and Reminders forms](apple-calendar/README.md): the rows of the event and reminder forms from the owner's screenshots, what we keep and leave out (2026-11-16).
+- [Today: how it writes to Apple Calendar and Reminders](today/2026-11-16-calendar-write/README.md): through the user's Mac, preview before every write, read-back after; the owner's test (2026-11-16).
 - [Model pricing for the pilot](model-pricing-2026-11-04.md): DeepSeek Flash price list as pasted by the owner, token measurements from N09 and the per-message cost estimate (2026-11-04; Bailian price not yet seen).
 
 ## 本目录负责

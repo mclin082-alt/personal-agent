@@ -40,7 +40,7 @@ Still left out: invitees, travel time, attachments, URL, tags, subtasks, priorit
 - The form and `write_items` call the same server function with the same field rules. What differs is only what is recorded: 「手动」 or the chat message it came from.
 - **By hand, as in Apple Calendar:** tap an empty slot (or +) → a one-hour block appears at that time and the form opens; a switch 日程 / 待办 on top; save. No model call.
 - **By the assistant:** an item with its required time is saved at once, no card. A missing start or deadline gets one question; nothing is saved for that item until the answer.
-- Form order: title · starts / ends (or deadline) · all-day · repeat · place · alert · second alert · notes.
+- Form rows follow Apple's two forms ([research](../../research/apple-calendar/README.md)); the full row list and the page layout are in [UI layout](ui.md). A 待办 has a 时间 switch: off = date only.
 
 **3 · Show: the day, read back**
 

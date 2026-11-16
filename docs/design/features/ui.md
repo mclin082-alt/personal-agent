@@ -6,6 +6,54 @@
 
 **Status:** on the host. The Chat badge change (chat round 2) is not on the host yet.
 
+## Proposed change (2026-11-16): the calendar is the page, tasks hang below it
+
+Not built; waiting for the owner's yes. It goes with the proposed change in [items](items.md) and [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). Pictures of all six screens: "Calendar redesign" mock-up, https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu (private to the owner). Apple's forms: [research](../../research/apple-calendar/README.md).
+
+**The tab 待办 becomes 日历.** Today the calendar is a toggle inside Tasks and opens on the month. Proposed:
+
+```
+ phone                                   iPad / computer
+ ┌───────────────────────────────┐      ┌────┬──────────────────────────┬──────────┐
+ │ 11月 2026        日 周 月   + │      │对话│ 11月 2026    日 周 月  + │ 待办     │
+ │ 一  二  三  四  五  六  日     │      │日历│ 一 二 三 四 五 六 日      │ 已过期   │
+ │ ⑯  17  18  19  20  21  22    │      │灵感│ ┌──┐                     │ ○ …      │
+ │ 全天  四级报名                 │      │资料│ │  │ ┌──┐                │ 今天     │
+ │ 08 ┌ 高等数学 ───────────┐    │      │ 库 │ └──┘ │  │                │ ○ …      │
+ │ 09 └────────────────────┘    │      │    │      └──┘                │ 接下来   │
+ │ 10 ┌ 大学英语 ───────────┐    │      │    │                          │ ○ …      │
+ │ 12 ○ 取快递                   │      │    │  week grid               │ (a form  │
+ ├── 待办  过期 1 · 今天 1 ──────┤      │    │                          │ opens    │
+ │ ○ 填助学金申请表   昨天 18:00  │      │    │                          │ here)    │
+ │ ○ 交实验报告       周五 23:59  │      └────┴──────────────────────────┴──────────┘
+ ├───────────────────────────────┤
+ │ 对话    日历    灵感    资料库  │
+ └───────────────────────────────┘
+```
+
+| Question | Answer |
+| --- | --- |
+| Which views | **日 · 周 · 月.** No year view: nothing a student does needs it |
+| What opens first | **Phone: 日, on today**, scrolled to now, with the week strip on top. **iPad and computer: 周** |
+| Month | The grid with dots; the picked day's items listed under it; tapping the day again opens 日 |
+| Where tasks are | Twice, on purpose. At their time in the calendar, as a one-line pill with a circle (as Apple does). And in the 待办 panel under the calendar: 已过期 (red), 今天, 接下来 |
+| The 待办 panel | Phone: docked at the bottom, about a third of the screen; tap its handle to fold it to one line (「待办 · 过期 1 · 今天 1」) or open it to full height. Wide screens: a column on the right |
+| Adding | **+**, or tap an empty slot: a one-hour block appears there and the form opens. Phone: a full-screen sheet. Wide: in the right column, the calendar stays visible |
+| The form | A switch 日程 / 待办 on top. 日程: 标题 · 开始 · 结束 · 全天 · 重复 · 地点 · 提醒 · 第二次提醒 · 备注. 待办: 标题 · 备注 · 截止日期 · 时间 (a switch; off = date only, due 23:59) · 重复 · 提醒 · 第二次提醒 · 地点 |
+| 目标 (goals) | A row at the top of the open 待办 panel, leading to the goals list |
+
+**Build list** (added to the list in [items](items.md))
+
+| Step | Files |
+| --- | --- |
+| Tab 待办 → 日历; calendar as the page; view switch 日 / 周 / 月; opens on 日 (phone) or 周 (wide) | `app/web/src/App.tsx`, `Icons.tsx`, `pages/CalendarPage.tsx`, `styles.css` |
+| Week strip, all-day strip, now line; a week grid from the same day column | `app/web/src/pages/DayView.tsx`, new `WeekView.tsx` |
+| 待办 panel under (phone) or beside (wide) the calendar, foldable; goals row | `app/web/src/pages/TasksPage.tsx` → panel, `TaskRow.tsx` |
+| Form as a sheet (phone) or right column (wide), with the 日程 / 待办 switch and the time switch | `app/web/src/pages/TaskForm.tsx` |
+| Screen check at phone, iPad and computer widths | owner test simulation + screenshots |
+
+**Open:** on a phone, 周 has seven narrow columns (titles cut to two or three characters). Keep it, or offer only 日 and 月 on phones?
+
 ## What the student sees
 
 ```
