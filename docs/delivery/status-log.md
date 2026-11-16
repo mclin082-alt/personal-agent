@@ -6,14 +6,12 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
-## 2026-11-16 · Calendar redesign designed and built in one day; 「准点」 fixed; outward not reported
+## 2026-11-16 · Calendar redesign designed, built and released in one day; device check passed; post 03 text waiting
 
-**中文摘要：** 日历改版（对话里写的事项直接进日历、按天显示、可撤销；「待办」页就是日历）当天设计、确认、做完，还没上服务器；「准点」提醒修好了。你要做：下次更新服务器后在手机上做 8 步检查；告诉我今天对外做了没有。
-**Done:** ADR 0039 accepted; N17 built ([record](n17-calendar.md)); reminder-channel research; memory proposal written (waiting). Day: [daily/2026-11-16.md](daily/2026-11-16.md)
-**Evidence:** `pnpm check` passes; N17 owner-test simulation; screen check at four widths; real-model regression 9, 7, 8, 9 of 9 in four runs.
-**Not done / blocked:** host update (next release); owner's device check; outward quota not reported.
-**Evening:** package sent: new model `deepseek-v4.1-flash-1017`, chat output cap 800 → 2,500 (it cut off five items), Settings → 提醒 tidied, version number and update bar.
-**Next:** the owner deploys it and does the 6-step device check ([record](n17-calendar.md)); 11-19 judge the bet.
+**中文摘要：** 日历改版（对话里写的事项直接进日历、按天显示、可撤销；「待办」页就是日历）当天设计、确认、做完并上了服务器，iPad 六步检查全过；「准点」提醒修好，换了新模型，加了版本号。你要做：确认小红书 post 03 第四版文案；在 iPhone 上测一次通知；11-19 判 bet（通知太弱 B26 一起看）。
+**Done:** ADR 0039 accepted; N17 built and on the host (c0ab977) ([record](n17-calendar.md)); owner's 6-step iPad check passed; model `deepseek-v4.1-flash-1017`, output cap 2,500; version number and update bar; reminder-channel research; memory proposal written (waiting); post 03 text, fourth version (waiting). Day: [daily/2026-11-16.md](daily/2026-11-16.md)
+**Evidence:** `pnpm check` passes; N17 owner-test simulation; screen check at four widths; real-model regression 9, 7, 8, 9 of 9 before the cap was raised, every run passing after; update-script test 30 checks; owner's device check on iPad.
+**Not done / blocked:** notifications never tested on an iPhone; feedback B22 to B27 (later round); post 03 not posted; outward: warm-up only reported.
 
 ## 2026-11-14 · Chat round 2 built; Feishu and design documents reorganized; outward 0
 
