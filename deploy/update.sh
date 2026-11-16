@@ -271,6 +271,14 @@ if ! verify "$restart_at"; then
   die "没有回滚" "回滚：$dir/deploy/update.sh --rollback；日志发给 agent：$log"
 fi
 docker image prune -f >/dev/null 2>&1 || true
+# Old packages (owner, 2026-11-16): several pa-*.tar.gz in one folder broke the "tar xzf ~/pa-*.tar.gz"
+# command. Keep only the one just installed; rollback uses the .prev folder, not a package.
+old_pkgs=$(ls -1 "$(dirname "$archive")"/pa-*.tar.gz "$(dirname "$archive")"/pa.tar.gz 2>/dev/null | grep -vxF "$archive" || true)
+if [ -n "$old_pkgs" ]; then
+  n=$(wc -l <<<"$old_pkgs" | tr -d ' ')
+  xargs -d '\n' rm -f <<<"$old_pkgs"
+  ok "删掉了 $n 个旧代码包，只留 $(basename "$archive")"
+fi
 say ""
 say "完成：$old_version → $new_version，用时 $(( ($(date +%s) - started) / 60 )) 分钟。"
 say "   下一步：用手机打开 https://$site 发一条消息试试。"

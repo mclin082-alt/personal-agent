@@ -54,10 +54,13 @@ make_archive() {
 run() { set +e; "$@" > "$t/out" 2>&1 < /dev/null; code=$?; set -e; }
 upd="$repo/deploy/update.sh"
 
-# 1. Happy path.
+# 1. Happy path, with an older package lying beside the new one.
 make_host; make_archive
+cp "$HOME/pa-20261112-0000-abc1234.tar.gz" "$HOME/pa-20261101-0000-0ld0000.tar.gz"
+touch -d '2026-11-01' "$HOME/pa-20261101-0000-0ld0000.tar.gz"
 PA_DIR="$HOME/personal-agent" run "$upd"
 check "happy path exits 0" '[ $code = 0 ]'
+check "older package deleted, installed one kept" '[ ! -e "$HOME/pa-20261101-0000-0ld0000.tar.gz" ] && [ -f "$HOME/pa-20261112-0000-abc1234.tar.gz" ] && grep -q "删掉了 1 个旧代码包" "$t/out"'
 check "new version installed" 'grep -q "new 2" "$HOME/personal-agent/deploy/VERSION"'
 check "old version kept for rollback" 'grep -q "old 1" "$HOME/personal-agent.prev/deploy/VERSION"'
 check "stale files from the old version are gone" '[ ! -e "$HOME/personal-agent/stale-file.ts" ]'
