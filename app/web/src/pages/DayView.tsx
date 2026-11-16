@@ -1,214 +1,222 @@
-import { formatShanghai, shanghaiDate, type TaskView } from '@pa/domain';
-import { useEffect, useRef } from 'react';
-import { completeTask } from '../api/tasks.ts';
-import { BackIcon } from '../Icons.tsx';
-import { TaskRow } from './TaskRow.tsx';
+import type { TaskView } from '@pa/domain';
+import { type MouseEvent, useEffect, useRef } from 'react';
+import {
+  HOUR,
+  hhmm,
+  itemsOn,
+  layout,
+  minutesOfDay,
+  timeText,
+  tone,
+  WEEKDAY,
+  weekdayOf,
+  weekOf,
+} from './calendar-utils.ts';
 
-const HOUR = 56; // px per hour
-const PILL_MIN = 15; // half the room a task pill takes on the timeline, in minutes
-const HOURS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
-const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
-/** Minutes since 00:00 Shanghai time. */
-function minutesOfDay(iso: string): number {
-  const d = new Date(new Date(iso).getTime() + 8 * 3600_000);
-  return d.getUTCHours() * 60 + d.getUTCMinutes();
+/** A one-hour block drawn where the student tapped, while the form is open (N17). */
+export interface Ghost {
+  readonly date: string;
+  readonly minute: number;
 }
 
-/** The minute a task (no start) is shown at: its deadline, or the time a goal habit is due. */
-const taskMinute = (t: TaskView) => minutesOfDay(t.dueAt as string);
-
-const hhmm = (min: number) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
-
-type Placed = { task: TaskView; start: number; end: number; col: number; cols: number };
-
-/** Side-by-side columns for overlapping blocks, like Apple Calendar. */
-function layout(tasks: TaskView[]): Placed[] {
-  const items = tasks
-    .filter((t) => t.dueAt)
-    .map((t) => {
-      // A task (no start) is a pill centred on its time; it takes about half an hour of room.
-      if (!t.startAt) {
-        const at = minutesOfDay(t.dueAt as string);
-        return {
-          task: t,
-          start: Math.max(0, at - PILL_MIN),
-          end: Math.min(24 * 60, at + PILL_MIN),
-          col: 0,
-          cols: 1,
-        };
-      }
-      // An event with no end (start = end, chat round 2) takes half an hour from its start.
-      const noEnd = new Date(t.startAt).getTime() === new Date(t.dueAt as string).getTime();
-      const end = Math.max(minutesOfDay(t.dueAt as string) + (noEnd ? 2 * PILL_MIN : 0), 15);
-      // An appointment runs from its start (same day; one that began yesterday starts at 0:00).
-      const start = Math.min(
-        end - 15,
-        shanghaiDate(new Date(t.startAt)) === shanghaiDate(new Date(t.dueAt as string))
-          ? minutesOfDay(t.startAt)
-          : 0,
-      );
-      return { task: t, start: Math.max(0, start), end, col: 0, cols: 1 };
-    })
-    .sort((a, b) => a.start - b.start);
-  let group: Placed[] = [];
-  let groupEnd = -1;
-  const close = () => {
-    const cols = Math.max(1, ...group.map((g) => g.col + 1));
-    for (const g of group) g.cols = cols;
-    group = [];
-  };
-  for (const it of items) {
-    if (it.start >= groupEnd) close();
-    const used = new Set(group.filter((g) => g.end > it.start).map((g) => g.col));
-    while (used.has(it.col)) it.col++;
-    group.push(it);
-    groupEnd = Math.max(groupEnd, it.end);
-  }
-  close();
-  return items;
-}
-
-function tone(t: TaskView, now: Date): string {
-  if (t.state === 'completed') return 'done';
-  return t.dueAt && new Date(t.dueAt) < now ? 'late' : '';
+export interface GridActions {
+  /** Tap an item: open the form. */
+  readonly onOpen: (t: TaskView) => void;
+  /** Tap an empty slot: a one-hour block at that hour, and the form. */
+  readonly onSlot: (date: string, minute: number) => void;
+  /** Tap a task's circle: done. */
+  readonly onTick: (t: TaskView) => void;
 }
 
 /**
- * One day, 0:00 to 24:00, top to bottom (docs/design/features/ui.md). An appointment (startAt
- * set, ADR 0024) is drawn as a block from start to end; a task with only a deadline as a one-line
- * pill with a circle at its time, like Apple's reminders (ADR 0035 design). Timetable classes will
- * be drawn here too once Memory stores them.
+ * Days side by side from 0:00 to 24:00 (N17): one column on a phone (日), seven on a wide screen
+ * (周). Events are blocks from start to end; tasks are one-line pills with a circle at their time,
+ * as Apple does; overlapping items sit side by side. All-day events are in the strip on top.
  */
-export function DayView({
+export function TimeGrid({
+  days,
+  tasks,
+  today,
+  ghost,
+  showHeader,
+  ...act
+}: GridActions & {
+  days: readonly string[];
+  tasks: readonly TaskView[];
+  today: string;
+  ghost: Ghost | null;
+  /** Day names above the columns (week view). */
+  showHeader: boolean;
+}) {
+  const now = new Date();
+  const scroller = useRef<HTMLDivElement>(null);
+  const nowMin = minutesOfDay(now.toISOString());
+  const perDay = days.map((d) => ({ date: d, ...itemsOn(tasks, d) }));
+  const first = Math.min(...perDay.flatMap((p) => layout(p.timed, p.date).map((x) => x.start)), 8 * 60);
+  const focus = days.includes(today) ? nowMin : first;
+  // Open at the current time (or the first item), not at midnight.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-anchor when the days change
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = Math.max(0, (focus / 60 - 1) * HOUR);
+  }, [days.join()]);
+  const anyAllDay = perDay.some((p) => p.allDay.length > 0);
+
+  function tapSlot(e: MouseEvent<HTMLDivElement>, date: string) {
+    if (e.target !== e.currentTarget) return;
+    const y = e.nativeEvent.offsetY;
+    act.onSlot(date, Math.min(23, Math.max(0, Math.floor(y / HOUR))) * 60);
+  }
+
+  return (
+    <div className="cv-grid" style={{ ['--cols' as string]: days.length }}>
+      {showHeader && (
+        <div className="cv-grid-head">
+          <span />
+          {days.map((d) => (
+            <span key={d} className={`cv-grid-day${d === today ? ' today' : ''}`}>
+              周{WEEKDAY[weekdayOf(d)]} <b>{Number(d.slice(8))}</b>
+            </span>
+          ))}
+        </div>
+      )}
+      {(anyAllDay || !showHeader) && (
+        <div className="cv-allday">
+          <span className="cv-allday-label">全天</span>
+          {perDay.map((p) => (
+            <div key={p.date} className="cv-allday-cell">
+              {p.allDay.map((t) => (
+                <button key={t.id} type="button" className="cv-allday-item" onClick={() => act.onOpen(t)}>
+                  {t.title}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="cv-scroll" ref={scroller}>
+        <div className="cv-body" style={{ height: HOUR * 24 }}>
+          <div className="cv-hours" aria-hidden="true">
+            {HOURS.map((h) => (
+              <span key={h} style={{ top: h * HOUR }}>
+                {h === 0 ? '' : hhmm(h * 60)}
+              </span>
+            ))}
+          </div>
+          {perDay.map((p) => (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the + button is the keyboard path to add
+            // biome-ignore lint/a11y/noStaticElementInteractions: an empty slot is a pointer shortcut, as in Apple Calendar
+            <div key={p.date} className="cv-col" onClick={(e) => tapSlot(e, p.date)}>
+              {HOURS.map((h) => (
+                <span key={h} className="cv-line" style={{ top: h * HOUR }} aria-hidden="true" />
+              ))}
+              {p.date === today && (
+                <div className="cv-now" style={{ top: (nowMin / 60) * HOUR }} aria-hidden="true">
+                  {days.length === 1 && <span className="cv-now-label">{hhmm(nowMin)}</span>}
+                </div>
+              )}
+              {layout(p.timed, p.date).map((x) => {
+                const pos = {
+                  left: `calc(100% * ${x.col / x.cols} + 2px)`,
+                  width: `calc(100% / ${x.cols} - 4px)`,
+                };
+                if (x.task.startAt) {
+                  return (
+                    <button
+                      key={x.task.id}
+                      type="button"
+                      className={`cv-event${tone(x.task, new Date())}${x.end - x.start < 45 ? ' short' : ''}`}
+                      style={{
+                        ...pos,
+                        top: (x.start / 60) * HOUR + 1,
+                        height: ((x.end - x.start) / 60) * HOUR - 2,
+                      }}
+                      onClick={() => act.onOpen(x.task)}
+                    >
+                      <span className="cv-title">{x.task.title}</span>
+                      <span className="cv-sub">
+                        {timeText(x.task, p.date)}
+                        {x.task.location ? ` · ${x.task.location}` : ''}
+                      </span>
+                    </button>
+                  );
+                }
+                return (
+                  <div
+                    key={x.task.id}
+                    className={`cv-task${tone(x.task, now)}`}
+                    style={{ ...pos, top: (minutesOfDay(x.task.dueAt as string) / 60) * HOUR - 13 }}
+                  >
+                    <button
+                      type="button"
+                      className="check"
+                      aria-label={`完成：${x.task.title}`}
+                      aria-pressed={x.task.state === 'completed'}
+                      disabled={x.task.state === 'completed'}
+                      onClick={() => act.onTick(x.task)}
+                    />
+                    <button type="button" className="cv-task-main" onClick={() => act.onOpen(x.task)}>
+                      <span className="cv-title">{x.task.title}</span>
+                      {days.length === 1 && <span className="cv-sub">{timeText(x.task)}</span>}
+                    </button>
+                  </div>
+                );
+              })}
+              {ghost?.date === p.date && (
+                <div
+                  className="cv-event ghost"
+                  style={{ left: 2, right: 2, top: (ghost.minute / 60) * HOUR + 1, height: HOUR - 2 }}
+                  aria-hidden="true"
+                >
+                  <span className="cv-title">新事项</span>
+                  <span className="cv-sub">
+                    {hhmm(ghost.minute)}–{hhmm(Math.min(ghost.minute + 60, 24 * 60 - 1))}
+                  </span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Seven days above the phone's day view; today filled, the shown day ringed. */
+export function WeekStrip({
   date,
   today,
   tasks,
-  onShift,
-  onBack,
-  act,
+  onPick,
 }: {
   date: string;
   today: string;
-  tasks: TaskView[];
-  onShift: (delta: number) => void;
-  onBack: () => void;
-  act: (fn: () => Promise<unknown>) => Promise<boolean>;
+  tasks: readonly TaskView[];
+  onPick: (date: string) => void;
 }) {
-  const now = new Date();
-  const placed = layout(tasks);
-  const anchor = useRef<HTMLDivElement>(null);
-  // Start the view at the current time (today) or the first block, not at midnight.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-anchor when the day changes
-  useEffect(() => {
-    anchor.current?.scrollIntoView({ block: 'start' });
-  }, [date]);
-
-  const first = placed[0]?.start;
-  const nowMin = minutesOfDay(now.toISOString());
-  const focusMin = date === today ? nowMin : (first ?? 8 * 60);
-  const [y, m, d] = date.split('-').map(Number);
-  const wd = WEEKDAY[new Date(`${date}T12:00:00+08:00`).getDay()];
-
   return (
-    <section>
-      <div className="topbar">
-        <button type="button" className="icon-btn" aria-label="Back to month" onClick={onBack}>
-          <BackIcon />
-        </button>
-        <h2 className="page-title">
-          {m}月{d}日 <span className="muted day-wd">周{wd}</span>
-        </h2>
-        <div className="row">
-          <button type="button" className="icon-btn" aria-label="Previous day" onClick={() => onShift(-1)}>
-            ‹
+    <div className="cv-strip">
+      {weekOf(date).map((d) => {
+        const n = itemsOn(tasks, d);
+        return (
+          <button
+            key={d}
+            type="button"
+            className={`cv-strip-day${d === today ? ' today' : ''}${d === date ? ' selected' : ''}`}
+            aria-pressed={d === date}
+            aria-label={`${Number(d.slice(5, 7))}月${Number(d.slice(8))}日`}
+            onClick={() => onPick(d)}
+          >
+            <span className="cv-strip-wd">{WEEKDAY[weekdayOf(d)]}</span>
+            <span className="cv-strip-num">{Number(d.slice(8))}</span>
+            <span
+              className={`cv-strip-dot${n.allDay.length + n.timed.length ? ' on' : ''}`}
+              aria-hidden="true"
+            />
           </button>
-          <button type="button" className="icon-btn" aria-label="Next day" onClick={() => onShift(1)}>
-            ›
-          </button>
-        </div>
-      </div>
-      <p className="muted small day-note">{y}年 · 日程按开始到结束画；待办画在截止时间，点圆圈就完成。</p>
-
-      <div className="timeline" style={{ height: HOUR * 24 }}>
-        {HOURS.map((h) => (
-          <div key={h} className="tl-hour" style={{ top: h * HOUR }}>
-            <span className="tl-label">{h === 0 ? '0:00' : `${h}:00`}</span>
-          </div>
-        ))}
-        <div
-          ref={anchor}
-          className="tl-anchor"
-          style={{ top: Math.max(0, (focusMin / 60 - 1) * HOUR) }}
-          aria-hidden="true"
-        />
-        {date === today && (
-          <div className="tl-now" style={{ top: (nowMin / 60) * HOUR }} aria-hidden="true">
-            <span className="tl-now-dot" />
-          </div>
-        )}
-        {placed.map((p) =>
-          p.task.startAt ? (
-            <div
-              key={p.task.id}
-              // Under 45 minutes there is no room for two lines: title and time share one (B08).
-              className={`tl-event ${tone(p.task, now)}${p.end - p.start < 45 ? ' short' : ''}`}
-              style={{
-                top: (p.start / 60) * HOUR + 1,
-                height: ((p.end - p.start) / 60) * HOUR - 2,
-                left: `calc(52px + (100% - 52px) * ${p.col / p.cols})`,
-                width: `calc((100% - 52px) / ${p.cols} - 3px)`,
-              }}
-            >
-              <span className="tl-title">{p.task.title}</span>
-              <span className="tl-time">
-                {`${hhmm(p.start)}–${hhmm(p.end)}`}
-                {p.task.repeat ? ' ↻' : ''}
-                {p.task.location ? ` · ${p.task.location}` : ''}
-              </span>
-            </div>
-          ) : (
-            // A task is a one-line pill at its time, ticked in place; it never looks like an event.
-            <div
-              key={p.task.id}
-              className={`tl-task ${tone(p.task, now)}`}
-              style={{
-                top: (taskMinute(p.task) / 60) * HOUR - 12,
-                left: `calc(52px + (100% - 52px) * ${p.col / p.cols})`,
-                width: `calc((100% - 52px) / ${p.cols} - 3px)`,
-              }}
-            >
-              <button
-                type="button"
-                className="check"
-                aria-label={`完成 ${p.task.title}`}
-                aria-pressed={p.task.state === 'completed'}
-                disabled={p.task.state === 'completed'}
-                onClick={() => void act(() => completeTask(p.task.id))}
-              />
-              <span className="tl-title">{p.task.title}</span>
-              <span className="tl-time tl-task-time">
-                {p.task.goalId ? '' : '截止 '}
-                {hhmm(taskMinute(p.task))}
-                {p.task.repeat ? ' ↻' : ''}
-              </span>
-            </div>
-          ),
-        )}
-      </div>
-
-      <h3 className="cal-day-title">
-        {formatShanghai(new Date(`${date}T12:00:00+08:00`)).replace(/ \d\d:\d\d$/, '')} · {tasks.length} 项
-      </h3>
-      {tasks.length === 0 ? (
-        <p className="muted small">这一天没有任务。</p>
-      ) : (
-        <ul className="list">
-          {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} now={now} act={act} />
-          ))}
-        </ul>
-      )}
-    </section>
+        );
+      })}
+    </div>
   );
 }

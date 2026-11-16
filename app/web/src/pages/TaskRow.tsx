@@ -1,28 +1,39 @@
-import type { TaskFields, TaskView } from '@pa/domain';
+import type { TaskView } from '@pa/domain';
 import { useEffect, useRef, useState } from 'react';
-import { putTaskAlert } from '../api/reminders.ts';
 import { cancelTask, completeTask, editTask } from '../api/tasks.ts';
-import { AlertSelect } from './AlertSelect.tsx';
-import { formatWhen, TaskForm, TYPE_LABEL } from './TaskForm.tsx';
+import { formatWhen, TaskForm } from './TaskForm.tsx';
 
 /** Seconds a ticked task waits before it is really completed; tapping again undoes it. */
 const UNDO_MS = 2500;
 
-function due(t: TaskView, now: Date): { text: string; late: boolean } {
+function due(t: TaskView, now: Date, short: boolean): { text: string; late: boolean } {
   if (!t.dueAt) return { text: '无截止时间', late: false };
   const d = new Date(t.dueAt);
   const repeat = t.repeat ? ` · ↻ ${t.repeat}` : '';
-  return { text: `${formatWhen(t)}${repeat}`, late: d < now && t.state !== 'completed' };
+  return {
+    text: `${short ? shortWhen(t, now) : formatWhen(t)}${repeat}`,
+    late: d < now && t.state !== 'completed',
+  };
 }
 
-/** The item's alert (ADR 0035 round 2): its real value, never 「默认」. */
-function AlertRow({ task, act }: { task: TaskView; act: (fn: () => Promise<unknown>) => Promise<boolean> }) {
-  return <AlertSelect value={task.alertMinutes} onChange={(m) => void act(() => putTaskAlert(task.id, m))} />;
+/** `昨天 18:00`, `今天 12:00`, `周五 23:59`, `11月30日 09:00` (the 待办 panel, N17). */
+function shortWhen(t: TaskView, now: Date): string {
+  const at = new Date((t.startAt ?? t.dueAt) as string);
+  const full = formatWhen(t);
+  const time = t.allDay && !t.startAt ? '23:59' : full.slice(-5);
+  const day = (x: Date) => Math.floor((x.getTime() + 8 * 3_600_000) / 86_400_000);
+  const diff = day(at) - day(now);
+  if (diff === 0) return `今天 ${time}`;
+  if (diff === -1) return `昨天 ${time}`;
+  if (diff === 1) return `明天 ${time}`;
+  if (diff > 1 && diff < 7) return `${full.split(' ')[1]} ${time}`;
+  return `${full.split(' ')[0]} ${time}`;
 }
 
 /**
- * One task, list style: a circle to tick it off, title, deadline (red when passed) and place.
- * Tapping the row opens the details with edit and cancel.
+ * One item, list style: a circle to tick it off, title and time (red when passed). With
+ * `onOpen` (the 待办 panel, N17) a tap opens the form; without it (a goal's list) the row opens
+ * in place with the same form.
  */
 export function TaskRow({
   task,
@@ -30,22 +41,22 @@ export function TaskRow({
   act,
   readOnly = false,
   focused = false,
+  onOpen,
 }: {
   task: TaskView;
   now: Date;
   act: (fn: () => Promise<unknown>) => Promise<boolean>;
   readOnly?: boolean;
-  /** Opened from a reminder (B20): shown expanded and scrolled into view. */
+  /** Opened from a reminder (B20): shown and scrolled into view. */
   focused?: boolean;
+  onOpen?: (t: TaskView) => void;
 }) {
-  const [open, setOpen] = useState(focused);
+  const [editing, setEditing] = useState(false);
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (!focused) return;
-    setOpen(true);
     row.current?.scrollIntoView({ block: 'center' });
   }, [focused]);
-  const [editing, setEditing] = useState(false);
   const [ticking, setTicking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -55,7 +66,7 @@ export function TaskRow({
     [],
   );
   const done = task.state === 'completed';
-  const d = due(task, now);
+  const d = due(task, now, !!onOpen);
 
   function tick() {
     if (ticking) {
@@ -73,12 +84,10 @@ export function TaskRow({
     return (
       <li className="task-row editing">
         <TaskForm
-          initial={task}
-          submitLabel="保存"
-          onCancel={() => setEditing(false)}
-          onSubmit={async (fields: TaskFields) => {
-            if (await act(() => editTask(task.id, fields))) setEditing(false);
-          }}
+          task={task}
+          onClose={() => setEditing(false)}
+          onSubmit={(fields) => act(() => editTask(task.id, fields))}
+          onDelete={() => act(() => cancelTask(task.id))}
         />
       </li>
     );
@@ -88,41 +97,25 @@ export function TaskRow({
     <li ref={row} className={`task-row${ticking || done ? ' checked' : ''}${focused ? ' focused' : ''}`}>
       <button
         type="button"
-        className="check"
-        aria-label={ticking ? `撤销完成 ${task.title}` : `完成 ${task.title}`}
+        className={`check${d.late ? ' late' : ''}`}
+        aria-label={ticking ? `撤销完成：${task.title}` : `完成：${task.title}`}
         aria-pressed={ticking || done}
-        disabled={readOnly || done}
+        disabled={readOnly || done || !!task.startAt}
+        hidden={!!task.startAt}
         onClick={tick}
       />
-      <div className="task-body">
-        <button type="button" className="task-main" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <span className="task-title">{task.title}</span>
-          <span className={`task-sub${d.late ? ' late' : ''}`}>
-            {d.text}
-            {task.location ? ` · ${task.location}` : ''}
-          </span>
-        </button>
-        {ticking && <span className="task-sub">已完成，点圆圈可撤销</span>}
-        {open && !ticking && (
-          <div className="task-detail">
-            <p className="small">
-              <span className="tag">{TYPE_LABEL[task.type]}</span>
-              {task.requirements ? ` ${task.requirements}` : ''}
-            </p>
-            {!readOnly && !done && (task.dueAt || task.startAt) && <AlertRow task={task} act={act} />}
-            {!readOnly && !done && (
-              <div className="row">
-                <button type="button" className="secondary" onClick={() => setEditing(true)}>
-                  编辑
-                </button>
-                <button type="button" className="secondary" onClick={() => act(() => cancelTask(task.id))}>
-                  取消任务
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      <button
+        type="button"
+        className="task-main"
+        disabled={readOnly}
+        onClick={() => (onOpen ? onOpen(task) : setEditing(true))}
+      >
+        <span className="task-title">{task.title}</span>
+        <span className={`task-sub${d.late ? ' late' : ''}`}>
+          {ticking ? '已完成，点圆圈可撤销' : d.text}
+          {!ticking && task.location ? ` · ${task.location}` : ''}
+        </span>
+      </button>
     </li>
   );
 }

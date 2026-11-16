@@ -155,10 +155,9 @@ function Home({
     };
   }, [reload]);
 
-  const pending = dashboard?.pending.length ?? 0;
+  // N17 (ADR 0039): items are written at once, so the Chat tab has no "cards waiting" badge.
   const tabs: { key: Tab; label: string; icon: ReactNode; badge?: number }[] = [
-    // Cards waiting for confirmation; not shown while the student is on the Chat page (chat round 2).
-    { key: 'chat', label: '对话', icon: <ChatIcon />, badge: tab === 'chat' ? 0 : pending },
+    { key: 'chat', label: '对话', icon: <ChatIcon /> },
     { key: 'tasks', label: '待办', icon: <TasksIcon /> },
     { key: 'ideas', label: '灵感', icon: <IdeasIcon /> },
     { key: 'libraries', label: '资料库', icon: <LibrariesIcon /> },
@@ -219,7 +218,6 @@ function Home({
             usage={usage}
             version={version}
             onChanged={reload}
-            openChat={() => setTab('chat')}
             focusTaskId={focusTaskId}
             startInChat={(text) => {
               setChatDraft({ text, at: Date.now() });

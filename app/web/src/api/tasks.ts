@@ -5,6 +5,7 @@ import {
   type DashboardResponse,
   dashboardResponseSchema,
   type MessageView,
+  type RepeatRule,
   sendMessageResponseSchema,
   type TaskErrorCode,
   type TaskFields,
@@ -14,6 +15,7 @@ import {
   UPLOAD_ERROR_TEXT,
   type UploadErrorCode,
   type UsageResponse,
+  undoResponseSchema,
   usageResponseSchema,
 } from '@pa/domain';
 
@@ -82,8 +84,13 @@ export const rejectProposal = (id: string) => call('POST', `/api/proposals/${id}
 export async function fetchTasks(): Promise<TaskView[]> {
   return taskListResponseSchema.parse(await call('GET', '/api/tasks')).tasks;
 }
-export async function createTask(fields: TaskFields): Promise<TaskView> {
-  return taskViewSchema.parse(await call('POST', '/api/tasks', { fields }));
+/** The form (N17): the same door as the chat tool; a repeat makes one item per occurrence. */
+export async function createTask(fields: TaskFields, repeat?: RepeatRule | null): Promise<TaskView> {
+  return taskViewSchema.parse(await call('POST', '/api/tasks', { fields, ...(repeat ? { repeat } : {}) }));
+}
+/** 「撤销」 under a reply: removes what the student's message added (N17). */
+export async function undoMessage(messageId: string): Promise<number> {
+  return undoResponseSchema.parse(await call('POST', `/api/messages/${messageId}/undo`)).removed;
 }
 export async function editTask(id: string, fields: TaskFields): Promise<TaskView> {
   return taskViewSchema.parse(await call('PATCH', `/api/tasks/${id}`, { fields }));
@@ -101,7 +108,7 @@ export const TASK_ERROR_TEXT: Record<TaskErrorCode | 'network', string> = {
   not_found: '找不到这一项，可能已被删除。',
   invalid_transition: '这个任务当前状态下不能这样操作。',
   already_decided: '这条已经处理过了。',
-  duplicate_task: '已经有一个相同的任务了。',
+  duplicate_task: '同一天已经有一个同名的事项了。',
   not_reprocessable: '这条消息现在不能重新识别。',
   unauthenticated: '登录已过期，请重新登录。',
   network: '无法连接服务器，请稍后再试。',

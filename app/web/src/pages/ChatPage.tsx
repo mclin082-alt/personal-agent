@@ -6,6 +6,7 @@ import {
   type MessageView,
   type ProposalView,
   precheckFiles,
+  type TaskView,
   UPLOAD_ERROR_TEXT,
 } from '@pa/domain';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -13,18 +14,23 @@ import { fetchGoals } from '../api/goals.ts';
 import { fetchLuckinOrders } from '../api/luckin.ts';
 import { currentSubscription } from '../api/reminders.ts';
 import {
+  cancelTask,
+  completeTask,
   confirmProposal,
+  editTask,
   fetchConversation,
   rejectProposal,
   reprocessMessage,
   sendMessage,
   TaskApiError,
   taskErrorText,
+  undoMessage,
   uploadMessage,
 } from '../api/tasks.ts';
 import { ArtifactCard } from './Artifacts.tsx';
 import { ChatComposer } from './ChatComposer.tsx';
 import { GoalCard } from './GoalCard.tsx';
+import { ItemsReply } from './ItemsReply.tsx';
 import { LuckinCard } from './LuckinCard.tsx';
 import { formatWhen, TaskForm } from './TaskForm.tsx';
 
@@ -54,6 +60,8 @@ export function ChatPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
+  /** An item tapped in a reply: the same form as in the calendar (N17). */
+  const [open, setOpen] = useState<TaskView | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
@@ -138,7 +146,14 @@ export function ChatPage({
           // A goal plan card likewise follows the student's message it was made from (ADR 0024).
           const goal = m.direction === 'out' && prev ? goals.find((g) => g.messageId === prev.id) : undefined;
           return (
-            <Bubble key={m.id} m={m} act={act}>
+            <Bubble
+              key={m.id}
+              m={m}
+              act={act}
+              onOpen={setOpen}
+              onUndo={(id) => act(() => undoMessage(id))}
+              onTick={(t) => void act(() => completeTask(t.id))}
+            >
               {goal && (
                 <GoalCard
                   goal={goal}
@@ -162,6 +177,31 @@ export function ChatPage({
         {waiting && <p className="muted small">正在识别…</p>}
         <div ref={endRef} />
       </div>
+      {open && (
+        <div className="cv-sheet" role="dialog" aria-modal="true" aria-label="事项">
+          <TaskForm
+            key={open.id}
+            task={open}
+            onClose={() => setOpen(null)}
+            onSubmit={async (fields) => {
+              let ok = true;
+              await act(async () => {
+                try {
+                  await editTask(open.id, fields);
+                } catch (err) {
+                  ok = false;
+                  throw err;
+                }
+              });
+              return ok;
+            }}
+            onDelete={async () => {
+              await act(() => cancelTask(open.id));
+              return true;
+            }}
+          />
+        </div>
+      )}
       {notice && <p className="muted small">{notice}</p>}
       {error && (
         <p className="error" role="alert">
@@ -185,12 +225,27 @@ export function ChatPage({
 function Bubble({
   m,
   act,
+  onOpen,
+  onUndo,
+  onTick,
   children,
 }: {
   m: MessageView;
   act: (fn: () => Promise<unknown>) => Promise<void>;
+  onOpen: (t: TaskView) => void;
+  onUndo: (messageId: string) => Promise<void>;
+  onTick: (t: TaskView) => void;
   children?: ReactNode;
 }) {
+  if (m.items) {
+    // Items written by this message, read back from the saved rows (N17); the text is for WeChat.
+    return (
+      <div className="bubble out items">
+        <ItemsReply r={m.items} onOpen={onOpen} onUndo={onUndo} onTick={onTick} />
+        {children}
+      </div>
+    );
+  }
   return (
     <div className={`bubble ${m.direction}`}>
       {m.attachments.length > 0 && <Attachments items={m.attachments} />}
@@ -254,10 +309,10 @@ function ProposalCard({ p, act }: { p: ProposalView; act: (fn: () => Promise<unk
         <TaskForm
           initial={p.fields}
           submitLabel="确认"
-          onCancel={() => setEditing(false)}
+          onClose={() => setEditing(false)}
           onSubmit={async (fields) => {
             await act(() => confirmProposal(p.id, fields));
-            setEditing(false);
+            return true;
           }}
         />
       </div>
@@ -321,11 +376,14 @@ const NUDGE_KEY = 'reminder-nudge-done';
  */
 function ReminderNudge({ messages, onOpen }: { messages: MessageView[]; onOpen: () => void }) {
   const [show, setShow] = useState(false);
-  const last = messages.findLast((m) => m.proposal)?.proposal;
-  const timed =
-    !!last &&
-    (last.status === 'accepted' || last.status === 'edited') &&
-    !!(last.fields.dueAt || last.fields.startAt);
+  // After the first item written with a time (N17), or a card confirmed before N17.
+  const lastWrite = messages.findLast((m) => m.proposal || m.items?.added.length);
+  const last = lastWrite?.proposal;
+  const timed = lastWrite?.items
+    ? lastWrite.items.added.length > 0
+    : !!last &&
+      (last.status === 'accepted' || last.status === 'edited') &&
+      !!(last.fields.dueAt || last.fields.startAt);
   useEffect(() => {
     if (!timed) return;
     let done = false;

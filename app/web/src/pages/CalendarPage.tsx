@@ -1,153 +1,237 @@
-import {
-  type CalendarResponse,
-  currentMonth,
-  monthGrid,
-  shanghaiDate,
-  shiftMonth,
-  type TaskView,
-} from '@pa/domain';
+import { monthGrid, shanghaiDate, shiftMonth, type TaskView } from '@pa/domain';
 import { useCallback, useEffect, useState } from 'react';
 import { fetchCalendar, taskErrorText } from '../api/tasks.ts';
-import { DayView } from './DayView.tsx';
+import { PlusIcon } from '../Icons.tsx';
+import {
+  addDays,
+  dayTitle,
+  isTask,
+  itemsOn,
+  monthsOf,
+  timeText,
+  tone,
+  WEEKDAY,
+  weekOf,
+} from './calendar-utils.ts';
+import { type Ghost, type GridActions, TimeGrid, WeekStrip } from './DayView.tsx';
+import { WeekView } from './WeekView.tsx';
 
-const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日'];
+export type CalendarView = 'day' | 'week' | 'month';
 
-/** Grey when done, red when the deadline passed and it is still open. */
-function dotTone(t: TaskView): string {
-  if (t.state === 'completed') return ' done';
-  return t.dueAt && new Date(t.dueAt) < new Date() ? ' late' : '';
-}
-
-/** Month view: today circled, a dot on days with tasks, the selected day's tasks below. */
-export function CalendarPage({ version, onChanged }: { version: number; onChanged: () => void }) {
+/**
+ * The calendar is the page of the 待办 tab (N17, docs/design/features/ui.md). A phone opens on
+ * today's day view with a week strip and has 日 / 月; iPad and computer open on the week and have
+ * 日 / 周 / 月. No year view. Everything is drawn from the saved rows.
+ */
+export function CalendarPage({
+  wide,
+  version,
+  ghost,
+  onAdd,
+  ...act
+}: GridActions & {
+  wide: boolean;
+  version: number;
+  ghost: Ghost | null;
+  /** + : a new item on this day (no hour tapped). */
+  onAdd: (date: string) => void;
+}) {
   const today = shanghaiDate(new Date());
-  const [month, setMonth] = useState(currentMonth(new Date()));
-  const [selected, setSelected] = useState(today);
-  const [dayOpen, setDayOpen] = useState(false);
-  const [data, setData] = useState<CalendarResponse | null>(null);
+  const [view, setView] = useState<CalendarView>(wide ? 'week' : 'day');
+  const [date, setDate] = useState(today);
+  const [byMonth, setByMonth] = useState<Record<string, TaskView[]>>({});
   const [error, setError] = useState<string | null>(null);
+  // A phone has no week view: turning the screen narrow falls back to the day.
+  useEffect(() => {
+    if (!wide && view === 'week') setView('day');
+  }, [wide, view]);
 
-  const load = useCallback(async (m: string) => {
+  const months =
+    view === 'month'
+      ? [date.slice(0, 7)]
+      : monthsOf(view === 'week' ? weekOf(date) : [date, ...weekOf(date)]);
+  const load = useCallback(async (ms: readonly string[]) => {
     try {
-      setData(await fetchCalendar(m));
+      const got = await Promise.all(
+        ms.map(async (m) => [m, Object.values((await fetchCalendar(m)).days).flat()] as const),
+      );
+      setByMonth((old) => ({ ...old, ...Object.fromEntries(got) }));
       setError(null);
     } catch (err) {
       setError(taskErrorText(err));
     }
   }, []);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reload when tasks change elsewhere (version)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload when items change elsewhere (version)
   useEffect(() => {
-    void load(month);
-  }, [month, load, version]);
+    void load(months);
+  }, [months.join(), load, version]);
+  const tasks = [
+    ...new Map(
+      Object.values(byMonth)
+        .flat()
+        .map((t) => [t.id, t]),
+    ).values(),
+  ];
 
-  async function act(fn: () => Promise<unknown>) {
-    try {
-      await fn();
-      return true;
-    } catch (err) {
-      setError(taskErrorText(err));
-      return false;
-    } finally {
-      onChanged();
-      void load(month);
-    }
-  }
-
-  function go(delta: number) {
-    const m = shiftMonth(month, delta);
-    setMonth(m);
-    setSelected(m === currentMonth(new Date()) ? today : `${m}-01`);
-  }
-
-  function shiftDay(delta: number) {
-    const next = shanghaiDate(
-      new Date(new Date(`${selected}T12:00:00+08:00`).getTime() + delta * 86_400_000),
-    );
-    setSelected(next);
-    if (next.slice(0, 7) !== month) setMonth(next.slice(0, 7));
-  }
-
-  const [y, mo] = month.split('-').map(Number);
-  const dayTasks: TaskView[] = data?.days[selected] ?? [];
-
-  if (dayOpen) {
-    return (
-      <DayView
-        date={selected}
-        today={today}
-        tasks={dayTasks}
-        onShift={shiftDay}
-        onBack={() => setDayOpen(false)}
-        act={act}
-      />
-    );
-  }
+  const step = (n: number) => {
+    if (view === 'month') setDate(`${shiftMonth(date.slice(0, 7), n)}-01`);
+    else setDate(addDays(date, n * (view === 'week' ? 7 : 1)));
+  };
+  const [y, mo] = (view === 'month' ? date.slice(0, 7) : date).split('-').map(Number);
+  const views: CalendarView[] = wide ? ['day', 'week', 'month'] : ['day', 'month'];
 
   return (
-    <section>
-      <div className="cal-header">
-        <h2>
-          {y}年{mo}月
+    <div className="cv-main">
+      <div className="cv-head">
+        <h2 className="cv-title-month">
+          {mo}月 <span className="muted">{y}</span>
         </h2>
-        <div className="row">
-          <button type="button" className="link" onClick={() => go(-1)} aria-label="上个月">
+        <div className="cv-nav">
+          <button type="button" className="cv-arrow" aria-label="上一页" onClick={() => step(-1)}>
             ‹
           </button>
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              setMonth(currentMonth(new Date()));
-              setSelected(today);
-            }}
-          >
-            今天
-          </button>
-          <button type="button" className="link" onClick={() => go(1)} aria-label="下个月">
+          {date !== today && (
+            <button type="button" className="cv-today" onClick={() => setDate(today)}>
+              今天
+            </button>
+          )}
+          <button type="button" className="cv-arrow" aria-label="下一页" onClick={() => step(1)}>
             ›
           </button>
-        </div>
-      </div>
-      <div className="cal-weekdays" aria-hidden="true">
-        {WEEKDAYS.map((w) => (
-          <span key={w}>{w}</span>
-        ))}
-      </div>
-      <div className="cal-grid">
-        {monthGrid(month)
-          .flat()
-          .map((date, i) =>
-            date === null ? (
-              // biome-ignore lint/suspicious/noArrayIndexKey: empty cells have no identity
-              <span key={`e${i}`} className="cal-cell empty" aria-hidden="true" />
-            ) : (
-              <button
-                key={date}
-                type="button"
-                className={`cal-cell${date === today ? ' today' : ''}${date === selected ? ' selected' : ''}`}
-                aria-pressed={date === selected}
-                aria-label={`${Number(date.slice(8))}日${data?.days[date] ? `，${data.days[date].length} 项` : ''}`}
-                onClick={() => {
-                  setSelected(date);
-                  setDayOpen(true);
-                }}
-              >
-                <span className="cal-num">{Number(date.slice(8))}</span>
-                <span className="cal-dots" aria-hidden="true">
-                  {(data?.days[date] ?? []).slice(0, 3).map((t) => (
-                    <span key={t.id} className={`cal-dot${dotTone(t)}`} />
-                  ))}
-                </span>
+          <div className="segmented" role="tablist" aria-label="视图">
+            {views.map((v) => (
+              <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}>
+                {v === 'day' ? '日' : v === 'week' ? '周' : '月'}
               </button>
-            ),
-          )}
+            ))}
+          </div>
+          <button type="button" className="cv-add" aria-label="添加" onClick={() => onAdd(date)}>
+            <PlusIcon />
+          </button>
+        </div>
       </div>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <p className="muted small">点一天，查看从 0 点到 24 点的安排。</p>
-    </section>
+      {view === 'day' && (
+        <>
+          {!wide && <WeekStrip date={date} today={today} tasks={tasks} onPick={setDate} />}
+          {wide && <p className="cv-daytitle">{dayTitle(date)}</p>}
+          <TimeGrid days={[date]} tasks={tasks} today={today} ghost={ghost} showHeader={false} {...act} />
+        </>
+      )}
+      {view === 'week' && <WeekView date={date} today={today} tasks={tasks} ghost={ghost} {...act} />}
+      {view === 'month' && (
+        <MonthView
+          date={date}
+          today={today}
+          tasks={tasks}
+          onPick={(d) => {
+            if (d === date) setView('day');
+            setDate(d);
+          }}
+          {...act}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Grid with dots; the picked day's items listed under it; tapping that day again opens 日. */
+function MonthView({
+  date,
+  today,
+  tasks,
+  onPick,
+  onOpen,
+  onTick,
+}: Pick<GridActions, 'onOpen' | 'onTick'> & {
+  date: string;
+  today: string;
+  tasks: readonly TaskView[];
+  onPick: (date: string) => void;
+}) {
+  const month = date.slice(0, 7);
+  const now = new Date();
+  const picked = itemsOn(tasks, date);
+  const list = [...picked.allDay, ...picked.timed];
+  const events = list.filter((t) => !isTask(t)).length;
+  return (
+    <div className="cv-month">
+      <div className="cv-month-wd" aria-hidden="true">
+        {[1, 2, 3, 4, 5, 6, 0].map((w) => (
+          <span key={w}>{WEEKDAY[w]}</span>
+        ))}
+      </div>
+      <div className="cv-month-grid">
+        {monthGrid(month)
+          .flat()
+          .map((d, i) => {
+            if (d === null) {
+              // biome-ignore lint/suspicious/noArrayIndexKey: empty cells have no identity
+              return <span key={`e${i}`} className="cv-month-cell empty" aria-hidden="true" />;
+            }
+            const on = itemsOn(tasks, d);
+            const all = [...on.allDay, ...on.timed];
+            const late = all.some((t) => tone(t, now) === ' late');
+            return (
+              <button
+                key={d}
+                type="button"
+                className={`cv-month-cell${d === today ? ' today' : ''}${d === date ? ' selected' : ''}`}
+                aria-pressed={d === date}
+                aria-label={`${Number(d.slice(8))}日${all.length ? `，${all.length} 项` : ''}`}
+                onClick={() => onPick(d)}
+              >
+                <span className="cv-month-num">{Number(d.slice(8))}</span>
+                <span className="cv-month-dots" aria-hidden="true">
+                  {late && <span className="late" />}
+                  {all.slice(0, late ? 2 : 3).map((t) => (
+                    <span key={t.id} />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+      </div>
+      <div className="cv-month-list">
+        <div className="cv-month-list-head">
+          <b>{dayTitle(date)}</b>
+          <span className="muted small">
+            日程 {events} · 待办 {list.length - events}
+          </span>
+        </div>
+        {list.length === 0 ? (
+          <p className="muted small">这一天没有安排。</p>
+        ) : (
+          <ul className="list">
+            {list.map((t) => (
+              <li key={t.id} className={`cv-month-item${tone(t, now)}`}>
+                <span className="cv-month-time">{timeText(t, date)}</span>
+                {isTask(t) ? (
+                  <button
+                    type="button"
+                    className="check"
+                    aria-label={`完成：${t.title}`}
+                    aria-pressed={t.state === 'completed'}
+                    disabled={t.state === 'completed'}
+                    onClick={() => onTick(t)}
+                  />
+                ) : (
+                  <span className="cv-month-bar" aria-hidden="true" />
+                )}
+                <button type="button" className="cv-month-title" onClick={() => onOpen(t)}>
+                  {t.title}
+                  {t.location ? <span className="muted small"> · {t.location}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="muted small">点日期看当天；再点一次进入日视图。</p>
+      </div>
+    </div>
   );
 }
