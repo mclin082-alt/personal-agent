@@ -16,6 +16,7 @@
 | `hermes-cloud/` | 5 · Hermes | 本人云端 Hermes 的 HTTPS、systemd、iCloud 凭证辅助 | HC01 运行中；HC02–HC04 未完成 | [Hermes cloud](../docs/delivery/hermes-cloud.md) |
 | `env-lifecycle-pe01/` | N12 · per-user environment | PE01-E01: minimal lifecycle manager (timer table, one container + volume per user, sleep / wake); needs Docker | E01 passed 2026-11-05; not production code | [PE01](../docs/experiments/PE01-per-user-environment.md) |
 | `daily-log/` | Stage 1 · 工作记录 | `pnpm log:day`：从 git 生成某个工作日的提交表，写入 daily 文件 | 使用中（2026-11-05 起） | [daily 文件](../docs/delivery/daily/README.md) |
+| `screen-check/` | Stage 1 · N17 | `n17-shoot.cjs`：给本地运行的应用注册用户、放入示例数据，并在四种宽度下截图（Playwright） | 使用中（2026-11-16 起） | [N17 finish guide](../docs/delivery/n17-finish-guide.md) |
 | `pack-host/` | Stage 1 · 部署 | B12：`pnpm pack:host` 打主机代码包；`update.test.sh` 用假 Docker 测 `deploy/update.sh` | 使用中（2026-11-12 起） | [S7a 运行手册](../docs/delivery/stage1-s7a.md) |
 
 新增目录时在本表登记阶段、用途与记录链接。
