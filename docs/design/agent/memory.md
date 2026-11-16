@@ -3,7 +3,7 @@
 > Language: English.
 
 中文摘要：记忆是「每个学生每个主题一个文件」，现在有两个：「关于我」（学生自己写）和「咖啡」（真实付款后写入）。模型只能读，不能写。学生在「设置 → 记忆」里能看到和删除。
-
+ memory  任务完成后自动updates
 **Status:** on the host ("About me" since the 2026-11-13 update; coffee since 2026-11-09).
 
 ## Proposed change (2026-11-16): save what the student says, without being asked
