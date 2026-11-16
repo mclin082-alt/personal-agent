@@ -8,14 +8,14 @@
 
 ## Proposed change (2026-11-16): the calendar is the page, tasks hang below it
 
-Not built; waiting for the owner's yes. It goes with the proposed change in [items](items.md) and [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). Pictures of all six screens: "Calendar redesign" mock-up, https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu (private to the owner). Apple's forms: [research](../../research/apple-calendar/README.md).
+**Accepted by the owner 2026-11-16; not built** (task N17). It goes with the proposed change in [items](items.md) and [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). Pictures of all six screens: "Calendar redesign" mock-up, https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu (private to the owner). Apple's forms: [research](../../research/apple-calendar/README.md).
 
 **The tab keeps its name, 待办** (owner, 2026-11-16: no new names; the first draft renamed it 日历). What changes is the inside: today the calendar is a toggle inside Tasks and opens on the month. Proposed:
 
 ```
  phone                                   iPad / computer
  ┌───────────────────────────────┐      ┌────┬──────────────────────────┬──────────┐
- │ 11月 2026        日 周 月   + │      │对话│ 11月 2026    日 周 月  + │ 待办     │
+ │ 11月 2026          日 月    + │      │对话│ 11月 2026    日 周 月  + │ 待办     │
  │ 一  二  三  四  五  六  日     │      │待办│ 一 二 三 四 五 六 日      │ 已过期   │
  │ ⑯  17  18  19  20  21  22    │      │灵感│ ┌──┐                     │ ○ …      │
  │ 全天  四级报名                 │      │资料│ │  │ ┌──┐                │ 今天     │
@@ -33,7 +33,7 @@ Not built; waiting for the owner's yes. It goes with the proposed change in [ite
 
 | Question | Answer |
 | --- | --- |
-| Which views | **日 · 周 · 月.** No year view: nothing a student does needs it |
+| Which views | **日 · 周 · 月** on iPad and computer; **日 · 月** on a phone (seven columns are too narrow; the week strip covers the week). No year view: nothing a student does needs it |
 | What opens first | **Phone: 日, on today**, scrolled to now, with the week strip on top. **iPad and computer: 周** |
 | Month | The grid with dots; the picked day's items listed under it; tapping the day again opens 日 |
 | Where tasks are | Twice, on purpose. At their time in the calendar, as a one-line pill with a circle (as Apple does). And in the 待办 panel under the calendar: 已过期 (red), 今天, 接下来 |
@@ -46,13 +46,11 @@ Not built; waiting for the owner's yes. It goes with the proposed change in [ite
 
 | Step | Files |
 | --- | --- |
-| Calendar as the page of the 待办 tab; view switch 日 / 周 / 月; opens on 日 (phone) or 周 (wide) | `app/web/src/App.tsx`, `Icons.tsx`, `pages/CalendarPage.tsx`, `styles.css` |
+| Calendar as the page of the 待办 tab; view switch (日 / 月 on a phone, 日 / 周 / 月 wide); opens on 日 (phone) or 周 (wide) | `app/web/src/App.tsx`, `Icons.tsx`, `pages/CalendarPage.tsx`, `styles.css` |
 | Week strip, all-day strip, now line; a week grid from the same day column | `app/web/src/pages/DayView.tsx`, new `WeekView.tsx` |
 | 待办 panel under (phone) or beside (wide) the calendar, foldable; goals row | `app/web/src/pages/TasksPage.tsx` → panel, `TaskRow.tsx` |
 | Form as a sheet (phone) or right column (wide), with the 日程 / 待办 switch and the time switch | `app/web/src/pages/TaskForm.tsx` |
 | Screen check at phone, iPad and computer widths | owner test simulation + screenshots |
-
-**Open:** on a phone, 周 has seven narrow columns (titles cut to two or three characters). Keep it, or offer only 日 and 月 on phones?
 
 ## What the student sees
 

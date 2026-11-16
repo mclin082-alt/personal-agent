@@ -2,9 +2,9 @@
 
 > Language: English.
 
-中文摘要：提议把「先出卡片、点确认才生效」改成「直接写进日历，在对话里把当天的日历给学生看，写错了在日历上手改或让助手改，一键撤销整批」。同时把手动添加做得和 Apple 日历一样顺手，并补上全天、重复、第二次提醒三个字段。第二稿（11-16 下午）加入：助手和手动走同一个入口、时间重叠不拦截、不做 Today 那种「先预览再提交」。**需要你做的：** 回答文末 5 个问题并说「同意」，同意之前不动代码。
+中文摘要：提议把「先出卡片、点确认才生效」改成「直接写进日历，在对话里把当天的日历给学生看，写错了在日历上手改或让助手改，一键撤销整批」。同时把手动添加做得和 Apple 日历一样顺手，并补上全天、重复、第二次提醒三个字段。第二稿（11-16 下午）加入：助手和手动走同一个入口、时间重叠不拦截、不做 Today 那种「先预览再提交」。**状态：已接受（11-16），还没做。需要你做的：** 做完后在手机上验收一次；文末「Answers」里的任何一条都可以再改。
 
-Date: 2026-11-16. Status: **Proposed** (owner's direction 2026-11-16; not accepted, not built). If accepted it supersedes [ADR 0036](0036-alert-as-a-field-and-one-write-tool.md) decision 4 ("new items still need the student's confirm") and the rule "a card is confirmed before it becomes an item" in [items](../design/features/items.md). Related: [chat](../design/features/chat.md) · [research: reminder channels](../research/reminder-channels-2026-11.md).
+Date: 2026-11-16. Status: **Accepted** 2026-11-16 (owner judged the six mock-up screens and said to build; not built yet). It supersedes [ADR 0036](0036-alert-as-a-field-and-one-write-tool.md) decision 4 ("new items still need the student's confirm") and the rule "a card is confirmed before it becomes an item" in [items](../design/features/items.md). Related: [chat](../design/features/chat.md) · [research: reminder channels](../research/reminder-channels-2026-11.md).
 
 ## Context
 
@@ -13,7 +13,7 @@ Date: 2026-11-16. Status: **Proposed** (owner's direction 2026-11-16; not accept
 - **Competitors' users ask for the same thing from the other side:** a 理旦 user wants a button to add an item without AI (Feishu table "Feedback & Competitors", 2026-11-16).
 - A confirm card that nobody taps is a reminder that never fires. Today an unconfirmed card is never notified.
 
-## Decision (proposed)
+## Decision
 
 1. **A new item with its required time is written at once** as a normal item. No confirm card.
 2. **The reply shows the day itself**: a live view of each day that got new items, drawn from the saved data, new items marked. It is our own calendar view, not a picture.
@@ -43,10 +43,14 @@ Date: 2026-11-16. Status: **Proposed** (owner's direction 2026-11-16; not accept
 - **Part of chat round 2 is replaced before it reached the host**: several cards per message, and editing a waiting card. Goal plans keep their card (a plan is a proposal, not an item).
 - The Chat tab badge "cards waiting" loses its meaning for items.
 
-## Open questions for the owner
+## Answers (2026-11-16)
 
-1. Write-first for every new item, or only when a message has 2 or more (a single item keeps its card)? Proposed: **every item**, one rule.
-2. Fields: is the add list (all-day, repeat, second alert) and the leave-out list right?
-3. How long does 「撤销」 stay? Proposed: it stays on the message; it removes only items not edited or ticked since.
-4. Repeat on any item: proposed to reuse how goal items repeat (each occurrence is its own item), with an end date required; the rule is kept beside them.
-5. May the assistant delete or cancel an item when the student says 「把健身删了」? Proposed: **not in this change**; the student deletes in the form. It can be added later behind a 「撤销」.
+The owner judged the design from the six mock-up screens and said to build. The proposals below were not objected to and stand; each is open to change.
+
+1. **Write-first for every new item**, one rule.
+2. **Fields:** add all-day, repeat, a second alert. Leave out invitees, travel time, attachments, URL and every grouping field (calendar, list, tags, subtasks, flag, priority). "Urgent" waits for an alarm or a phone call.
+3. **「撤销」 stays on the message**; it removes only items not edited or ticked since.
+4. **Repeat:** each occurrence is its own item, an end date is required, the rule is kept beside them.
+5. **The assistant cannot delete or cancel** in this change; the student deletes in the form.
+6. **An edit in chat** (owner): the changed item is struck through in the earlier reply; the new reply shows only what changed. Unchanged items stay.
+7. **Tab name stays 待办** (owner: no new names). The calendar is the page; tasks hang below it. Views: 日 · 周 · 月, no year. A phone opens on 日 and has no 周 (agent's answer: seven columns are too narrow); iPad and computer open on 周.
