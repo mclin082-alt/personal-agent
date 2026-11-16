@@ -31,7 +31,14 @@ export const DEFAULT_ALERT_MINUTES = 10;
 export const DEFAULT_REMINDER_SETTINGS: ReminderSettings = { defaultAlertMinutes: DEFAULT_ALERT_MINUTES };
 
 /** Round 1 rows used the other slot names; they stay in the table as history. */
-export const REMINDER_SLOTS = ['alert', 'event_before', 'deadline_eve', 'deadline_soon', 'custom'] as const;
+export const REMINDER_SLOTS = [
+  'alert',
+  'alert2',
+  'event_before',
+  'deadline_eve',
+  'deadline_soon',
+  'custom',
+] as const;
 export type ReminderSlot = (typeof REMINDER_SLOTS)[number];
 
 export interface ReminderTask {
@@ -41,6 +48,10 @@ export interface ReminderTask {
   readonly location: string | null;
   /** This item's alert in minutes before its anchor; null = no notification. */
   readonly alertMinutes: number | null;
+  /** A second alert (N17); null or absent = none. */
+  readonly alertMinutes2?: number | null;
+  /** All-day event (N17): its alerts count back from 09:00 of its day. */
+  readonly allDay?: boolean;
   /** Last confirm or edit. */
   readonly updatedAt: Date;
 }
@@ -57,16 +68,36 @@ export function isEvent(t: Pick<ReminderTask, 'startAt'>): boolean {
   return t.startAt !== null;
 }
 
-/** The time a notification points at: the start of an event, else the deadline. */
-export function reminderAnchor(t: Pick<ReminderTask, 'startAt' | 'dueAt'>): Date | null {
+/**
+ * The time a notification points at: the start of an event, else the deadline. An all-day event
+ * points at 09:00 of its first day (owner, 2026-11-16: a reasonable default, as Apple Calendar
+ * does; the student changes the alert itself if it does not suit).
+ */
+export function reminderAnchor(t: Pick<ReminderTask, 'startAt' | 'dueAt' | 'allDay'>): Date | null {
+  if (t.allDay && t.startAt) return new Date(t.startAt.getTime() + ALL_DAY_ANCHOR_MS);
   return t.startAt ?? t.dueAt;
 }
 
-/** The one notification this item's own alert gives, or null (no time, or alert off). */
-export function reminderSlot(task: ReminderTask): PlannedReminder | null {
+/** An all-day event's alerts count back from 09:00 of its day (its start is 00:00). */
+export const ALL_DAY_ANCHOR_MS = 9 * 3_600_000;
+
+/** The notifications this item's own alerts give (first, then the second), in send order. */
+export function reminderSlots(task: ReminderTask): PlannedReminder[] {
   const anchor = reminderAnchor(task);
-  if (!anchor || task.alertMinutes === null) return null;
-  return { slot: 'alert', at: new Date(anchor.getTime() - task.alertMinutes * MINUTE), anchor };
+  if (!anchor) return [];
+  const out: PlannedReminder[] = [];
+  if (task.alertMinutes !== null) {
+    out.push({ slot: 'alert', at: new Date(anchor.getTime() - task.alertMinutes * MINUTE), anchor });
+  }
+  if (task.alertMinutes2 != null && task.alertMinutes2 !== task.alertMinutes) {
+    out.push({ slot: 'alert2', at: new Date(anchor.getTime() - task.alertMinutes2 * MINUTE), anchor });
+  }
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** The first notification of this item, or null (no time, or alert off). */
+export function reminderSlot(task: ReminderTask): PlannedReminder | null {
+  return reminderSlots(task)[0] ?? null;
 }
 
 /** Identifies a sent notification: a new time or a new alert gives a new key. */
@@ -85,10 +116,12 @@ export function dueReminder(
   now: Date,
   sent: ReadonlySet<string>,
 ): PlannedReminder | null {
-  const r = reminderSlot(task);
-  if (!r || r.at > now || r.anchor <= now) return null;
-  if (r.at < task.updatedAt) return null;
-  return sent.has(reminderKey(r)) ? null : r;
+  for (const r of reminderSlots(task)) {
+    if (r.at > now || r.anchor <= now) continue;
+    if (r.at < task.updatedAt) continue;
+    if (!sent.has(reminderKey(r))) return r;
+  }
+  return null;
 }
 
 /** `下午 3:00`, the way the owner's example reads (product text). */
@@ -134,6 +167,11 @@ export interface ReminderText {
 /** The notification: title = the task, body = when (computed at send time). */
 export function reminderText(task: ReminderTask, r: PlannedReminder, now: Date): ReminderText {
   const title = task.title.length > 40 ? `${task.title.slice(0, 39)}…` : task.title;
+  if (task.allDay && task.startAt) {
+    const parts = [`${dayWord(task.startAt, now)} 全天`];
+    if (task.location) parts.push(task.location.slice(0, 30));
+    return { title, body: parts.join(' · ') };
+  }
   const when = `${dayWord(r.anchor, now)} ${spokenTime(r.anchor)}`;
   const left = `还有 ${timeLeft(r.anchor.getTime() - now.getTime())}`;
   const parts = isEvent(task) ? [`${when} 开始`, left] : [`${when} 截止`, left];

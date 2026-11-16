@@ -66,12 +66,11 @@ describe('goals and appointments', () => {
       ),
     );
     const reply = await ask(a, '明天下午2点到2点半 coffee chat');
-    expect(reply.text).toContain('时间 11月10日 周二 14:00–14:30');
-    expect(reply.proposal.fields).toMatchObject({
+    expect(reply.text).toContain('日程「coffee chat」11月10日 周二 14:00–14:30');
+    expect(reply.items.added[0].snap).toMatchObject({
       startAt: '2026-11-10T06:00:00.000Z',
       dueAt: '2026-11-10T06:30:00.000Z',
     });
-    expect((await req(a, 'POST', `/api/proposals/${reply.proposal.id}/confirm`, {})).statusCode).toBe(200);
     const day = (await req(a, 'GET', '/api/calendar?month=2026-11')).json().days['2026-11-10'];
     expect(day).toEqual([
       expect.objectContaining({ title: 'coffee chat', startAt: '2026-11-10T06:00:00.000Z', goalId: null }),

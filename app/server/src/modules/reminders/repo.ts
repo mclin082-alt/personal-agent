@@ -11,7 +11,16 @@ export type SubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type ReminderRow = typeof reminders.$inferSelect;
 export type ReminderTaskRow = Pick<
   typeof tasks.$inferSelect,
-  'id' | 'title' | 'startAt' | 'dueAt' | 'location' | 'alertMinutes' | 'updatedAt' | 'state'
+  | 'id'
+  | 'title'
+  | 'startAt'
+  | 'dueAt'
+  | 'location'
+  | 'alertMinutes'
+  | 'alertMinutes2'
+  | 'allDay'
+  | 'updatedAt'
+  | 'state'
 >;
 
 export async function getSettings(scope: UserScope, tx: Tx): Promise<ReminderSettings> {
@@ -91,6 +100,8 @@ export async function tasksByIds(
       dueAt: tasks.dueAt,
       location: tasks.location,
       alertMinutes: tasks.alertMinutes,
+      alertMinutes2: tasks.alertMinutes2,
+      allDay: tasks.allDay,
       updatedAt: tasks.updatedAt,
       state: tasks.state,
     })

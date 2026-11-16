@@ -1,5 +1,5 @@
 import type { TaskFields } from '@pa/domain';
-import { and, desc, eq, gte, inArray, isNotNull, lt, notInArray } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, or } from 'drizzle-orm';
 import { taskEvents, taskProposals, tasks } from '../../db/schema.ts';
 import type { Tx } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
@@ -19,10 +19,12 @@ export function fieldsOf(t: TaskRow): TaskFields {
     location: t.location,
     requirements: t.requirements,
     alertMinutes: t.alertMinutes,
+    alertMinutes2: t.alertMinutes2,
+    allDay: t.allDay,
   };
 }
 
-/** Columns for these fields; an absent alert leaves the stored one as it is. */
+/** Columns for these fields; an absent alert, second alert or all-day flag leaves the stored one. */
 export function fieldColumns(f: TaskFields) {
   return {
     type: f.type,
@@ -32,6 +34,8 @@ export function fieldColumns(f: TaskFields) {
     location: f.location || null,
     requirements: f.requirements || null,
     ...(f.alertMinutes !== undefined ? { alertMinutes: f.alertMinutes } : {}),
+    ...(f.alertMinutes2 !== undefined ? { alertMinutes2: f.alertMinutes2 } : {}),
+    ...(f.allDay !== undefined ? { allDay: f.allDay } : {}),
   };
 }
 
@@ -72,6 +76,8 @@ export async function insertTask(
     sourceMessageId: string | null;
     goalId?: string | null;
     repeatLabel?: string | null;
+    repeatRule?: unknown;
+    seriesId?: string | null;
     now: Date;
   },
 ): Promise<TaskRow> {
@@ -85,6 +91,8 @@ export async function insertTask(
       sourceMessageId: v.sourceMessageId,
       goalId: v.goalId ?? null,
       repeatLabel: v.repeatLabel ?? null,
+      repeatRule: v.repeatRule ?? null,
+      seriesId: v.seriesId ?? null,
       createdAt: v.now,
       updatedAt: v.now,
     })
@@ -134,7 +142,17 @@ export async function setTaskAlert(
 export async function insertTaskEvent(
   scope: UserScope,
   tx: Tx,
-  v: { taskId: string; actor: 'user' | 'system'; event: string; from: string | null; to: string; at: Date },
+  v: {
+    taskId: string;
+    actor: 'user' | 'system';
+    event: string;
+    from: string | null;
+    to: string;
+    at: Date;
+    /** N17: the chat message the change came from; null = the form or the system. */
+    sourceMessageId?: string | null;
+    changes?: readonly string[] | null;
+  },
 ): Promise<void> {
   await tx.insert(taskEvents).values({
     userId: scope.userId,
@@ -143,8 +161,70 @@ export async function insertTaskEvent(
     event: v.event,
     fromState: v.from,
     toState: v.to,
+    sourceMessageId: v.sourceMessageId ?? null,
+    changes: v.changes ?? null,
     at: v.at,
   });
+}
+
+/** Tasks the given chat message created (N17: what 「撤销」 removes). */
+export async function createdByMessage(scope: UserScope, tx: Tx, messageId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ taskId: taskEvents.taskId })
+    .from(taskEvents)
+    .where(
+      and(
+        eq(taskEvents.userId, scope.userId),
+        eq(taskEvents.sourceMessageId, messageId),
+        isNull(taskEvents.fromState),
+      ),
+    );
+  return rows.map((r) => r.taskId);
+}
+
+/** Number of history rows per task: 1 = never edited, ticked or cancelled since it was made. */
+export async function eventCounts(
+  scope: UserScope,
+  tx: Tx,
+  taskIds: readonly string[],
+): Promise<Map<string, number>> {
+  if (taskIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ taskId: taskEvents.taskId, n: count() })
+    .from(taskEvents)
+    .where(and(eq(taskEvents.userId, scope.userId), inArray(taskEvents.taskId, [...taskIds])))
+    .groupBy(taskEvents.taskId);
+  return new Map(rows.map((r) => [r.taskId, Number(r.n)]));
+}
+
+export async function getTasks(scope: UserScope, tx: Tx, ids: readonly string[]): Promise<TaskRow[]> {
+  if (ids.length === 0) return [];
+  return tx
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.userId, scope.userId), inArray(tasks.id, [...ids])));
+}
+
+/**
+ * Items whose start or deadline falls in [start, end), except cancelled and archived ones: the
+ * days a reply shows (N17) and the overlap check.
+ */
+export async function touching(scope: UserScope, tx: Tx, start: Date, end: Date): Promise<TaskRow[]> {
+  return tx
+    .select()
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.userId, scope.userId),
+        or(
+          and(gte(tasks.startAt, start), lt(tasks.startAt, end)),
+          and(gte(tasks.dueAt, start), lt(tasks.dueAt, end)),
+        ),
+        notInArray(tasks.state, ['cancelled', 'archived']),
+      ),
+    )
+    .orderBy(tasks.startAt, tasks.dueAt)
+    .limit(1000);
 }
 
 export async function getProposal(

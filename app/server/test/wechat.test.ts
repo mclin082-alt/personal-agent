@@ -177,26 +177,27 @@ describe('wechat channel', () => {
     expect((await status(a)).state).toBe('none');
   });
 
-  it('a WeChat text becomes a proposal in the same conversation, and the reply goes back to WeChat', async () => {
+  it('a WeChat text becomes an item in the same conversation, and the reply goes back to WeChat', async () => {
     await connect(a);
     updates.push(batch('cur-1', inbound('m1')));
-    llm.push(extraction());
+    // Real clock here: a deadline far ahead, so the item is written (a past one is asked again).
+    llm.push(extraction({ due_at: '2099-11-06T23:59:00+08:00' }));
     expect(await receive(a)).toBe('continue');
     await stack.drain();
 
     const messages = await conversation(a);
     expect(messages.map((m) => m.direction)).toEqual(['in', 'out']);
     expect(messages[0]?.text).toBe('周五前交高数作业第三章');
-    expect(messages[1]?.proposal).toBeTruthy();
+    expect(messages[1]?.text).toContain('已添加 1 项');
     expect(await conversation(b)).toEqual([]);
 
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ token: TOKEN, to: WX_USER, context: 'ctx-m1' });
     expect(sent[0]?.text).toContain('高数作业第三章');
-    // The proposal is confirmed in the App, not by a WeChat reply.
+    // Written at once (ADR 0039); the reply lists it, and the App link is where to change it.
     expect(sent[0]?.text).toContain('https://app.example.test');
     const tasks = (await req(a, 'GET', '/api/tasks')).json() as { tasks: unknown[] };
-    expect(tasks.tasks).toEqual([]);
+    expect(tasks.tasks).toHaveLength(1);
 
     const [row] = (await rows(a)).rows;
     expect(row?.sync_cursor).toBe('cur-1');

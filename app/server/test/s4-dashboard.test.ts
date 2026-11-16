@@ -53,7 +53,10 @@ describe('S4 dashboard and calendar', () => {
     await add(a, '今晚交作业', '2026-11-04T15:59:00.000Z'); // today 23:59
     await add(a, '明早体检', '2026-11-04T16:30:00.000Z', 'attend'); // tomorrow 00:30
     await add(a, '下周答辩', '2026-11-12T06:00:00.000Z', 'attend');
-    await add(a, '取快递', null, 'collect');
+    // An item without a date can no longer be added (N17: the form needs a date); one from before stays.
+    await dbs.owner.db.execute(
+      sql`insert into tasks (user_id, type, title, state, dedupe_key) values (${a.id}, 'collect', '取快递', 'planned', 'legacy')`,
+    );
     const done = await add(a, '已交的报告', '2026-11-04T08:00:00.000Z');
     await req(a, 'POST', `/api/tasks/${done.id}/done`);
     const cancelled = await add(a, '取消的活动', '2026-11-04T09:00:00.000Z');
@@ -75,16 +78,10 @@ describe('S4 dashboard and calendar', () => {
     expect(titles(later.today)).toEqual(['明早体检']);
   });
 
-  it('shows proposals waiting for confirmation and reflects a confirm immediately', async () => {
+  it('an item from chat is in the dashboard at once (ADR 0039); an edit moves it', async () => {
     llm.push(extraction({ title: '高数作业', due_at: '2026-11-04T23:59:00+08:00' }));
     await req(a, 'POST', '/api/messages', { text: '高数作业今晚交' });
     await stack.drain();
-    const before = (await req(a, 'GET', '/api/dashboard')).json();
-    expect(before.pending).toMatchObject([
-      { title: '高数作业', needsInfo: false, dueAt: '2026-11-04T15:59:00.000Z' },
-    ]);
-    expect(before.today).toEqual([]);
-    await req(a, 'POST', `/api/proposals/${before.pending[0].proposalId}/confirm`, {});
     const after = (await req(a, 'GET', '/api/dashboard')).json();
     expect(after.pending).toEqual([]);
     expect(titles(after.today)).toEqual(['高数作业']);
@@ -118,7 +115,10 @@ describe('S4 dashboard and calendar', () => {
     await req(a, 'POST', `/api/tasks/${done.id}/done`);
     const gone = await add(a, '取消的', '2026-11-10T03:00:00.000Z');
     await req(a, 'POST', `/api/tasks/${gone.id}/cancel`);
-    await add(a, '没有日期', null);
+    const noDate = await req(a, 'POST', '/api/tasks', {
+      fields: { type: 'submit', title: '没有日期', dueAt: null, location: null, requirements: null },
+    });
+    expect(noDate.statusCode).toBe(400);
 
     const nov = (await req(a, 'GET', '/api/calendar?month=2026-11')).json();
     expect(nov.month).toBe('2026-11');
@@ -156,10 +156,11 @@ describe('S4 dashboard and calendar', () => {
     expect(conv.filter((m: { status: string }) => m.status === 'limited')).toHaveLength(1);
     await add(a, '手动添加', '2026-11-05T02:00:00.000Z');
     const d = (await req(a, 'GET', '/api/dashboard')).json();
-    expect(titles(d.upcoming)).toEqual(['手动添加']);
-    expect(d.pending).toHaveLength(1);
+    expect(titles(d.upcoming)).toEqual(['手动添加', '高数作业第三章']);
+    expect(d.pending).toHaveLength(0);
     expect(Object.keys((await req(a, 'GET', '/api/calendar?month=2026-11')).json().days)).toEqual([
       '2026-11-05',
+      '2026-11-06',
     ]);
   });
 });

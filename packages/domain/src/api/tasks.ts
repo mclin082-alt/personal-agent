@@ -3,6 +3,7 @@ import { artifactSummarySchema } from '../artifacts.ts';
 import { attachmentViewSchema } from '../attachments.ts';
 import { EVIDENCE_LEVELS, TASK_STATES } from '../task-state.ts';
 import { TASK_TYPES, taskFieldsSchema } from '../understanding.ts';
+import { repeatRuleSchema } from '../write-items.ts';
 
 /** HTTP shapes for S2: messages, proposals, tasks, usage (F02, F04–F06, F13). */
 
@@ -56,6 +57,8 @@ export const messageViewSchema = z.object({
   proposal: proposalViewSchema.nullable(),
   /** Outbound only: the document this reply presents (Libraries). */
   artifact: artifactSummarySchema.nullable(),
+  /** Outbound only: the items this reply wrote or changed (N17), read back from the saved rows. */
+  items: z.lazy(() => itemsReplyViewSchema).nullable(),
 });
 export type MessageView = z.infer<typeof messageViewSchema>;
 
@@ -90,6 +93,14 @@ export const taskViewSchema = z.object({
   repeat: z.string().nullable(),
   /** When to notify, minutes before the start or deadline (ADR 0035 round 2); null = off. */
   alertMinutes: z.number().int().nullable(),
+  /** A second alert (N17); null = none. */
+  alertMinutes2: z.number().int().nullable(),
+  /** Event: all day. Task: date only, due 23:59. */
+  allDay: z.boolean(),
+  /** The repeat rule this item was made from (N17); each occurrence is its own item. */
+  repeatRule: repeatRuleSchema.nullable(),
+  /** The chat message that added it; null = added by hand or from a goal. */
+  sourceMessageId: z.uuid().nullable(),
   state: z.enum(TASK_STATES),
   evidenceLevel: z.enum(EVIDENCE_LEVELS).nullable(),
   createdAt: z.iso.datetime(),
@@ -100,8 +111,50 @@ export type TaskView = z.infer<typeof taskViewSchema>;
 export const taskListResponseSchema = z.object({ tasks: z.array(taskViewSchema) });
 export type TaskListResponse = z.infer<typeof taskListResponseSchema>;
 
-export const createTaskRequestSchema = z.object({ fields: taskFieldsSchema });
+/** The form (N17): the same fields as the chat tool; a repeat makes one item per occurrence. */
+export const createTaskRequestSchema = z.object({
+  fields: taskFieldsSchema,
+  repeat: repeatRuleSchema.nullish(),
+});
 export const editTaskRequestSchema = z.object({ fields: taskFieldsSchema });
+
+/** An item as it was when a reply showed it (N17): kept so a later change can be struck through. */
+export const itemSnapSchema = z.object({
+  title: z.string(),
+  startAt: z.iso.datetime().nullable(),
+  dueAt: z.iso.datetime().nullable(),
+  allDay: z.boolean(),
+});
+export type ItemSnap = z.infer<typeof itemSnapSchema>;
+
+/**
+ * What one chat message wrote (N17), stored on the reply. The day views are drawn from the saved
+ * rows; the snapshots only say where an item was when the reply was written.
+ */
+export const itemReportSchema = z.object({
+  /** The student's message the items came from (撤销 removes what it added). */
+  messageId: z.uuid(),
+  added: z.array(z.object({ id: z.uuid(), snap: itemSnapSchema, overlaps: z.array(z.string()) })),
+  changed: z.array(
+    z.object({ id: z.uuid(), before: itemSnapSchema, after: itemSnapSchema, changes: z.array(z.string()) }),
+  ),
+  /** Other lines of the reply shown under the days: questions asked, notes. */
+  notes: z.array(z.string()).default([]),
+});
+export type ItemReport = z.infer<typeof itemReportSchema>;
+
+export const itemsReplyViewSchema = itemReportSchema.extend({
+  /** Live rows: the items above and the other items on the days they touch. */
+  tasks: z.array(taskViewSchema),
+  /** Items of this reply changed since by a later chat message: struck through, 「已改 ↓」. */
+  changedLater: z.array(z.uuid()),
+  /** Added items 「撤销」 still removes: open, not edited or ticked since. */
+  undoable: z.array(z.uuid()),
+});
+export type ItemsReplyView = z.infer<typeof itemsReplyViewSchema>;
+
+export const undoResponseSchema = z.object({ removed: z.number().int() });
+export type UndoResponse = z.infer<typeof undoResponseSchema>;
 
 export const usageResponseSchema = z.object({
   day: z.object({ used: z.number().int(), limit: z.number().int(), resetsAt: z.iso.datetime() }),

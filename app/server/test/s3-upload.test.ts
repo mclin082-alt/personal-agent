@@ -99,7 +99,7 @@ describe('S3 uploads', () => {
     expect(vision.calls[0]?.tools).toBeUndefined(); // files keep the notice-extraction path
     expect(vision.calls[0]?.user).toContain('帮我看看这个');
     expect(vision.calls[0]?.user).toContain('1 image(s) of the notice are attached');
-    expect((await lastReply(a)).proposal.fields.title).toBe('数据结构实验三');
+    expect((await lastReply(a)).items.added[0].snap.title).toBe('数据结构实验三');
     const usage = await dbs.owner.db.execute(sql`select model, images from llm_usage`);
     expect(usage.rows).toEqual([{ model: 'vision-model', images: 1 }]);
   });

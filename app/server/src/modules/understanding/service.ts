@@ -1,6 +1,5 @@
 import {
   ALWAYS_MEMORIES,
-  buildProposalDraft,
   type Extraction,
   extractionSchema,
   findTasksReply,
@@ -21,6 +20,8 @@ import {
   WEB_SEARCH_NO_RESULT_REPLY,
   WEB_SEARCH_UNAVAILABLE_REPLY,
   type WebAnswer,
+  type WriteItem,
+  type WriteItemsArgs,
   weatherReply,
   webAnswerSchema,
   webSearchCapReply,
@@ -63,13 +64,12 @@ import {
   GOAL_UNUSABLE_REPLY,
   limitReply,
   NOT_TASK_REPLY,
-  proposalReply,
   skippedPagesNote,
   UNAVAILABLE_REPLY,
 } from './replies.ts';
 import {
   chatToolsFor,
-  openCardLine,
+  itemNumberLine,
   parseToolsReplies,
   type RecentTurn,
   type ToolsOutcome,
@@ -79,13 +79,28 @@ import {
   WEB_ANSWER_SYSTEM_PROMPT,
   webAnswerUserPrompt,
 } from './tools.ts';
-import { applyWriteItems, type NumberedCard } from './write-items.ts';
+import { applyWriteItems, type NumberedItem } from './write-items.ts';
 
 /** Context for typed messages: the last few turns of the last two hours (goal questions and answers). */
 const RECENT_TURNS = 6;
 const RECENT_WINDOW_MS = 2 * 3_600_000;
-/** Cards still waiting for the student that the model sees and can change (chat round 2). */
-const OPEN_CARDS = 3;
+/** Saved items of the recent conversation the model sees, numbered, and can change (N17). */
+const LISTED_ITEMS = 20;
+
+/** An extraction (files, or the B17 fallback) as one new entry of `write_items`: one door. */
+function itemFromExtraction(x: Extraction): WriteItem {
+  return {
+    kind: x.kind,
+    type: x.type,
+    title: x.title,
+    due_at: x.due_at,
+    start_at: x.start_at,
+    location: x.location,
+    requirements: x.requirements,
+    confidence: x.confidence,
+    question: x.question,
+  };
+}
 
 export interface UnderstandingOptions {
   readonly appDb: AppDb;
@@ -134,7 +149,8 @@ export type ProcessOutcome =
   | 'failed'
   | 'not_task'
   | 'answer'
-  | 'proposal'
+  /** Items were saved or changed (N17). */
+  | 'written'
   /** A document was written and saved to the Libraries tab. */
   | 'document'
   /** Handed to the agent runtime, which replies and finishes the message when its run ends. */
@@ -230,31 +246,34 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       },
     );
 
-  /** Waiting cards of the last two hours, newest first, numbered 1.. as the model sees them. */
-  const numberedCards = async (scope: UserScope, at: Date): Promise<NumberedCard[]> =>
-    (await opts.tasks.openCards(scope, new Date(at.getTime() - RECENT_WINDOW_MS), OPEN_CARDS))
-      .filter((c) => c.createdAt.getTime() <= at.getTime())
-      .map((c, i) => ({ n: i + 1, proposal: c.proposal }));
-
-  /** The message with its time and the last few turns, each inside its own block. */
-  const typedUserPrompt = async (
+  /**
+   * The message with its time, the last few turns and the items those turns saved, numbered
+   * (N17: an edit names the item by this number), each inside its own block.
+   */
+  const typedContext = async (
     scope: UserScope,
     messageId: string,
     text: string,
     at: Date,
-    cards: readonly NumberedCard[] = [],
-  ) => {
-    const recent: RecentTurn[] = (await inbox.conversation(scope, RECENT_TURNS + 1))
-      .filter(
-        (m) => m.id !== messageId && m.text && at.getTime() - Date.parse(m.createdAt) < RECENT_WINDOW_MS,
-      )
+  ): Promise<{ user: string; items: NumberedItem[] }> => {
+    const turns = (await inbox.conversation(scope, RECENT_TURNS + 1))
+      .filter((m) => m.id !== messageId && at.getTime() - Date.parse(m.createdAt) < RECENT_WINDOW_MS)
       .filter((m) => Date.parse(m.createdAt) <= at.getTime())
-      .slice(-RECENT_TURNS)
+      .slice(-RECENT_TURNS);
+    const recent: RecentTurn[] = turns
+      .filter((m) => m.text)
       .map((m) => ({ from: m.direction === 'in' ? 'student' : 'assistant', text: m.text }));
-    const openCards = cards.map((c) =>
-      openCardLine(c.n, c.proposal.fields, c.proposal.question, (d) => shanghaiIso(d)),
+    const ids = [
+      ...new Set(
+        turns.flatMap((m) => (m.items ? [...m.items.added, ...m.items.changed].map((x) => x.id) : [])),
+      ),
+    ];
+    const open = (await opts.tasks.byIds(scope, ids)).filter((t) =>
+      ['planned', 'in_progress', 'follow_up'].includes(t.state),
     );
-    return toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent, openCards });
+    const items = open.slice(-LISTED_ITEMS).map((task, i) => ({ n: i + 1, task }));
+    const lines = items.map((x) => itemNumberLine(x.n, x.task, (d) => shanghaiIso(d)));
+    return { user: toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent, items: lines }), items };
   };
 
   /** Typed messages: the model may call a tool (docs/design/agent/tools.md). */
@@ -262,9 +281,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     scope: UserScope,
     llm: LlmClient,
     messageId: string,
-    text: string,
-    at: Date,
-    cards: readonly NumberedCard[],
+    user: string,
   ) => {
     const luckin = opts.luckin?.enabledFor(scope) ?? false;
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
@@ -281,7 +298,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       scope,
       llm,
       messageId,
-      { system, user: await typedUserPrompt(scope, messageId, text, at, cards), tools },
+      { system, user, tools },
       (res) => {
         const parsed = parseToolsReplies(res);
         if (parsed || res.toolCalls?.length !== 1 || res.toolCalls[0]?.name !== 'write_items') return parsed;
@@ -319,6 +336,30 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     return 'limited';
   }
 
+  /**
+   * The one write tool (ADR 0039): items with their time are saved at once, through the same door
+   * as the form; the reply shows the saved days. Replies; does not finish the message.
+   */
+  async function writeItems(
+    scope: UserScope,
+    messageId: string,
+    at: Date,
+    args: WriteItemsArgs,
+    items: readonly NumberedItem[],
+  ): Promise<ProcessOutcome> {
+    const r = await applyWriteItems(
+      { tasks: opts.tasks, inbox, reminders: opts.reminders ?? null },
+      scope,
+      args,
+      { messageId, messageTime: at, items },
+    );
+    if (!r.shown) {
+      await inbox.reply(scope, r.notTask ? NOT_TASK_REPLY : FAILED_REPLY, null);
+      return r.notTask ? 'not_task' : 'answer';
+    }
+    return r.written ? 'written' : 'answer';
+  }
+
   async function processTyped(
     scope: UserScope,
     llm: LlmClient,
@@ -328,8 +369,8 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   ): Promise<ProcessOutcome> {
     type Chosen = ToolsOutcome | { kind: 'extracted'; extraction: Extraction };
     let chosen: Chosen[] | Limited | null;
-    const cards = await numberedCards(scope, at);
-    const picked = await chooseTool(scope, llm, messageId, text, at, cards);
+    const context = await typedContext(scope, messageId, text, at);
+    const picked = await chooseTool(scope, llm, messageId, context.user);
     if (picked && 'kind' in picked && picked.kind === TASK_ARGS_UNUSABLE.kind) {
       const extraction = await extractTyped(scope, llm, messageId, text, at);
       chosen = extraction && !('limited' in extraction) ? [{ kind: 'extracted', extraction }] : extraction;
@@ -346,9 +387,9 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     // message is finished once at the end, unless a step already finished it (a limit).
     let outcome: ProcessOutcome = 'answer';
     for (const step of chosen) {
-      const r = await runStep(scope, llm, messageId, text, at, step, cards);
+      const r = await runStep(scope, llm, messageId, text, at, step, context.items);
       if (r === 'limited' || r === 'document') return r;
-      if (r === 'proposal' || outcome === 'answer') outcome = r;
+      if (r === 'written' || outcome === 'answer') outcome = r;
     }
     await inbox.finish(scope, messageId, 'processed');
     return outcome;
@@ -362,7 +403,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     text: string,
     at: Date,
     chosen: ToolsOutcome | { kind: 'extracted'; extraction: Extraction },
-    cards: readonly NumberedCard[],
+    items: readonly NumberedItem[],
   ): Promise<ProcessOutcome> {
     const answer = async (reply: string): Promise<ProcessOutcome> => {
       await inbox.reply(scope, reply, null);
@@ -371,17 +412,8 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     switch (chosen.kind) {
       case 'words':
         return answer(chosen.text);
-      case 'write_items': {
-        // The one write tool (ADR 0035 round 2): new items as a card, asked-for edits applied.
-        const r = await applyWriteItems(
-          { tasks: opts.tasks, inbox, reminders: opts.reminders ?? null },
-          scope,
-          chosen.args,
-          { messageId, messageTime: at, cardShown: false, cards },
-        );
-        if (!r.shown) return answer(r.notTask ? NOT_TASK_REPLY : FAILED_REPLY);
-        return r.card ? 'proposal' : 'answer';
-      }
+      case 'write_items':
+        return writeItems(scope, messageId, at, chosen.args, items);
       case 'find_my_tasks':
         // Read-only, the student's own tasks; the text comes from our data, not from the model.
         return answer(findTasksReply(chosen.args, await opts.tasks.list(scope, true), now()));
@@ -474,11 +506,8 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         return answer(goalProposalReply(plan));
       }
       case 'extracted': {
-        const draft = buildProposalDraft(chosen.extraction, at);
-        if (draft.kind === 'not_task') return answer(NOT_TASK_REPLY);
-        const proposal = await opts.tasks.createProposal(scope, { messageId, draft, supersedes: null });
-        await inbox.reply(scope, proposalReply(proposal), proposal.id);
-        return 'proposal';
+        if (!chosen.extraction.is_task) return answer(NOT_TASK_REPLY);
+        return writeItems(scope, messageId, at, { items: [itemFromExtraction(chosen.extraction)] }, items);
       }
     }
   }
@@ -540,7 +569,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         // The run replies and finishes the message itself; here we only start it.
         await opts.agent.startForMessage(scope, {
           messageId,
-          input: await typedUserPrompt(scope, messageId, message.text, message.createdAt),
+          input: (await typedContext(scope, messageId, message.text, message.createdAt)).user,
         });
         return 'agent';
       }
@@ -555,20 +584,22 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       await inbox.finish(scope, messageId, 'failed');
       return 'failed';
     }
-    const draft = buildProposalDraft(extraction, message.createdAt);
-    if (draft.kind === 'not_task') {
+    if (!extraction.is_task) {
       await inbox.reply(scope, NOT_TASK_REPLY + note, null);
       await inbox.finish(scope, messageId, 'processed');
       return 'not_task';
     }
-    const proposal = await opts.tasks.createProposal(scope, {
+    // A notice in a file goes through the same door as typed items (ADR 0039).
+    const outcome = await writeItems(
+      scope,
       messageId,
-      draft,
-      supersedes: question && extraction.answers_previous ? question.proposalId : null,
-    });
-    await inbox.reply(scope, proposalReply(proposal) + note, proposal.id);
+      message.createdAt,
+      { items: [itemFromExtraction(extraction)] },
+      [],
+    );
+    if (note) await inbox.reply(scope, note.trim(), null);
     await inbox.finish(scope, messageId, 'processed');
-    return 'proposal';
+    return outcome;
   }
 
   return {

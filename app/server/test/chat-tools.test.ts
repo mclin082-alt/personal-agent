@@ -6,7 +6,7 @@ import { openTestDatabases, resetUserData, type TestDatabases } from './db.ts';
 import { extraction, fakeLlm, newItem, rawToolCall, toolCall } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 
-/** Typed messages: the model picks a tool; data changes still need a confirmed card (chat-input design). */
+/** Typed messages: the model picks a tool; items with their time are written at once (ADR 0039). */
 describe('chat tools', () => {
   let dbs: TestDatabases;
   let llm: ReturnType<typeof fakeLlm>;
@@ -123,13 +123,12 @@ describe('chat tools', () => {
     expect((await ask(a, '火星天气')).text).toContain('没找到这个城市');
   });
 
-  it('write_items from a typed request makes a card; the task exists only after confirm', async () => {
+  it('write_items from a typed request writes the item at once; no card', async () => {
     llm.push(toolCall('write_items', newItem({ ...extraction({ title: '实验报告' }), is_task: undefined })));
     const reply = await ask(a, '明天下午三点前交实验报告');
-    expect(reply.proposal).toMatchObject({ status: 'pending', fields: { title: '实验报告' } });
-    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toEqual([]);
-    await req(a, 'POST', `/api/proposals/${reply.proposal.id}/confirm`, {});
-    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toHaveLength(1);
+    expect(reply.proposal).toBeNull();
+    expect(reply.items.added).toMatchObject([{ snap: { title: '实验报告' } }]);
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toMatchObject([{ title: '实验报告' }]);
   });
 
   it('an unknown tool is refused: retried once, then a failure reply, nothing changes', async () => {
@@ -144,7 +143,7 @@ describe('chat tools', () => {
     const reply = await ask(a, '后天上午 10 点到 11 点和同学讨论小组作业');
     expect(llm.calls).toHaveLength(2);
     expect(llm.calls[1]?.tools).toBeUndefined();
-    expect(reply.proposal).toMatchObject({ fields: { title: '小组讨论' } });
+    expect(reply.items.added).toMatchObject([{ snap: { title: '小组讨论' } }]);
   });
 
   it('unwraps arguments that are encoded twice or wrapped in one extra key', () => {
@@ -187,20 +186,20 @@ describe('chat tools', () => {
     expect(llm.calls[1]?.tools).toBeUndefined();
     expect(llm.calls[1]?.system).toContain('start_at');
     expect(llm.calls[1]?.user).toContain('明天下午2:00到3:00做开题报告');
-    expect(reply.proposal).toMatchObject({
-      status: 'pending',
-      fields: { title: '开题报告', startAt: '2026-11-05T06:00:00.000Z' },
-    });
+    expect(reply.items.added).toMatchObject([
+      { snap: { title: '开题报告', startAt: '2026-11-05T06:00:00.000Z' } },
+    ]);
   });
 
-  it('broken arguments that can be repaired make a card in one call (B17)', async () => {
+  it('broken arguments that can be repaired are used in one call (B17); a missing deadline is asked', async () => {
     llm.push(rawToolCall('write_items', `{'type': 'submit', 'title': '奖学金申请表', 'due_at': None,}`));
     const reply = await ask(a, '【学院通知】请于本周五 17:00 前把奖学金申请表交到学院 302 办公室');
     expect(llm.calls).toHaveLength(1);
-    expect(reply.proposal).toMatchObject({ fields: { title: '奖学金申请表' } });
+    expect(reply.text).toBe('「奖学金申请表」截止时间是什么时候？');
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toEqual([]);
   });
 
-  it('a new question sent while a card waits for an answer is answered as chat, not "no task"', async () => {
+  it('a new question sent while a time question is open is answered as chat, not "no task"', async () => {
     llm.push(
       toolCall(
         'write_items',
@@ -210,13 +209,68 @@ describe('chat tools', () => {
         }),
       ),
     );
-    const card = await ask(a, '高数作业记得交');
-    expect(card.proposal).toMatchObject({ needsInfo: true });
+    const asked = await ask(a, '高数作业记得交');
+    expect(asked.text).toBe('「高数作业第三章」截止时间是什么时候？');
     llm.push('我可以把通知变成任务。');
     const reply = await ask(a, '你能做什么');
     expect(reply.text).toBe('我可以把通知变成任务。');
-    // One model call, which saw the waiting card; the card is unchanged.
+    // One model call, which saw the question in the conversation; nothing was saved.
     expect(llm.calls).toHaveLength(2);
-    expect(llm.calls[1]?.user).toContain('<open_cards>');
+    expect(llm.calls[1]?.user).toContain('截止时间是什么时候？');
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toEqual([]);
+  });
+
+  it('N17: the model sees the items it saved, numbered, and edits one by its number', async () => {
+    llm.push(
+      toolCall('write_items', {
+        items: [
+          { title: '健身', kind: 'event', start_at: '2026-11-05T10:00:00+08:00' },
+          { title: '开组会', kind: 'event', start_at: '2026-11-06T14:00:00+08:00' },
+        ],
+      }),
+      toolCall('write_items', { items: [{ item: 2, start_at: '2026-11-06T15:00:00+08:00' }] }),
+    );
+    await ask(a, '明早十点健身，周五两点开组会');
+    const reply = await ask(a, '组会改到三点');
+    expect(llm.calls[1]?.user).toContain('<items_in_conversation>\n[1] event | title 健身');
+    expect(llm.calls[1]?.user).toContain('[2] event | title 开组会 | start 2026-11-06T14:00:00+08:00');
+    expect(reply.text).toBe('已修改「开组会」：开始：11月6日 14:00 → 11月6日 15:00。');
+    expect(reply.items.changed).toHaveLength(1);
+    const first = (await req(a, 'GET', '/api/conversation')).json().messages[1];
+    expect(first.items.changedLater).toEqual([reply.items.changed[0].id]);
+    // Edited since: 撤销 under the first reply leaves it.
+    expect(first.items.undoable).toHaveLength(1);
+  });
+
+  it('N17: a repeat needs an end date; with one, each occurrence is its own item', async () => {
+    llm.push(
+      toolCall('write_items', {
+        items: [
+          { title: '晨跑', kind: 'event', start_at: '2026-11-05T07:00:00+08:00', repeat: { freq: 'daily' } },
+        ],
+      }),
+    );
+    expect((await ask(a, '每天早上七点晨跑')).text).toBe('「晨跑」要重复到哪天为止？');
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toEqual([]);
+    // The form: from Monday 11-09, weekly on Monday and Wednesday up to 11-18: four items.
+    const r = await req(a, 'POST', '/api/tasks', {
+      fields: {
+        type: 'attend',
+        title: '组会',
+        startAt: '2026-11-09T14:00:00+08:00',
+        dueAt: '2026-11-09T15:00:00+08:00',
+        location: null,
+        requirements: null,
+      },
+      repeat: { freq: 'weekly', weekdays: [1, 3], until: '2026-11-18' },
+    });
+    expect(r.statusCode).toBe(201);
+    expect(r.json().tasks.map((t: { startAt: string }) => t.startAt)).toEqual([
+      '2026-11-09T06:00:00.000Z',
+      '2026-11-11T06:00:00.000Z',
+      '2026-11-16T06:00:00.000Z',
+      '2026-11-18T06:00:00.000Z',
+    ]);
+    expect(r.json().repeatRule).toEqual({ freq: 'weekly', weekdays: [1, 3], until: '2026-11-18' });
   });
 });

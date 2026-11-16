@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -152,6 +153,8 @@ export const messages = pgTable(
     proposalId: uuid('proposal_id'),
     /** Outbound only: the artifact (Libraries document) this reply presents. */
     artifactId: uuid('artifact_id'),
+    /** Outbound only: what the student's message wrote or changed (N17, domain itemReportSchema). */
+    items: jsonb('items'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -247,6 +250,14 @@ export const tasks = pgTable(
     sourceMessageId: uuid('source_message_id').references(() => messages.id, { onDelete: 'set null' }),
     /** When to notify, minutes before the start or deadline (ADR 0035 round 2); null = off. */
     alertMinutes: integer('alert_minutes'),
+    /** A second alert, minutes before (N17); null = none. */
+    alertMinutes2: integer('alert_minutes_2'),
+    /** Event: all day. Task: date only, due 23:59 (N17). */
+    allDay: boolean('all_day').notNull().default(false),
+    /** The repeat rule the item was made from (N17); each occurrence is its own row. */
+    repeatRule: jsonb('repeat_rule'),
+    /** Occurrences made by one repeat rule share this id. */
+    seriesId: uuid('series_id'),
     dedupeKey: text('dedupe_key').notNull(),
     open: text('open').generatedAlwaysAs(
       sql`case when state in ('planned', 'in_progress', 'follow_up') then 'open' else null end`,
@@ -308,9 +319,16 @@ export const taskEvents = pgTable(
     event: text('event').notNull(),
     fromState: text('from_state'),
     toState: text('to_state').notNull(),
+    /** Which hand (N17): the chat message the change came from; null = the form, or the system. */
+    sourceMessageId: uuid('source_message_id').references(() => messages.id, { onDelete: 'set null' }),
+    /** An edit's changes as product text, old → new. */
+    changes: jsonb('changes'),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index('task_events_task_idx').on(t.taskId, t.at)],
+  (t) => [
+    index('task_events_task_idx').on(t.taskId, t.at),
+    index('task_events_source_message_idx').on(t.sourceMessageId),
+  ],
 );
 
 /**
@@ -539,7 +557,7 @@ export const reminders = pgTable(
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
     slot: text('slot', {
-      enum: ['alert', 'event_before', 'deadline_eve', 'deadline_soon', 'custom'],
+      enum: ['alert', 'alert2', 'event_before', 'deadline_eve', 'deadline_soon', 'custom'],
     }).notNull(),
     /** The start or deadline it pointed at; a new time or a new alert gives a new row. */
     anchorAt: timestamp('anchor_at', { withTimezone: true }).notNull(),

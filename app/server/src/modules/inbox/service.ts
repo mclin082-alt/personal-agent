@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { type AttachmentView, type MessageView, normalizeMessageText } from '@pa/domain';
+import {
+  type AttachmentView,
+  type ItemReport,
+  itemReportSchema,
+  type MessageView,
+  normalizeMessageText,
+} from '@pa/domain';
 import { type AppDb, withUserScope } from '../../platform/db.ts';
 import type { JobSender } from '../../platform/jobs.ts';
 import type { UserScope } from '../../platform/scope.ts';
@@ -59,7 +65,14 @@ export interface Inbox {
    * Stores a reply. It goes out through the channel the student used last: a reply to a WeChat
    * message is also queued for delivery to WeChat (architecture §8). `artifactId` attaches a Libraries document the reply presents.
    */
-  reply(scope: UserScope, text: string, proposalId: string | null, artifactId?: string | null): Promise<void>;
+  reply(
+    scope: UserScope,
+    text: string,
+    proposalId: string | null,
+    artifactId?: string | null,
+    /** N17: what the student's message wrote; the web draws its days from the saved rows. */
+    items?: ItemReport | null,
+  ): Promise<void>;
   /** All attachments of a message with their bytes, in upload order (for understanding). */
   messageAttachments(scope: UserScope, messageId: string): Promise<StoredAttachment[]>;
   reprocess(scope: UserScope, messageId: string): Promise<boolean>;
@@ -112,6 +125,11 @@ export function createInbox(opts: {
         rows.filter((r) => r.direction === 'in').map((r) => r.id),
       ),
     );
+    const reports = rows.flatMap((r) => {
+      const p = r.items ? itemReportSchema.safeParse(r.items) : null;
+      return p?.success ? [{ id: r.id, report: p.data }] : [];
+    });
+    const items = await opts.tasks.replyItems(scope, reports);
     const artifactIds = rows.flatMap((r) => (r.artifactId ? [r.artifactId] : []));
     const docs =
       opts.artifacts && artifactIds.length ? await opts.artifacts.summaries(scope, artifactIds) : new Map();
@@ -124,6 +142,7 @@ export function createInbox(opts: {
       attachments: files.filter((f) => f.messageId === r.id).map(attachmentView),
       proposal: r.proposalId ? (proposals.get(r.proposalId) ?? null) : null,
       artifact: r.artifactId ? (docs.get(r.artifactId) ?? null) : null,
+      items: items.get(r.id) ?? null,
     }));
   }
 
@@ -225,7 +244,7 @@ export function createInbox(opts: {
       await withUserScope(db, scope, (tx) => repo.moveStatus(scope, tx, id, ['processing'], status));
     },
 
-    async reply(scope, text, proposalId, artifactId = null) {
+    async reply(scope, text, proposalId, artifactId = null, items = null) {
       const row = await withUserScope(db, scope, async (tx) => {
         const last = await repo.latestInbound(scope, tx);
         return repo.insertMessage(scope, tx, {
@@ -235,6 +254,7 @@ export function createInbox(opts: {
           status: null,
           proposalId,
           artifactId,
+          items,
           createdAt: now(),
         });
       });

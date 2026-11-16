@@ -97,6 +97,13 @@ export const taskFieldsSchema = z
      * an edit keeps the current value.
      */
     alertMinutes: alertMinutesSchema.nullable().optional(),
+    /** A second alert, minutes before (N17). Absent = none for a new item, unchanged for an edit. */
+    alertMinutes2: alertMinutesSchema.nullable().optional(),
+    /**
+     * N17. An event: all day (start 00:00, end 23:59 of its last day). A task: date only, due
+     * 23:59 (the 时间 switch off). Absent = false.
+     */
+    allDay: z.boolean().optional(),
   })
   .refine((f) => validTimeRange(f.startAt, f.dueAt), {
     message: 'startAt needs an end (dueAt) after it',

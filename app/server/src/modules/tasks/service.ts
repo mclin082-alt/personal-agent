@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import {
+  changeLines,
   DEFAULT_ALERT_MINUTES,
   dedupeKey,
   expandGoalPlan,
@@ -7,15 +9,24 @@ import {
   type GoalView,
   goalPlanSchema,
   goalProgress,
+  type ItemReport,
+  type ItemSnap,
+  type ItemsReplyView,
   initialStateOnConfirm,
   nextGoalTask,
-  type ProposalDraft,
+  normalizeTimes,
+  onDate,
+  overlapping,
   type ProposalView,
-  sameTaskFields,
+  type RepeatRule,
+  repeatDates,
+  repeatRuleSchema,
+  shanghaiDate,
   type TaskErrorCode,
   type TaskEvent,
   type TaskFields,
   type TaskView,
+  taskFieldsSchema,
   transition,
   withStart,
 } from '@pa/domain';
@@ -33,39 +44,71 @@ export type TaskResult<T> =
   | { readonly ok: false; readonly error: TaskErrorCode };
 const fail = (error: TaskErrorCode) => ({ ok: false, error }) as const;
 
-export interface NewProposal {
-  readonly messageId: string;
-  readonly draft: Extract<ProposalDraft, { kind: 'proposal' }>;
-  /** A question proposal this one answers; it is marked superseded. */
-  readonly supersedes: string | null;
-  /** Order within the message when one message holds several new items (chat round 2). */
-  readonly seq?: number;
+/** Which hand wrote (ADR 0039): the form, or the chat message the change came from. */
+export type ItemSource = { readonly kind: 'form' } | { readonly kind: 'chat'; readonly messageId: string };
+
+export interface NewItem {
+  readonly fields: TaskFields;
+  /** Each occurrence becomes its own item (N17). */
+  readonly repeat?: RepeatRule | null;
+  readonly source: ItemSource;
+  /**
+   * A new item with the key (type + title + date) of an open one: the chat updates that item
+   * (rule kept from F06); the form refuses, so a tap never overwrites another item.
+   */
+  readonly onDuplicate: 'update' | 'refuse';
 }
 
-/** A card still waiting for the student, with when it was made (chat round 2). */
-export interface OpenCard {
-  readonly proposal: ProposalView;
-  readonly createdAt: Date;
+export type SaveNewResult =
+  | {
+      readonly kind: 'added';
+      readonly tasks: readonly TaskView[];
+      /** Per added item, the titles of the events its time overlaps (never blocks, N17). */
+      readonly overlaps: readonly (readonly string[])[];
+    }
+  | {
+      readonly kind: 'updated';
+      readonly task: TaskView;
+      readonly before: TaskView;
+      readonly changes: string[];
+    }
+  | { readonly kind: 'unchanged'; readonly task: TaskView };
+
+export interface SaveEditResult {
+  readonly task: TaskView;
+  readonly before: TaskView;
+  readonly changes: readonly string[];
 }
 
 export interface Tasks {
-  /** Idempotent per message. Applies task-level dedup: an open task with the same key becomes the target. */
-  createProposal(scope: UserScope, p: NewProposal): Promise<ProposalView>;
+  /**
+   * The one door for a new item (ADR 0039): the form and the chat tool both call it, with the same
+   * field rules. Each new row gets a history row saying which hand wrote it.
+   */
+  saveNew(scope: UserScope, item: NewItem): Promise<TaskResult<SaveNewResult>>;
+  /** The one door for an edit; `fields` absent keys keep their value. Lists the changes, old → new. */
+  saveEdit(
+    scope: UserScope,
+    taskId: string,
+    fields: TaskFields,
+    source: ItemSource,
+  ): Promise<TaskResult<SaveEditResult>>;
+  /** 「撤销」: cancels what the message added, except items edited, ticked or cancelled since. */
+  undoMessage(scope: UserScope, messageId: string): Promise<TaskResult<{ removed: number }>>;
+  /** The day views of replies, read back from the saved rows (N17). Keyed by reply id. */
+  replyItems(
+    scope: UserScope,
+    replies: readonly { id: string; report: ItemReport }[],
+  ): Promise<Map<string, ItemsReplyView>>;
+  /** Items still open, by id (numbered for the model in a conversation, N17). */
+  byIds(scope: UserScope, ids: readonly string[]): Promise<TaskView[]>;
+  /** Cards made before N17 still work: confirm and reject. No new card is made for an item. */
   confirm(scope: UserScope, proposalId: string, edited?: TaskFields): Promise<TaskResult<TaskView>>;
   reject(scope: UserScope, proposalId: string): Promise<TaskResult<null>>;
   proposalViews(scope: UserScope, ids: readonly string[]): Promise<Map<string, ProposalView>>;
-  /** Cards still waiting for the student since `since`, newest first, at most `limit`. */
-  openCards(scope: UserScope, since: Date, limit: number): Promise<OpenCard[]>;
-  /**
-   * Changes a card still waiting for the student (chat round 2: "到十一点半" changes the card in
-   * place). The fields come from `planEdit`; a card that now has its time no longer asks.
-   */
-  editProposal(scope: UserScope, proposalId: string, fields: TaskFields): Promise<TaskResult<ProposalView>>;
-  /** For answers to a question: the proposal (and its message) still waiting on one. */
+  /** For answers to a question on a card made before N17. */
   openQuestion(scope: UserScope, since: Date): Promise<{ proposalId: string; messageId: string } | null>;
   list(scope: UserScope, openOnly: boolean): Promise<TaskView[]>;
-  createManual(scope: UserScope, fields: TaskFields): Promise<TaskResult<TaskView>>;
-  edit(scope: UserScope, taskId: string, fields: TaskFields): Promise<TaskResult<TaskView>>;
   /**
    * When to notify for this item (ADR 0035 round 2): an ordinary field, set from the task's
    * 提醒 row. Not a state change, so not through the state machine. Open tasks only.
@@ -101,6 +144,10 @@ export function taskView(t: repo.TaskRow): TaskView {
     goalId: t.goalId,
     repeat: t.repeatLabel,
     alertMinutes: t.alertMinutes,
+    alertMinutes2: t.alertMinutes2,
+    allDay: t.allDay,
+    repeatRule: t.repeatRule ? (repeatRuleSchema.safeParse(t.repeatRule).data ?? null) : null,
+    sourceMessageId: t.sourceMessageId,
     state: t.state,
     evidenceLevel: t.evidenceLevel,
     createdAt: t.createdAt.toISOString(),
@@ -152,7 +199,28 @@ function mergeUpdate(existing: TaskFields, incoming: TaskFields): TaskFields {
     requirements: incoming.requirements ?? existing.requirements,
     // Only a notice that says when to notify changes it.
     alertMinutes: incoming.alertMinutes !== undefined ? incoming.alertMinutes : existing.alertMinutes,
+    alertMinutes2: incoming.alertMinutes2 != null ? incoming.alertMinutes2 : (existing.alertMinutes2 ?? null),
+    allDay: incoming.dueAt ? (incoming.allDay ?? false) : (existing.allDay ?? false),
   };
+}
+
+/** Where an item was when a reply showed it (N17). */
+export function snapOf(t: Pick<TaskView, 'title' | 'startAt' | 'dueAt' | 'allDay'>): ItemSnap {
+  return { title: t.title, startAt: t.startAt, dueAt: t.dueAt, allDay: t.allDay };
+}
+
+/** The Shanghai days an item is drawn on: an event's start day, a task's deadline day. */
+export function daysOf(t: { startAt: string | null; dueAt: string | null }): string[] {
+  const at = t.startAt ?? t.dueAt;
+  return at ? [shanghaiDate(new Date(at))] : [];
+}
+
+/** Fields as the form and the tool both give them: times shaped, required time present (N17). */
+function checkFields(fields: TaskFields): TaskFields {
+  const f = normalizeTimes(fields);
+  const parsed = taskFieldsSchema.safeParse(f);
+  if (!parsed.success || (!f.dueAt && !f.startAt)) throw new Abort('invalid_request');
+  return parsed.data;
 }
 
 function isUniqueViolation(err: unknown, constraint: string): boolean {
@@ -239,67 +307,225 @@ export function createTasks(opts: {
     return updated;
   }
 
-  async function createTask(scope: UserScope, tx: Tx, fields: TaskFields, sourceMessageId: string | null) {
+  async function createTask(
+    scope: UserScope,
+    tx: Tx,
+    fields: TaskFields,
+    source: ItemSource,
+    extra: { repeatRule?: RepeatRule | null; seriesId?: string | null } = {},
+  ) {
     const initial = initialStateOnConfirm('user');
     if (!initial.ok) throw new Abort('invalid_transition');
     const at = now();
+    const messageId = source.kind === 'chat' ? source.messageId : null;
     const task = await repo.insertTask(scope, tx, {
-      fields: await withAlert(scope, tx, fields),
+      fields: { ...(await withAlert(scope, tx, fields)), alertMinutes2: fields.alertMinutes2 ?? null },
       state: initial.to,
       dedupeKey: dedupeKey(fields),
-      sourceMessageId,
+      sourceMessageId: messageId,
+      repeatRule: extra.repeatRule ?? null,
+      seriesId: extra.seriesId ?? null,
       now: at,
     });
     await repo.insertTaskEvent(scope, tx, {
       taskId: task.id,
       actor: 'user',
-      event: 'confirm',
+      event: 'create',
       from: null,
       to: initial.to,
+      sourceMessageId: messageId,
       at,
     });
     return task;
   }
 
+  /** An edit through the state machine, with which hand and what changed in the history row. */
+  async function editTask(
+    scope: UserScope,
+    tx: Tx,
+    task: repo.TaskRow,
+    incoming: TaskFields,
+    source: ItemSource,
+  ): Promise<SaveEditResult> {
+    const before = taskView(task);
+    const current = repo.fieldsOf(task);
+    const merged = checkFields({
+      ...incoming,
+      alertMinutes: incoming.alertMinutes !== undefined ? incoming.alertMinutes : current.alertMinutes,
+      alertMinutes2: incoming.alertMinutes2 !== undefined ? incoming.alertMinutes2 : current.alertMinutes2,
+      allDay: incoming.allDay !== undefined ? incoming.allDay : current.allDay,
+    });
+    const changes = changeLines(
+      { ...current, alertMinutes: current.alertMinutes ?? null },
+      { ...merged, alertMinutes: merged.alertMinutes ?? null },
+    );
+    if (changes.length === 0) return { task: before, before, changes };
+    const key = task.goalId ? goalTaskKey(task.goalId, merged) : dedupeKey(merged);
+    const other = await repo.findOpenTaskByKey(scope, tx, key);
+    if (other && other.id !== task.id) throw new Abort('duplicate_task');
+    const t = transition(task.state, 'edit', 'user');
+    if (!t.ok) throw new Abort('invalid_transition');
+    const at = now();
+    const updated = await repo.updateTask(scope, tx, task.id, {
+      ...repo.fieldColumns(merged),
+      dedupeKey: key,
+      state: t.to,
+      updatedAt: at,
+    });
+    await repo.insertTaskEvent(scope, tx, {
+      taskId: task.id,
+      actor: 'user',
+      event: 'edit',
+      from: task.state,
+      to: t.to,
+      sourceMessageId: source.kind === 'chat' ? source.messageId : null,
+      changes,
+      at,
+    });
+    return { task: taskView(updated), before, changes };
+  }
+
+  /** Events of the same day this item's time overlaps (open ones only). */
+  async function overlapsOf(scope: UserScope, tx: Tx, task: repo.TaskRow): Promise<string[]> {
+    const v = taskView(task);
+    const day = daysOf(v)[0];
+    if (!v.startAt || v.allDay || !day) return [];
+    const start = new Date(`${day}T00:00:00+08:00`);
+    const end = new Date(start.getTime() + 86_400_000);
+    const others = (await repo.touching(scope, tx, start, end)).filter((r) => r.open !== null).map(taskView);
+    return overlapping(v, others).map((o) => o.title);
+  }
+
   return {
-    async createProposal(scope, p) {
-      return withUserScope(db, scope, async (tx) => {
-        const seq = p.seq ?? 0;
-        const existing = await repo.getProposalByMessage(scope, tx, p.messageId, seq);
-        if (existing) return proposalView(existing);
-        const target = await repo.findOpenTaskByKey(scope, tx, dedupeKey(p.draft.fields));
-        let fields: TaskFields = p.draft.fields;
-        let status: repo.ProposalRow['status'] = 'pending';
-        if (target) {
-          const current = repo.fieldsOf(target);
-          fields = mergeUpdate(current, fields);
-          if (sameTaskFields(fields, current) && fields.alertMinutes === current.alertMinutes) {
-            status = 'duplicate';
+    async saveNew(scope, item) {
+      return run(scope, async (tx) => {
+        const fields = checkFields(item.fields);
+        const source = item.source;
+        if (!item.repeat) {
+          const same = await repo.findOpenTaskByKey(scope, tx, dedupeKey(fields));
+          if (same) {
+            if (item.onDuplicate === 'refuse') throw new Abort('duplicate_task');
+            const r = await editTask(scope, tx, same, mergeUpdate(repo.fieldsOf(same), fields), source);
+            return r.changes.length === 0
+              ? ({ kind: 'unchanged', task: r.task } as const)
+              : ({ kind: 'updated', task: r.task, before: r.before, changes: [...r.changes] } as const);
           }
-        } else {
-          // A new item shows on its card when it will notify (the student's default if not said).
-          fields = await withAlert(scope, tx, fields);
+          const task = await createTask(scope, tx, fields, source);
+          return {
+            kind: 'added',
+            tasks: [taskView(task)],
+            overlaps: [await overlapsOf(scope, tx, task)],
+          } as const;
         }
-        if (p.supersedes) {
-          const old = await repo.getProposal(scope, tx, p.supersedes, true);
-          if (old?.status === 'pending') {
-            await repo.setProposalStatus(scope, tx, old.id, { status: 'superseded', decidedAt: now() });
-          }
+        // Repeat (N17): each occurrence is its own item; an occurrence that would duplicate an
+        // open item is left out.
+        const anchor = fields.startAt ?? fields.dueAt;
+        if (!anchor) throw new Abort('invalid_request');
+        const first = shanghaiDate(new Date(anchor));
+        const dates = repeatDates(first, item.repeat);
+        if (!dates.ok) throw new Abort('invalid_request');
+        const seriesId = randomUUID();
+        const added: TaskView[] = [];
+        const overlaps: string[][] = [];
+        for (const date of dates.dates) {
+          const occ = onDate(fields, first, date);
+          if (await repo.findOpenTaskByKey(scope, tx, dedupeKey(occ))) continue;
+          const task = await createTask(scope, tx, occ, source, { repeatRule: item.repeat, seriesId });
+          added.push(taskView(task));
+          overlaps.push(await overlapsOf(scope, tx, task));
         }
-        const row = await repo.insertProposal(scope, tx, {
-          messageId: p.messageId,
-          seq,
-          extracted: fields,
-          fieldConfidence: p.draft.confidence,
-          needsInfo: p.draft.needsInfo ? 'yes' : 'no',
-          question: p.draft.question,
-          status,
-          targetTaskId: target?.id ?? null,
-          taskId: status === 'duplicate' ? (target?.id ?? null) : null,
-          createdAt: now(),
-        });
-        return proposalView(row);
+        if (added.length === 0) throw new Abort('duplicate_task');
+        return { kind: 'added', tasks: added, overlaps } as const;
       });
+    },
+
+    async saveEdit(scope, taskId, fields, source) {
+      return run(scope, async (tx) => {
+        const task = await repo.getTask(scope, tx, taskId, true);
+        if (!task) throw new Abort('not_found');
+        if (task.open === null) throw new Abort('invalid_transition');
+        return editTask(scope, tx, task, fields, source);
+      });
+    },
+
+    async undoMessage(scope, messageId) {
+      return run(scope, async (tx) => {
+        const ids = await repo.createdByMessage(scope, tx, messageId);
+        const counts = await repo.eventCounts(scope, tx, ids);
+        let removed = 0;
+        for (const id of ids) {
+          // Edited, ticked or cancelled since: the student's later word stands.
+          if ((counts.get(id) ?? 0) !== 1) continue;
+          const task = await repo.getTask(scope, tx, id, true);
+          if (!task || task.open === null) continue;
+          await applyTransition(scope, tx, task, 'cancel');
+          removed++;
+        }
+        return { removed };
+      });
+    },
+
+    async replyItems(scope, replies) {
+      if (replies.length === 0) return new Map();
+      return withUserScope(db, scope, async (tx) => {
+        const ids = [
+          ...new Set(replies.flatMap((r) => [...r.report.added, ...r.report.changed].map((x) => x.id))),
+        ];
+        const days = new Set<string>();
+        for (const r of replies) {
+          for (const a of r.report.added) for (const d of daysOf(a.snap)) days.add(d);
+          for (const c of r.report.changed) for (const d of daysOf(c.after)) days.add(d);
+        }
+        const sorted = [...days].sort();
+        const own = (await repo.getTasks(scope, tx, ids)).map(taskView);
+        const around =
+          sorted.length > 0
+            ? (
+                await repo.touching(
+                  scope,
+                  tx,
+                  new Date(`${sorted[0]}T00:00:00+08:00`),
+                  new Date(new Date(`${sorted.at(-1)}T00:00:00+08:00`).getTime() + 86_400_000),
+                )
+              ).map(taskView)
+            : [];
+        const counts = await repo.eventCounts(
+          scope,
+          tx,
+          replies.flatMap((r) => r.report.added.map((a) => a.id)),
+        );
+        const byId = new Map([...around, ...own].map((t) => [t.id, t]));
+        const out = new Map<string, ItemsReplyView>();
+        replies.forEach((r, i) => {
+          const mine = new Set([...r.report.added, ...r.report.changed].map((x) => x.id));
+          const myDays = new Set<string>([
+            ...r.report.added.flatMap((a) => daysOf(a.snap)),
+            ...r.report.changed.flatMap((c) => daysOf(c.after)),
+          ]);
+          const later = new Set(replies.slice(i + 1).flatMap((x) => x.report.changed.map((c) => c.id)));
+          const tasks = [...byId.values()].filter(
+            (t) => mine.has(t.id) || (t.state !== 'cancelled' && daysOf(t).some((d) => myDays.has(d))),
+          );
+          out.set(r.id, {
+            ...r.report,
+            tasks,
+            changedLater: [...mine].filter((id) => later.has(id)),
+            undoable: r.report.added
+              .map((a) => a.id)
+              .filter(
+                (id) =>
+                  counts.get(id) === 1 && ['planned', 'in_progress'].includes(byId.get(id)?.state ?? ''),
+              ),
+          });
+        });
+        return out;
+      });
+    },
+
+    async byIds(scope, ids) {
+      const rows = await withUserScope(db, scope, (tx) => repo.getTasks(scope, tx, ids));
+      const views = new Map(rows.map((r) => [r.id, taskView(r)]));
+      return ids.flatMap((id) => (views.has(id) ? [views.get(id) as TaskView] : []));
     },
 
     async confirm(scope, proposalId, edited) {
@@ -320,7 +546,7 @@ export function createTasks(opts: {
               ...repo.fieldColumns(fields),
               dedupeKey: dedupeKey(fields),
             })
-          : await createTask(scope, tx, fields, p.messageId);
+          : await createTask(scope, tx, fields, { kind: 'chat', messageId: p.messageId });
         await repo.setProposalStatus(scope, tx, p.id, {
           status: edited ? 'edited' : 'accepted',
           decidedAt: at,
@@ -345,37 +571,6 @@ export function createTasks(opts: {
       return new Map(rows.map((r) => [r.id, proposalView(r)]));
     },
 
-    async openCards(scope, since, limit) {
-      const rows = await withUserScope(db, scope, (tx) => repo.openCards(scope, tx, since, limit));
-      return rows.map((r) => ({ proposal: proposalView(r), createdAt: r.createdAt }));
-    },
-
-    async editProposal(scope, proposalId, fields) {
-      return run(scope, async (tx) => {
-        const p = await repo.getProposal(scope, tx, proposalId, true);
-        if (!p) throw new Abort('not_found');
-        if (p.status !== 'pending') throw new Abort('already_decided');
-        // What the student said is known: the card's fields count as sure, and a card with a
-        // title and a time no longer waits on a question.
-        const sure = (v: unknown) => (v ? 0.9 : 0);
-        const complete = !!fields.title && fields.title !== '待补充' && !!fields.dueAt;
-        // Stored like a new card: times as UTC ISO strings.
-        const iso = (v: string | null | undefined) => (v ? new Date(v).toISOString() : null);
-        const row = await repo.updateProposalFields(scope, tx, p.id, {
-          extracted: { ...fields, dueAt: iso(fields.dueAt), startAt: iso(fields.startAt) },
-          fieldConfidence: {
-            type: 0.9,
-            title: sure(fields.title),
-            due_at: sure(fields.dueAt),
-            location: sure(fields.location),
-          },
-          needsInfo: complete ? 'no' : 'yes',
-          question: complete ? null : p.question,
-        });
-        return proposalView(row);
-      });
-    },
-
     async openQuestion(scope, since) {
       const p = await withUserScope(db, scope, (tx) => repo.latestOpenQuestion(scope, tx, since));
       return p ? { proposalId: p.id, messageId: p.messageId } : null;
@@ -384,28 +579,6 @@ export function createTasks(opts: {
     async list(scope, openOnly) {
       const rows = await withUserScope(db, scope, (tx) => repo.listTasks(scope, tx, openOnly));
       return rows.map(taskView);
-    },
-
-    async createManual(scope, fields) {
-      return run(scope, async (tx) => {
-        if (await repo.findOpenTaskByKey(scope, tx, dedupeKey(fields))) throw new Abort('duplicate_task');
-        return taskView(await createTask(scope, tx, fields, null));
-      });
-    },
-
-    async edit(scope, taskId, fields) {
-      return run(scope, async (tx) => {
-        const task = await repo.getTask(scope, tx, taskId, true);
-        if (!task) throw new Abort('not_found');
-        const key = task.goalId ? goalTaskKey(task.goalId, fields) : dedupeKey(fields);
-        const other = await repo.findOpenTaskByKey(scope, tx, key);
-        if (other && other.id !== task.id) throw new Abort('duplicate_task');
-        const updated = await applyTransition(scope, tx, task, 'edit', {
-          ...repo.fieldColumns(fields),
-          dedupeKey: key,
-        });
-        return taskView(updated);
-      });
     },
 
     async setAlert(scope, taskId, alertMinutes) {

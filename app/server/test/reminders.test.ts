@@ -316,9 +316,9 @@ describe('reminders', () => {
     expect(moved).toContain(
       '已修改「高数考试」：开始：11月20日 09:00 → 11月20日 10:00；结束：11月20日 11:00 → 11月20日 12:00。',
     );
-    expect(moved).toContain('没有找到和「物理」有关的待办。');
+    expect(moved).toContain('没有找到和「物理」有关的事项。');
 
-    // RR-29: a new item with its own alert shows it on the card; nothing is saved before confirm.
+    // RR-29: a new item with its own alert is written at once and the reply shows the alert (N17).
     llm.push(
       toolCall('write_items', {
         items: [
@@ -335,7 +335,10 @@ describe('reminders', () => {
       }),
     );
     expect(await ask(a, '明天下午三点班会，提前一天提醒我')).toContain('提醒：提前 1 天');
-    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toHaveLength(1);
+    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toMatchObject([
+      { title: '高数考试' },
+      { title: '班会', alertMinutes: 1440 },
+    ]);
 
     // Without a device the reply says how to turn notifications on.
     llm.push(toolCall('write_items', { items: [], default_alert_off: true }));
@@ -373,7 +376,7 @@ describe('reminders', () => {
       ['手动测试', '今天 晚上 9:08 开始 · 还有 5 分钟'],
     ]);
 
-    // Step 2: 「15 分钟后开测试会议，开半小时」 at 21:05 → card shows 提前 10 分钟; confirm.
+    // Step 2: 「15 分钟后开测试会议，开半小时」 at 21:05 → written at once, reply shows 提前 10 分钟.
     at('2026-11-13T21:05:00');
     llm.push(
       toolCall('write_items', {
@@ -389,9 +392,8 @@ describe('reminders', () => {
         ],
       }),
     );
-    const card = (await ask('15 分钟后开测试会议，开半小时')).at(-1);
-    expect(card?.text).toContain('提醒：提前 10 分钟');
-    expect((await req(a, 'POST', `/api/proposals/${card?.proposal?.id}/confirm`, {})).statusCode).toBe(200);
+    const written = (await ask('15 分钟后开测试会议，开半小时')).at(-1);
+    expect(written?.text).toContain('提醒：提前 10 分钟');
 
     // Step 3: 「测试会议提前 12 分钟提醒我」 → reply old → new; notification at 21:08.
     at('2026-11-13T21:06:00');
@@ -416,5 +418,43 @@ describe('reminders', () => {
     expect((await req(a, 'PUT', '/api/reminders/settings', { defaultAlertMinutes: 10 })).json().rule).toBe(
       '新事项默认提前 10 分钟提醒',
     );
+  });
+
+  it('N17: an all-day event rings at 09:00 of its day; a second alert rings too, each once', async () => {
+    await req(a, 'POST', '/api/reminders/subscribe', sub('ipad'));
+    at('2026-11-19T20:00:00');
+    const allDay = await req(a, 'POST', '/api/tasks', {
+      fields: {
+        ...fields({ title: '四级报名', startAt: '2026-11-20T00:00:00', dueAt: '2026-11-20T23:59:00' }).fields,
+        allDay: true,
+        alertMinutes: 30,
+      },
+    });
+    expect(allDay.json()).toMatchObject({ allDay: true, alertMinutes: 30 });
+    const twice = await req(a, 'POST', '/api/tasks', {
+      fields: {
+        ...fields({ title: '交报告', dueAt: '2026-11-20T18:00:00' }).fields,
+        alertMinutes: 10,
+        alertMinutes2: 600,
+      },
+    });
+    expect(twice.json()).toMatchObject({ alertMinutes: 10, alertMinutes2: 600 });
+    for (const t of [
+      '2026-11-20T08:00:00',
+      '2026-11-20T08:29:00',
+      '2026-11-20T08:30:00',
+      '2026-11-20T08:31:00',
+    ]) {
+      at(t);
+      await tick();
+    }
+    at('2026-11-20T17:50:00');
+    await tick();
+    await tick();
+    expect(pushes.map((p) => [p.payload.title, p.payload.body])).toEqual([
+      ['交报告', '今天 晚上 6:00 截止 · 还有 10 小时'],
+      ['四级报名', '今天 全天'],
+      ['交报告', '今天 晚上 6:00 截止 · 还有 10 分钟'],
+    ]);
   });
 });

@@ -22,11 +22,12 @@ describe('chat regression (scripted model)', () => {
 
   for (const c of CASES) {
     it(c.name, async () => {
-      const llm = fakeLlm(c.turns.map((t) => t.scripted));
+      const said = c.turns.filter((t) => !t.tap);
+      const llm = fakeLlm(said.map((t) => t.scripted ?? ''));
       const results = await playCase(dbs, c, llm.client);
       expect(results.flatMap((r) => r.problems.map((p) => `「${r.say}」: ${p}`))).toEqual([]);
-      // Every model call saw the cards still waiting, and the student's own words.
-      for (const [i, call] of llm.calls.entries()) expect(call.user).toContain(c.turns[i]?.say);
+      // Every model call saw the student's own words.
+      for (const [i, call] of llm.calls.entries()) expect(call.user).toContain(said[i]?.say);
     });
   }
 });

@@ -75,14 +75,32 @@ export function registerTaskRoutes(app: FastifyInstance, deps: TaskRouteDeps): v
   app.post('/tasks', auth, async (req, reply) => {
     const body = createTaskRequestSchema.safeParse(req.body);
     if (!body.success) return bad(reply);
-    return sendTaskResult(reply, await tasks.createManual(scopeOf(req), body.data.fields), 201);
+    // The form goes through the same door as the chat tool (ADR 0039); a duplicate is refused.
+    const r = await tasks.saveNew(scopeOf(req), {
+      fields: body.data.fields,
+      repeat: body.data.repeat ?? null,
+      source: { kind: 'form' },
+      onDuplicate: 'refuse',
+    });
+    if (!r.ok) return sendTaskResult(reply, r);
+    const added = r.value.kind === 'added' ? r.value.tasks : [r.value.task];
+    // The first item answers the old shape; `tasks` lists every occurrence of a repeat.
+    return reply.code(201).send({ ...added[0], tasks: added });
   });
 
   app.patch('/tasks/:id', auth, async (req, reply) => {
     const params = idParams.safeParse(req.params);
     const body = editTaskRequestSchema.safeParse(req.body);
     if (!params.success || !body.success) return bad(reply);
-    return sendTaskResult(reply, await tasks.edit(scopeOf(req), params.data.id, body.data.fields));
+    const r = await tasks.saveEdit(scopeOf(req), params.data.id, body.data.fields, { kind: 'form' });
+    return sendTaskResult(reply, r.ok ? { ok: true, value: r.value.task } : r);
+  });
+
+  // 「撤销」 under a reply (N17): the student's message whose added items are removed.
+  app.post('/messages/:id/undo', auth, async (req, reply) => {
+    const params = idParams.safeParse(req.params);
+    if (!params.success) return bad(reply);
+    return sendTaskResult(reply, await tasks.undoMessage(scopeOf(req), params.data.id));
   });
 
   app.post('/tasks/:id/cancel', auth, async (req, reply) => {

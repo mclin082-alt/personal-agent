@@ -122,3 +122,25 @@ describe('text', () => {
     expect(reminderRuleText({ defaultAlertMinutes: null })).toBe('新事项默认不提醒');
   });
 });
+
+describe('N17: second alert and all-day', () => {
+  it('two alerts are sent in time order, each once', () => {
+    const t2 = task({ dueAt: t('2026-11-20T18:00:00'), alertMinutes: 10, alertMinutes2: 1440 });
+    const first = dueReminder(t2, t('2026-11-19T18:05:00'), new Set());
+    expect(first?.slot).toBe('alert2');
+    const sent = new Set([reminderKey(must(first))]);
+    expect(dueReminder(t2, t('2026-11-19T18:06:00'), sent)).toBeNull();
+    expect(dueReminder(t2, t('2026-11-20T17:51:00'), sent)?.slot).toBe('alert');
+  });
+
+  it('an all-day event counts its alert back from 09:00 of its day (owner, 2026-11-16)', () => {
+    const e = task({
+      startAt: t('2026-11-20T00:00:00'),
+      dueAt: t('2026-11-20T23:59:00'),
+      allDay: true,
+      alertMinutes: 0,
+    });
+    expect(reminderSlot(e)?.at).toEqual(t('2026-11-20T09:00:00'));
+    expect(reminderText(e, must(reminderSlot(e)), t('2026-11-20T09:00:00')).body).toBe('今天 全天');
+  });
+});

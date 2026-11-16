@@ -193,30 +193,32 @@ describe('agent runtime', () => {
     expect(usage.day.used).toBe(1);
   });
 
-  it('shows a card and saves nothing until it is confirmed; a second card for the same message is refused', async () => {
+  it('writes items at once through the same door as the form; two calls in one turn both write (ADR 0039)', async () => {
     llm.push(
       toolCalls(
         { name: 'write_items', args: newItem(extraction({ title: '高数作业' })) },
         { name: 'write_items', args: newItem(extraction({ title: '英语演讲稿' })) },
       ),
-      '高数作业的任务卡在上面。英语演讲稿请单独再发一条。',
+      '',
     );
     const messages = await ask(a, '周五前交高数作业和英语演讲稿');
-    const cards = messages.filter((m) => m.direction === 'out' && m.proposal);
-    expect(cards).toHaveLength(1);
-    expect(cards[0]?.text).toContain('高数作业');
-    expect(messages.at(-1)?.text).toBe('高数作业的任务卡在上面。英语演讲稿请单独再发一条。');
-    expect((await req(a, 'GET', '/api/tasks')).json().tasks).toEqual([]);
+    const written = messages.filter((m) => m.direction === 'out');
+    expect(written.map((m) => m.text)).toEqual([
+      '已添加 1 项：\n· 待办「高数作业」截止 11月6日 周五 23:59，提醒：提前 10 分钟',
+      '已添加 1 项：\n· 待办「英语演讲稿」截止 11月6日 周五 23:59，提醒：提前 10 分钟',
+    ]);
+    const tasks = (await req(a, 'GET', '/api/tasks')).json().tasks;
+    expect(tasks.map((t: { title: string }) => t.title).sort()).toEqual(['英语演讲稿', '高数作业']);
     const results = (await events(a.id)).filter((e) => e.kind === 'tool_result');
-    expect(results.map((r) => r.status)).toEqual(['ok', 'error']);
-    expect(results[0]?.data).toEqual({ shown: true, card: true });
+    expect(results.map((r) => r.status)).toEqual(['ok', 'ok']);
+    expect(results[0]?.data).toEqual({ shown: true, written: true });
   });
 
-  it('adds no extra message when the model has nothing to say after a card', async () => {
+  it('adds no extra message when the model has nothing to say after writing', async () => {
     llm.push(toolCall('write_items', newItem(extraction())), '');
     const messages = await ask(a, '明天交高数作业');
     expect(messages.filter((m) => m.direction === 'out')).toHaveLength(1);
-    expect(messages.at(-1)?.proposal?.fields.title).toBe('高数作业第三章');
+    expect(messages.at(-1)?.text).toContain('高数作业第三章');
     expect(await runs(a.id)).toMatchObject([{ status: 'done', model_calls: 2 }]);
   });
 

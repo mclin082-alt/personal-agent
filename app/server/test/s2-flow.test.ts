@@ -9,7 +9,10 @@ import { openTestDatabases, resetUserData, type TestDatabases, testConfig } from
 import { extraction, fakeLlm, httpError, toolCall } from './fake-llm.ts';
 import { buildTestStack, registerUser, type TestUser } from './isolation/harness.ts';
 
-/** S2: text → understanding → proposal → confirm → task list, with metering and limits (F02, F04–F06, F13). */
+/**
+ * S2: text → understanding → item written at once → task list (ADR 0039, N17), with metering and
+ * limits (F02, F04–F06, F13).
+ */
 const NOTICE = '各位同学：高数第三章作业本周五 23:59 前交，纸质版交到讲台。';
 
 describe('S2 notice to task', () => {
@@ -27,6 +30,9 @@ describe('S2 notice to task', () => {
   const conversation = async (user: TestUser) =>
     (await req(user, 'GET', '/api/conversation')).json().messages;
   const lastReply = async (user: TestUser) => (await conversation(user)).at(-1);
+  /** Title of the first item a reply added (N17 item report). */
+  const addedTitle = (m: { items: { added: { snap: { title: string } }[] } | null }) =>
+    m.items?.added[0]?.snap.title;
   const taskList = async (user: TestUser, all = false) =>
     (await req(user, 'GET', `/api/tasks${all ? '?all=1' : ''}`)).json().tasks;
   const usageRows = async (userId: string) =>
@@ -63,7 +69,7 @@ describe('S2 notice to task', () => {
     await dbs.close();
   });
 
-  it('send → queued with ids only → proposal → confirm → task list (F02, F04, F05)', async () => {
+  it('send → queued with ids only → item written at once → task list (F02, F04, F05, ADR 0039)', async () => {
     llm.push(extraction());
     const res = await send(a, NOTICE);
     expect(res.statusCode).toBe(202);
@@ -72,7 +78,7 @@ describe('S2 notice to task', () => {
       { name: 'understanding-process', data: { userId: a.id, messageId: res.json().message.id } },
     ]);
     expect(JSON.stringify(stack.sent)).not.toContain('高数');
-    expect(await taskList(a)).toEqual([]); // nothing before confirmation
+    expect(await taskList(a)).toEqual([]); // nothing before the model ran
 
     await stack.drain();
     expect(llm.calls).toHaveLength(1);
@@ -84,28 +90,29 @@ describe('S2 notice to task', () => {
     expect(msgs.map((m: { direction: string }) => m.direction)).toEqual(['in', 'out']);
     expect(msgs[0].status).toBe('processed');
     const reply = msgs[1];
-    expect(reply.text).toContain('高数作业第三章');
-    expect(reply.text).toContain('11月6日 周五 23:59');
-    expect(reply.proposal).toMatchObject({
-      status: 'pending',
-      needsInfo: false,
-      fields: { type: 'submit', title: '高数作业第三章', dueAt: '2026-11-06T15:59:00.000Z' },
-    });
-    expect(await taskList(a)).toEqual([]); // still nothing: the student has not confirmed
-
-    const confirm = await req(a, 'POST', `/api/proposals/${reply.proposal.id}/confirm`, {});
-    expect(confirm.statusCode).toBe(200);
-    expect(confirm.json()).toMatchObject({ state: 'planned', title: '高数作业第三章' });
+    expect(reply.proposal).toBeNull();
+    expect(reply.text).toBe(
+      '已添加 1 项：\n· 待办「高数作业第三章」截止 11月6日 周五 23:59，提醒：提前 10 分钟',
+    );
+    // Written at once, no confirm card; the reply is read back from the saved row.
     const tasks = await taskList(a);
-    expect(tasks).toHaveLength(1);
-    const events = await dbs.owner.db.execute(sql`select actor, event, to_state from task_events`);
-    expect(events.rows).toEqual([{ actor: 'user', event: 'confirm', to_state: 'planned' }]);
-    expect((await lastReply(a)).proposal.status).toBe('accepted');
-
-    // Confirming twice changes nothing.
-    const again = await req(a, 'POST', `/api/proposals/${reply.proposal.id}/confirm`, {});
-    expect(again.statusCode).toBe(409);
-    expect(await taskList(a)).toHaveLength(1);
+    expect(tasks).toMatchObject([
+      { type: 'submit', title: '高数作业第三章', dueAt: '2026-11-06T15:59:00.000Z', state: 'planned' },
+    ]);
+    expect(reply.items).toMatchObject({
+      messageId: res.json().message.id,
+      added: [{ id: tasks[0].id, snap: { title: '高数作业第三章' }, overlaps: [] }],
+      undoable: [tasks[0].id],
+      changedLater: [],
+    });
+    expect(reply.items.tasks.map((t: { id: string }) => t.id)).toEqual([tasks[0].id]);
+    // History says which hand wrote it: the chat message, actor still the student.
+    const events = await dbs.owner.db.execute(
+      sql`select actor, event, to_state, source_message_id from task_events`,
+    );
+    expect(events.rows).toEqual([
+      { actor: 'user', event: 'create', to_state: 'planned', source_message_id: res.json().message.id },
+    ]);
 
     // Metering: one row, tokens and cost, no text (ADR 0014).
     const rows = await usageRows(a.id);
@@ -114,30 +121,40 @@ describe('S2 notice to task', () => {
     ]);
   });
 
-  it('confirm with edits, reject, and a double confirm in parallel creates one task', async () => {
+  it('撤销 removes what the message added, except items edited since; twice in parallel removes once', async () => {
     llm.push(
-      extraction(),
-      extraction({ title: '英语听力', type: 'attend', due_at: '2026-11-05T14:00:00+08:00' }),
+      toolCall('write_items', {
+        items: [
+          { title: '交实验报告', kind: 'task', due_at: '2026-11-06T23:59:00+08:00' },
+          { title: '组会', kind: 'event', start_at: '2026-11-05T14:00:00+08:00' },
+          { title: '健身', kind: 'event', start_at: '2026-11-05T10:00:00+08:00' },
+        ],
+      }),
     );
-    await send(a, NOTICE);
-    await send(a, '明天下午两点英语听力考试');
+    const m1 = (await send(a, '周五前交实验报告，明天两点组会，明早十点健身')).json().message.id;
     await stack.drain();
-    const proposals = (await conversation(a)).filter((m: { proposal: unknown }) => m.proposal);
-    const [first, second] = proposals.map((m: { proposal: { id: string } }) => m.proposal.id);
+    const tasks = await taskList(a);
+    expect(tasks).toHaveLength(3);
+    // The student edits one by hand: undo leaves it.
+    const meeting = tasks.find((t: { title: string }) => t.title === '组会');
+    const edited = await req(a, 'PATCH', `/api/tasks/${meeting.id}`, {
+      fields: { ...meeting, location: '会议室' },
+    });
+    expect(edited.statusCode).toBe(200);
+    expect((await lastReply(a)).items.undoable).toHaveLength(2);
 
-    const edited = { ...proposals[0].proposal.fields, location: '教学楼 A101' };
     const results = await Promise.all([
-      req(a, 'POST', `/api/proposals/${first}/confirm`, { fields: edited }),
-      req(a, 'POST', `/api/proposals/${first}/confirm`, { fields: edited }),
+      req(a, 'POST', `/api/messages/${m1}/undo`),
+      req(a, 'POST', `/api/messages/${m1}/undo`),
     ]);
-    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
-    expect(await taskList(a)).toMatchObject([{ location: '教学楼 A101' }]);
-    expect((await req(a, 'POST', `/api/proposals/${second}/reject`)).statusCode).toBe(204);
-    expect(await taskList(a)).toHaveLength(1);
-    const statuses = (await conversation(a)).flatMap((m: { proposal: { status: string } | null }) =>
-      m.proposal ? [m.proposal.status] : [],
+    expect(results.map((r) => r.json().removed).sort()).toEqual([0, 2]);
+    expect((await taskList(a)).map((t: { title: string }) => t.title)).toEqual(['组会']);
+    expect((await lastReply(a)).items.undoable).toEqual([]);
+    // The removal is a cancel through the state machine, by the student.
+    const events = await dbs.owner.db.execute<{ event: string }>(
+      sql`select event from task_events where event = 'cancel'`,
     );
-    expect(statuses).toEqual(['edited', 'rejected']);
+    expect(events.rows).toHaveLength(2);
   });
 
   it('message-level dedup: the same notice forwarded again makes no new message or model call (F06)', async () => {
@@ -158,45 +175,43 @@ describe('S2 notice to task', () => {
     expect((await send(b, NOTICE)).json().duplicate).toBe(false);
   });
 
-  it('task-level dedup: a re-worded notice of an open task is "duplicate" or an update, never a second task (F06)', async () => {
+  it('task-level dedup: a re-worded notice of an open task changes nothing or updates it, never a second task (F06)', async () => {
     llm.push(extraction());
     await send(a, NOTICE);
     await stack.drain();
-    const p1 = (await lastReply(a)).proposal;
-    await req(a, 'POST', `/api/proposals/${p1.id}/confirm`, {});
 
     // Same task, other words, nothing new.
     llm.push(extraction({ title: '高数作业 第三章！', requirements: null }));
     await send(a, '提醒：高数第三章作业周五交');
     await stack.drain();
     const dup = await lastReply(a);
-    expect(dup.proposal).toMatchObject({
-      status: 'duplicate',
-      targetTaskId: p1.id ? expect.any(String) : null,
-    });
-    expect(dup.text).toContain('已经在列表里');
+    expect(dup.items).toBeNull();
+    expect(dup.text).toBe('「高数作业第三章」已经在日历里了。');
 
-    // Same task, new place: an update proposal that keeps the old requirements.
+    // Same task, new place: written at once as an update that keeps the old requirements.
     llm.push(extraction({ location: '数学楼 201', requirements: null }));
     await send(a, '高数第三章作业改为交到数学楼 201');
     await stack.drain();
     const upd = await lastReply(a);
-    expect(upd.proposal).toMatchObject({
-      status: 'pending',
-      fields: { location: '数学楼 201', requirements: '纸质版交到讲台' },
-    });
-    expect(upd.text).toContain('更新');
-    await req(a, 'POST', `/api/proposals/${upd.proposal.id}/confirm`, {});
+    expect(upd.text).toBe('「高数作业第三章」已经在日历里，已更新：地点：无 → 数学楼 201。');
+    expect(upd.items.changed).toMatchObject([{ changes: ['地点：无 → 数学楼 201'] }]);
     const tasks = await taskList(a);
     expect(tasks).toHaveLength(1);
-    expect(tasks[0]).toMatchObject({ location: '数学楼 201', state: 'planned' });
-    const events = await dbs.owner.db.execute<{ event: string }>(
-      sql`select event from task_events order by at, event`,
+    expect(tasks[0]).toMatchObject({
+      location: '数学楼 201',
+      requirements: '纸质版交到讲台',
+      state: 'planned',
+    });
+    const events = await dbs.owner.db.execute<{ event: string; changes: string[] | null }>(
+      sql`select event, changes from task_events order by at, event`,
     );
-    expect(events.rows.map((r) => r.event).sort()).toEqual(['confirm', 'edit']);
+    expect(events.rows).toEqual([
+      { event: 'create', changes: null },
+      { event: 'edit', changes: ['地点：无 → 数学楼 201'] },
+    ]);
   });
 
-  it('low confidence asks a question; the answer changes the same card (F04, chat round 2)', async () => {
+  it('a missing deadline is asked and nothing is saved; the answer writes the item (F04, ADR 0039)', async () => {
     llm.push(
       extraction({
         due_at: null,
@@ -207,31 +222,21 @@ describe('S2 notice to task', () => {
     await send(a, '高数作业记得交');
     await stack.drain();
     const ask = await lastReply(a);
-    expect(ask.proposal).toMatchObject({
-      needsInfo: true,
-      question: '截止时间是什么时候？',
-      fields: { dueAt: null },
-    });
-    expect(ask.text).toContain('截止时间是什么时候？');
+    expect(ask.text).toBe('「高数作业第三章」截止时间是什么时候？');
+    expect(ask.items).toBeNull();
+    expect(await taskList(a)).toEqual([]);
 
-    // The model sees the waiting card, with its question, and changes it by its number.
-    llm.push(toolCall('write_items', { items: [{ card: 1, due_at: '2026-11-06T23:59:00+08:00' }] }));
+    // The model sees the question in the conversation and writes the item with its deadline.
+    llm.push(
+      toolCall('write_items', {
+        items: [{ title: '高数作业第三章', kind: 'task', due_at: '2026-11-06T23:59:00+08:00' }],
+      }),
+    );
     await send(a, '周五晚上 23:59');
     await stack.drain();
-    expect(llm.calls[1]?.user).toContain('<open_cards>\n[1] task | title 高数作业第三章');
-    expect(llm.calls[1]?.user).toContain('截止时间是什么时候？');
-    // One thing, one card: the card was changed in place, no second card.
-    const cards = (await conversation(a)).flatMap(
-      (m: { proposal: { status: string; needsInfo: boolean; fields: { dueAt: string } } | null }) =>
-        m.proposal ? [m.proposal] : [],
-    );
-    expect(cards).toHaveLength(1);
-    expect(cards[0]).toMatchObject({
-      status: 'pending',
-      needsInfo: false,
-      fields: { dueAt: '2026-11-06T15:59:00.000Z' },
-    });
-    expect((await lastReply(a)).text).toContain('已更新卡片「高数作业第三章」：截止：无 → 11月6日 23:59');
+    expect(llm.calls[1]?.user).toContain('assistant: 「高数作业第三章」截止时间是什么时候？');
+    expect(await taskList(a)).toMatchObject([{ title: '高数作业第三章', dueAt: '2026-11-06T15:59:00.000Z' }]);
+    expect(addedTitle(await lastReply(a))).toBe('高数作业第三章');
     // The answer counted as a model-processed message (ADR 0014).
     expect(new Set((await usageRows(a.id)).map((r) => r.message_id)).size).toBe(2);
   });
@@ -249,7 +254,7 @@ describe('S2 notice to task', () => {
     llm.push(toolCall('find_my_tasks', { kind: 'nope' }), extraction());
     await send(a, NOTICE);
     await stack.drain();
-    expect((await lastReply(a)).proposal.status).toBe('pending');
+    expect(addedTitle(await lastReply(a))).toBe('高数作业第三章');
 
     llm.push(httpError(), toolCall('find_my_tasks', { kind: 'maybe' }));
     const m2 = (await send(a, '另一条通知：周四下午班会')).json().message.id;
@@ -269,7 +274,7 @@ describe('S2 notice to task', () => {
     llm.push(extraction({ title: '班会', type: 'attend', due_at: '2026-11-05T16:00:00+08:00' }));
     expect((await req(a, 'POST', `/api/messages/${m2}/reprocess`)).statusCode).toBe(202);
     await stack.drain();
-    expect((await lastReply(a)).proposal.fields.title).toBe('班会');
+    expect(addedTitle(await lastReply(a))).toBe('班会');
     expect((await req(a, 'POST', `/api/messages/${m2}/reprocess`)).statusCode).toBe(409); // processed now
     const usage = (await req(a, 'GET', '/api/usage')).json();
     expect(usage.day.used).toBe(2); // two messages, however many calls
@@ -321,7 +326,7 @@ describe('S2 notice to task', () => {
       llm.push(extraction({ title: 'a3' }));
       await send(a, 'n3');
       await stack.drain();
-      expect((await lastReply(a)).proposal.fields.title).toBe('a3');
+      expect(addedTitle(await lastReply(a))).toBe('a3');
       expect((await req(a, 'GET', '/api/usage')).json().day.used).toBe(1);
 
       const report = await monthlyUsageReport(dbs.system.db, clock);
@@ -359,11 +364,17 @@ describe('S2 notice to task', () => {
       llm.push(extraction({ title: 'b1' }));
       await send(b, 'n1');
       await stack.drain();
-      expect((await lastReply(b)).proposal.fields.title).toBe('b1');
+      expect(addedTitle(await lastReply(b))).toBe('b1');
 
       // Capped: task list, manual task, edit, done and cancel keep working (no model call).
       const manual = await req(a, 'POST', '/api/tasks', {
-        fields: { type: 'collect', title: '取快递', dueAt: null, location: '菜鸟驿站', requirements: null },
+        fields: {
+          type: 'collect',
+          title: '取快递',
+          dueAt: '2026-11-04T10:00:00.000Z',
+          location: '菜鸟驿站',
+          requirements: null,
+        },
       });
       expect(manual.statusCode).toBe(201);
       const id = manual.json().id;
@@ -382,8 +393,9 @@ describe('S2 notice to task', () => {
         evidenceLevel: 'user_confirmed',
       });
       expect((await req(a, 'POST', `/api/tasks/${id}/cancel`)).statusCode).toBe(409); // terminal
-      expect(await taskList(a)).toEqual([]);
-      expect(await taskList(a, true)).toHaveLength(1);
+      // a1 and a2 were written at once from chat (ADR 0039); the manual one is done.
+      expect((await taskList(a)).map((t: { title: string }) => t.title).sort()).toEqual(['a1', 'a2']);
+      expect(await taskList(a, true)).toHaveLength(3);
       expect(llm.calls).toHaveLength(3);
 
       // After the daily reset the limited message can be reprocessed.
@@ -392,7 +404,7 @@ describe('S2 notice to task', () => {
       const limitedId = conv[2].id;
       expect((await req(a, 'POST', `/api/messages/${limitedId}/reprocess`)).statusCode).toBe(202);
       await stack.drain();
-      expect((await lastReply(a)).proposal.fields.title).toBe('a3');
+      expect(addedTitle(await lastReply(a))).toBe('a3');
 
       // Weekly cap (3) is now reached even though the day is fresh.
       await send(a, 'n4');
@@ -452,20 +464,15 @@ describe('S2 notice to task', () => {
   });
 
   describe('two-user isolation for S2 routes (F01)', () => {
-    it("B cannot see, confirm, reject or reprocess A's messages, or change A's tasks", async () => {
-      llm.push(extraction(), extraction({ title: '另一件事', due_at: '2026-11-07T12:00:00+08:00' }));
+    it("B cannot see, undo or reprocess A's messages, or change A's tasks", async () => {
+      llm.push(extraction());
       const m1 = (await send(a, NOTICE)).json().message.id;
-      await send(a, '另一件事周六中午前完成');
       await stack.drain();
-      const props = (await conversation(a)).filter((m: { proposal: unknown }) => m.proposal);
-      const p1 = props[0].proposal.id;
-      const p2 = props[1].proposal.id;
-      const task = (await req(a, 'POST', `/api/proposals/${p1}/confirm`, {})).json();
+      const [task] = await taskList(a);
 
       expect(await conversation(b)).toEqual([]);
       expect(await taskList(b, true)).toEqual([]);
-      expect((await req(b, 'POST', `/api/proposals/${p2}/confirm`, {})).statusCode).toBe(404);
-      expect((await req(b, 'POST', `/api/proposals/${p2}/reject`)).statusCode).toBe(404);
+      expect((await req(b, 'POST', `/api/messages/${m1}/undo`)).json()).toEqual({ removed: 0 });
       expect((await req(b, 'POST', `/api/messages/${m1}/reprocess`)).statusCode).toBe(409);
       expect(
         (await req(b, 'PATCH', `/api/tasks/${task.id}`, { fields: { ...task, title: 'hacked' } })).statusCode,
@@ -475,10 +482,7 @@ describe('S2 notice to task', () => {
       expect((await req(b, 'GET', '/api/usage')).json().day.used).toBe(0);
       // A's data is unchanged.
       expect(await taskList(a)).toMatchObject([{ id: task.id, title: '高数作业第三章', state: 'planned' }]);
-      expect(
-        (await conversation(a)).find((m: { proposal: { id: string } | null }) => m.proposal?.id === p2)
-          .proposal.status,
-      ).toBe('pending');
+      expect((await lastReply(a)).items.undoable).toEqual([task.id]);
     });
 
     it("a forged job payload for another user cannot reach A's message", async () => {

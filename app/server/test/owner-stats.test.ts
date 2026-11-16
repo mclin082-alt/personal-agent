@@ -38,11 +38,10 @@ describe('owner stats', () => {
   });
 
   it('counts sign-ups, activity, the message-to-task path and failures', async () => {
-    llm.push(extraction());
+    // Real clock here: a deadline far ahead, so the item is written (a past one is asked again).
+    llm.push(extraction({ due_at: '2099-11-06T23:59:00+08:00' }));
     expect((await req(a, 'POST', '/api/messages', { text: NOTICE })).statusCode).toBe(202);
     await stack.drain();
-    const reply = (await req(a, 'GET', '/api/conversation')).json().messages.at(-1);
-    expect((await req(a, 'POST', `/api/proposals/${reply.proposal.id}/confirm`, {})).statusCode).toBe(200);
     await dbs.owner.db.execute(
       sql`insert into llm_usage (user_id, model, status) values (${b.id}, 'test-model', 'error')`,
     );
@@ -53,7 +52,8 @@ describe('owner stats', () => {
     expect(s.accounts.byDay).toHaveLength(7);
     expect(s.accounts.byDay.at(-1)?.n).toBe(2);
     expect(s.active).toEqual({ today: 1, d7: 1 });
-    expect(s.funnel7d).toMatchObject({ messagesIn: 1, proposals: 1, confirmed: 1, tasksCreated: 1 });
+    // N17: the item is written at once, no card.
+    expect(s.funnel7d).toMatchObject({ messagesIn: 1, proposals: 0, confirmed: 0, tasksCreated: 1 });
     expect(s.failures7d).toMatchObject({ messagesFailed: 0, modelErrors: 1 });
     expect(s.cost.todayInputTokens).toBeGreaterThan(0);
     const alice = s.perAccount.find((r) => r.loginIdentifier === a.loginIdentifier);
@@ -62,6 +62,7 @@ describe('owner stats', () => {
 
     const text = formatOwnerStats(s, { now, budgetFen: 30_000, staleAfterSeconds: 180 });
     expect(text).toContain('!! 近 7 天失败');
+    expect(text).toContain('消息 1 → 新事项 1');
     expect(text).not.toContain('高数'); // counts only
   });
 

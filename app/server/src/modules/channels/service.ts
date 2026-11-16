@@ -286,12 +286,15 @@ export function createChannels(opts: ChannelsOptions): Channels {
       } catch {
         return false;
       }
-      // A proposal takes effect only when confirmed in the App (ADR 0031, PRD F05); a document is read there.
-      const pointer = message.proposalId
-        ? `\n\n打开 App 确认或修改：${opts.publicBaseUrl}`
-        : message.artifactId
-          ? `\n\n打开 App 查看文档：${opts.publicBaseUrl}`
-          : '';
+      // Items are written at once (ADR 0039): the App is where the student sees the day and changes
+      // or undoes them. A card from before N17 is still confirmed there; a document is read there.
+      const pointer = message.items
+        ? `\n\n打开 App 查看或修改：${opts.publicBaseUrl}`
+        : message.proposalId
+          ? `\n\n打开 App 确认或修改：${opts.publicBaseUrl}`
+          : message.artifactId
+            ? `\n\n打开 App 查看文档：${opts.publicBaseUrl}`
+            : '';
       const text = message.text + pointer;
       await client.sendText(cred, row.externalUserRef, context, text);
       return true;

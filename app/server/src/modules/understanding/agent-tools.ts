@@ -6,7 +6,6 @@ import {
   normalizeGoalPlan,
   shanghaiIso,
   shanghaiWindows,
-  statedDefault,
   TOOL_MEMORIES,
   type WebSearchResult,
   weatherReply,
@@ -106,8 +105,6 @@ const error = (output: string): ToolOutput => ({ status: 'error', output });
 const SHOWN = { shown: true };
 const CARD_SHOWN =
   'A card is now shown to the student, who confirms or edits it there. Do not repeat its content.';
-const ONE_CARD =
-  'A task card was already shown for this message, and a message can carry only one. Tell the student to send the other task as its own message.';
 const BAD_ARGS = 'The arguments do not match the tool schema.';
 
 /** Validates raw arguments with the same schemas the one-call chat uses. */
@@ -193,30 +190,23 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
     },
   });
 
-  // The one write tool (ADR 0035 round 2). New items end in a card; edits the student asked for
-  // in their own message are applied and listed old → new. 'propose': allowed only in a run the
-  // student started with a message; it never changes a task's state.
+  // The one write tool (ADR 0039): new items with their time are saved at once through the same
+  // door as the form; edits the student asked for in their own message are applied and listed
+  // old → new. 'propose': allowed only in a run the student started with a message; it never
+  // changes a task's state (no done, cancel or delete).
   const writeItems: AgentTool = {
     definition: definition('write_items'),
     risk: 'propose',
     async run(ctx, raw) {
       const p = parsed('write_items', raw);
       if (!p) return error(BAD_ARGS);
-      // One task card per message (task_proposals is unique per message, S2).
-      const cardShown = ctx.events.some(
-        (e) => e.kind === 'tool_result' && e.name === 'write_items' && e.data?.card === true,
-      );
-      const onlyNew = p.args.items.every((i) => !i.match) && statedDefault(p.args) === undefined;
-      if (cardShown && onlyNew) return error(ONE_CARD);
       const deps = { tasks: o.tasks, inbox: o.inbox, reminders: o.reminders ?? null };
       const r = await applyWriteItems(deps, ctx.scope, p.args, {
         messageId: ctx.messageId ?? null,
         messageTime: await messageTime(ctx),
-        cardShown,
-        maxNewCards: 1,
       });
-      if (!r.shown) return error(r.notTask ? 'This is not something the student has to do.' : ONE_CARD);
-      return ok(r.summary, { ...SHOWN, card: r.card });
+      if (!r.shown) return error('This is not something the student has to do.');
+      return ok(r.summary, { ...SHOWN, written: r.written });
     },
   };
 

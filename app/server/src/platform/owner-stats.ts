@@ -287,8 +287,11 @@ export function formatOwnerStats(
     ``,
     `== 使用（发过消息的账号）==`,
     `今天 ${s.active.today} 人，近 7 天 ${s.active.d7} 人`,
-    `近 7 天：消息 ${f.messagesIn} → 任务卡 ${f.proposals} → 确认 ${f.confirmed}（拒绝 ${f.rejected}，未处理 ${f.pending}）`,
-    `   新任务 ${f.tasksCreated}，标记完成 ${f.tasksCompleted}`,
+    // N17 (ADR 0039): items are written at once; cards remain only from before.
+    `近 7 天：消息 ${f.messagesIn} → 新事项 ${f.tasksCreated}，标记完成 ${f.tasksCompleted}`,
+    ...(f.proposals > 0
+      ? [`   旧任务卡 ${f.proposals} → 确认 ${f.confirmed}（拒绝 ${f.rejected}，未处理 ${f.pending}）`]
+      : []),
     ``,
     `== 提醒 ==`,
     `开了提醒的账号 ${s.reminders.studentsWithDevice}（设备 ${s.reminders.devices}）`,
