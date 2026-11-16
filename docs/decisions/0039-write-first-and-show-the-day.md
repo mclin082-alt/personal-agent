@@ -45,6 +45,8 @@ Date: 2026-11-16. Status: **Accepted** 2026-11-16 (owner judged the six mock-up 
 
 ## Answers (2026-11-16)
 
+The screens: [calendar-mockups](../design/features/calendar-mockups/README.md).
+
 The owner judged the design from the six mock-up screens and said to build. The proposals below were not objected to and stand; each is open to change.
 
 1. **Write-first for every new item**, one rule.

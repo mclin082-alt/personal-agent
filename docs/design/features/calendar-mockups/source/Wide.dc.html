@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>日历：平板和电脑的周视图</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+button{font-family:inherit}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+</style>
+</helmet>
+<div style="width: 1180px; height: 820px; box-sizing: border-box; background: #ffffff; color: #111827; display: flex; overflow: hidden">
+
+<nav style="width: 88px; flex: none; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; gap: 4px; padding: 16px 8px; box-sizing: border-box">
+<button style="border: 0; background: transparent; height: 48px; border-radius: 10px; font-size: 14px; color: #4b5563">对话</button>
+<button style="border: 0; background: #dbeafe; height: 48px; border-radius: 10px; font-size: 14px; font-weight: 700; color: #1e3a8a">待办</button>
+<button style="border: 0; background: transparent; height: 48px; border-radius: 10px; font-size: 14px; color: #4b5563">灵感</button>
+<button style="border: 0; background: transparent; height: 48px; border-radius: 10px; font-size: 14px; color: #4b5563">资料库</button>
+</nav>
+
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<header style="height: 64px; flex: none; padding: 0 20px; display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: baseline; gap: 8px">
+<span style="font-size: 26px; font-weight: 700">11月</span>
+<span style="font-size: 16px; color: #6b7280">2026</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<button style="border: 1px solid #d1d5db; background: #ffffff; color: #111827; font-size: 14px; border-radius: 10px; padding: 8px 14px">今天</button>
+<div style="display: flex; background: #f3f4f6; border-radius: 10px; padding: 3px">
+<button style="border: 0; background: transparent; color: #4b5563; font-size: 14px; padding: 6px 16px; border-radius: 8px">日</button>
+<button style="border: 0; background: #ffffff; color: #111827; font-size: 14px; font-weight: 600; padding: 6px 16px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.12)">周</button>
+<button style="border: 0; background: transparent; color: #4b5563; font-size: 14px; padding: 6px 16px; border-radius: 8px">月</button>
+</div>
+<button aria-label="添加" style="border: 0; width: 44px; height: 44px; border-radius: 22px; background: #2563eb; color: #ffffff; font-size: 26px; line-height: 1">+</button>
+</div>
+</header>
+
+<div style="height: 48px; flex: none; display: flex; border-bottom: 1px solid #e5e7eb">
+<span style="width: 56px; flex: none"></span>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+<div style="display: flex; align-items: center; justify-content: center; gap: 6px">
+<span style="font-size: 13px; color: #6b7280">周{{d.wd}}</span>
+<span style="width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; background: {{d.bg}}; color: {{d.fg}}">{{d.n}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="height: 32px; flex: none; display: flex; align-items: center; border-bottom: 1px solid #e5e7eb">
+<span style="width: 56px; flex: none; font-size: 12px; color: #6b7280; text-align: right; padding-right: 8px; box-sizing: border-box">全天</span>
+<div style="flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+<span style="font-size: 12px; background: #dbeafe; color: #1e3a8a; border-radius: 6px; padding: 3px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">四级报名（最后一天）</span>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; position: relative; overflow: hidden">
+<sc-for list="{{hours}}" as="h" hint-placeholder-count="12">
+<div style="position: absolute; left: 0; right: 0; top: {{h.top}}; height: 54px; display: flex">
+<span style="width: 56px; flex: none; font-size: 12px; color: #6b7280; text-align: right; padding-right: 8px; box-sizing: border-box; transform: translateY(-2px)">{{h.label}}</span>
+<span style="flex: 1; border-top: 1px solid #e5e7eb"></span>
+</div>
+</sc-for>
+<sc-for list="{{items}}" as="it" hint-placeholder-count="8">
+<button style="position: absolute; left: {{it.left}}; width: {{it.width}}; top: {{it.top}}; height: {{it.height}}; box-sizing: border-box; border: {{it.border}}; text-align: left; background: {{it.bg}}; color: {{it.fg}}; border-radius: 8px; padding: 4px 8px; font-size: 13px; font-weight: 600; overflow: hidden; display: flex; flex-direction: column; gap: 1px">
+<span>{{it.title}}</span>
+<span style="font-size: 11px; font-weight: 400">{{it.sub}}</span>
+</button>
+</sc-for>
+</div>
+</main>
+
+<aside style="width: 300px; flex: none; border-left: 1px solid #e5e7eb; padding: 20px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font-size: 18px; font-weight: 700">待办</span>
+<span style="font-size: 13px; color: #6b7280">4 项</span>
+</div>
+
+<div style="font-size: 13px; font-weight: 600; color: #b91c1c; margin-top: 6px">已过期</div>
+<div style="display: flex; align-items: center; gap: 10px; height: 44px; border-bottom: 1px solid #e5e7eb">
+<button aria-label="完成：填助学金申请表" style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #b91c1c; background: #ffffff; padding: 0; flex: none"></button>
+<span style="flex: 1; font-size: 15px">填助学金申请表</span>
+<span style="font-size: 13px; color: #b91c1c">昨天 18:00</span>
+</div>
+
+<div style="font-size: 13px; font-weight: 600; color: #374151; margin-top: 10px">今天</div>
+<div style="display: flex; align-items: center; gap: 10px; height: 44px; border-bottom: 1px solid #e5e7eb">
+<button aria-label="完成：取快递" style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #4b5563; background: #ffffff; padding: 0; flex: none"></button>
+<span style="flex: 1; font-size: 15px">取快递</span>
+<span style="font-size: 13px; color: #6b7280">12:00</span>
+</div>
+
+<div style="font-size: 13px; font-weight: 600; color: #374151; margin-top: 10px">接下来</div>
+<div style="display: flex; align-items: center; gap: 10px; height: 44px; border-bottom: 1px solid #e5e7eb">
+<button aria-label="完成：交团费" style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #4b5563; background: #ffffff; padding: 0; flex: none"></button>
+<span style="flex: 1; font-size: 15px">交团费</span>
+<span style="font-size: 13px; color: #6b7280">周二 18:00</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; height: 44px; border-bottom: 1px solid #e5e7eb">
+<button aria-label="完成：交实验报告" style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #4b5563; background: #ffffff; padding: 0; flex: none"></button>
+<span style="flex: 1; font-size: 15px">交实验报告</span>
+<span style="font-size: 13px; color: #6b7280">周五 23:59</span>
+</div>
+
+<p style="margin: auto 0 0; font-size: 13px; color: #4b5563; line-height: 1.5">点一项或点格子的空白处，表单在这一栏打开，日历留在左边不动（和 Apple 日历在 iPad 上一样）。</p>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+renderVals() {
+var wd = ['一', '二', '三', '四', '五', '六', '日'];
+var days = wd.map(function (w, i) {
+var today = i === 0;
+return { wd: w, n: 16 + i, bg: today ? '#2563eb' : 'transparent', fg: today ? '#ffffff' : '#111827' };
+});
+var hours = [];
+for (var i = 0; i < 12; i++) hours.push({ label: (i + 8 < 10 ? '0' : '') + (i + 8) + ':00', top: (8 + i * 54) + 'px' });
+// [day 0-6, start hour, end hour, title, sub, kind, lane, lanes]
+var raw = [
+[0, 8, 9.67, '高等数学', '教三 201', 'event', 0, 1],
+[0, 10, 11.67, '大学英语', '外语楼 305', 'event', 0, 1],
+[0, 12, 12.5, '○ 取快递', '', 'task', 0, 1],
+[0, 13, 14, '社团例会', '', 'event', 0, 1],
+[1, 8, 9.67, '线性代数', '教二 104', 'event', 0, 1],
+[1, 10, 11, '健身', '', 'event', 0, 1],
+[1, 18, 18.5, '○ 交团费', '', 'task', 0, 1],
+[2, 14, 15.67, '大学英语', '外语楼 305', 'event', 0, 2],
+[2, 14, 15, '开组会', '', 'event', 1, 2],
+[3, 8, 9.67, '高等数学', '教三 201', 'event', 0, 1],
+[3, 15, 17, '物理实验', '实验楼 B', 'event', 0, 1],
+[4, 10, 11.67, '线性代数', '教二 104', 'event', 0, 1],
+[5, 9, 11, '四级模拟考', '', 'event', 0, 1]
+];
+var items = raw.map(function (r) {
+var col = '(100% - 56px) / 7';
+var task = r[5] === 'task';
+return {
+left: 'calc(56px + ' + col + ' * ' + r[0] + ' + ' + col + ' * ' + r[6] + ' / ' + r[7] + ' + 2px)',
+width: 'calc(' + col + ' / ' + r[7] + ' - 4px)',
+top: (8 + (r[1] - 8) * 54 + 1) + 'px',
+height: ((r[2] - r[1]) * 54 - 2) + 'px',
+bg: task ? '#f3f4f6' : '#dbeafe',
+fg: task ? '#111827' : '#1e3a8a',
+border: '0',
+title: r[3],
+sub: r[4]
+};
+});
+return { days: days, hours: hours, items: items };
+}
+}
+</script>
+</body>
+</html>

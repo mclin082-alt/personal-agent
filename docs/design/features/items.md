@@ -8,7 +8,7 @@
 
 ## Proposed change (2026-11-16, second draft): one record, two writers
 
-**Accepted by the owner 2026-11-16; not built** (task N17). Reasons, alternatives and the answers: [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). Screens: mock-up "Calendar redesign", https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu (private to the owner). What Today does: [research](../../research/today/2026-11-16-calendar-write/README.md).
+**Accepted by the owner 2026-11-16; not built** (task N17). Reasons, alternatives and the answers: [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). Screens: [calendar-mockups](calendar-mockups/README.md). What Today does: [research](../../research/today/2026-11-16-calendar-write/README.md).
 
 **The idea in four layers** (owner's model, 2026-11-16)
 

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>日历：月视图</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+button{font-family:inherit}
+a{color:#2563eb}a:hover{color:#1d4ed8}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #ffffff; color: #111827; display: flex; flex-direction: column; overflow: hidden">
+
+<header style="height: 56px; flex: none; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; align-items: baseline; gap: 6px">
+<span style="font-size: 24px; font-weight: 700">11月</span>
+<span style="font-size: 15px; color: #6b7280">2026</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<div style="display: flex; background: #f3f4f6; border-radius: 10px; padding: 3px">
+<button style="border: 0; background: transparent; color: #4b5563; font-size: 14px; padding: 6px 14px; border-radius: 8px">日</button>
+<button style="border: 0; background: #ffffff; color: #111827; font-size: 14px; font-weight: 600; padding: 6px 14px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.12)">月</button>
+</div>
+<button aria-label="添加" style="border: 0; width: 44px; height: 44px; border-radius: 22px; background: #2563eb; color: #ffffff; font-size: 26px; line-height: 1">+</button>
+</div>
+</header>
+
+<div style="height: 28px; flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 8px">
+<sc-for list="{{wd}}" as="w" hint-placeholder-count="7">
+<span style="font-size: 12px; color: #6b7280; text-align: center; line-height: 28px">{{w}}</span>
+</sc-for>
+</div>
+
+<div style="flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 8px; border-bottom: 1px solid #e5e7eb">
+<sc-for list="{{cells}}" as="c" hint-placeholder-count="42">
+<button style="border: 0; background: transparent; height: 50px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0 0">
+<span style="width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: {{c.weight}}; background: {{c.bg}}; color: {{c.fg}}; box-shadow: {{c.ring}}">{{c.n}}</span>
+<span style="display: flex; gap: 3px; height: 6px">
+<sc-for list="{{c.dots}}" as="dot" hint-placeholder-count="1">
+<span style="width: 6px; height: 6px; border-radius: 3px; background: {{dot}}"></span>
+</sc-for>
+</span>
+</button>
+</sc-for>
+</div>
+
+<section style="flex: 1; min-height: 0; padding: 14px 16px 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<span style="font-size: 17px; font-weight: 700">11月17日 周二</span>
+<span style="font-size: 13px; color: #6b7280">日程 2 · 待办 1</span>
+</div>
+<div style="display: flex; flex-direction: column">
+<button style="border: 0; background: transparent; text-align: left; display: flex; align-items: center; gap: 12px; height: 48px; border-bottom: 1px solid #e5e7eb; padding: 0">
+<span style="width: 44px; font-size: 13px; color: #6b7280">08:00</span>
+<span style="width: 6px; height: 28px; border-radius: 3px; background: #2563eb"></span>
+<span style="flex: 1; font-size: 15px; color: #111827">线性代数</span>
+<span style="font-size: 13px; color: #6b7280">教二 104</span>
+</button>
+<button style="border: 0; background: transparent; text-align: left; display: flex; align-items: center; gap: 12px; height: 48px; border-bottom: 1px solid #e5e7eb; padding: 0">
+<span style="width: 44px; font-size: 13px; color: #6b7280">10:00</span>
+<span style="width: 6px; height: 28px; border-radius: 3px; background: #2563eb"></span>
+<span style="flex: 1; font-size: 15px; color: #111827">健身</span>
+<span style="font-size: 13px; color: #6b7280">到 11:00</span>
+</button>
+<div style="display: flex; align-items: center; gap: 12px; height: 48px; border-bottom: 1px solid #e5e7eb">
+<span style="width: 44px; font-size: 13px; color: #6b7280">18:00</span>
+<button aria-label="完成：交团费" style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid #4b5563; background: #ffffff; padding: 0; flex: none; margin-left: -8px"></button>
+<span style="flex: 1; font-size: 15px">交团费</span>
+<span style="font-size: 13px; color: #6b7280">截止</span>
+</div>
+</div>
+<p style="margin: 6px 0 0; font-size: 13px; color: #6b7280">点日期看当天；再点一次进入日视图。</p>
+</section>
+
+<nav style="height: 64px; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #e5e7eb; background: #ffffff">
+<button style="border: 0; background: transparent; font-size: 13px; color: #4b5563">对话</button>
+<button style="border: 0; background: transparent; font-size: 13px; font-weight: 700; color: #2563eb">待办</button>
+<button style="border: 0; background: transparent; font-size: 13px; color: #4b5563">灵感</button>
+<button style="border: 0; background: transparent; font-size: 13px; color: #4b5563">资料库</button>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+var busy = { 3: 1, 5: 2, 9: 1, 12: 1, 16: 2, 17: 2, 18: 1, 20: 1, 24: 1, 27: 2 };
+var late = { 15: 1 };
+var cells = [];
+for (var i = 0; i < 42; i++) {
+var inMonth = i >= 6 && i < 36;
+var n = i < 6 ? 26 + i : i < 36 ? i - 5 : i - 35;
+var today = inMonth && n === 16;
+var selected = inMonth && n === 17;
+var dots = [];
+if (inMonth && late[n]) dots.push('#b91c1c');
+if (inMonth && busy[n]) for (var k = 0; k < busy[n]; k++) dots.push('#2563eb');
+cells.push({
+n: n,
+weight: today || selected ? 700 : 400,
+bg: today ? '#2563eb' : 'transparent',
+fg: today ? '#ffffff' : inMonth ? '#111827' : '#9ca3af',
+ring: selected ? 'inset 0 0 0 2px #2563eb' : 'none',
+dots: dots
+});
+}
+return { wd: ['一', '二', '三', '四', '五', '六', '日'], cells: cells };
+}
+}
+</script>
+</body>
+</html>

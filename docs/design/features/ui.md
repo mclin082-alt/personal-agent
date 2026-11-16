@@ -8,7 +8,7 @@
 
 ## Proposed change (2026-11-16): the calendar is the page, tasks hang below it
 
-**Accepted by the owner 2026-11-16; not built** (task N17). It goes with the proposed change in [items](items.md) and [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). Pictures of all six screens: "Calendar redesign" mock-up, https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu (private to the owner). Apple's forms: [research](../../research/apple-calendar/README.md).
+**Accepted by the owner 2026-11-16; not built** (task N17). It goes with the proposed change in [items](items.md) and [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md). **Pictures of all six screens: [calendar-mockups](calendar-mockups/README.md)** (the target look; live canvas https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu, private to the owner). Apple's forms: [research](../../research/apple-calendar/README.md).
 
 **The tab keeps its name, 待办** (owner, 2026-11-16: no new names; the first draft renamed it 日历). What changes is the inside: today the calendar is a toggle inside Tasks and opens on the month. Proposed:
 
