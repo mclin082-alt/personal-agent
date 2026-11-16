@@ -277,12 +277,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   };
 
   /** Typed messages: the model may call a tool (docs/design/agent/tools.md). */
-  const chooseTool = async (
-    scope: UserScope,
-    llm: LlmClient,
-    messageId: string,
-    user: string,
-  ) => {
+  const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, user: string) => {
     const luckin = opts.luckin?.enabledFor(scope) ?? false;
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
     const memoryNames = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
