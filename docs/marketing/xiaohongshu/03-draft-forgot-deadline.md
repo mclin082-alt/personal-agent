@@ -2,7 +2,7 @@
 
 **Status (2026-11-16 night): fourth version of the text, waiting for the owner's yes. Not posted.** The third version (approved 2026-11-14) described confirm cards, which the calendar release of 2026-11-16 removed. The trial is on the host since 2026-11-16 19:54. Still open before posting: two short device checks (blockers 1 and 6) and where the site address goes.
 
-中文摘要：第 3 帖的文字按 11-16 上线的版本改成了第 4 版（不再有「点确认」，改成直接写进日历、可撤销；收提醒要先注册），等你点头。「不注册先试 3 条」已经在服务器上。发帖前还差：在一台 iPhone 上确认能收到提醒；确认从主屏幕打开后是否还要重新登录；决定网址放置顶评论还是群公告。图片由你来做。
+中文摘要：第 3 帖的文字按 11-16 上线的版本改成了第 4 版（不再有「点确认」，改成直接写进日历、可撤销；收提醒要先注册），等你点头。「不注册先试 3 条」已经在服务器上。发帖前还差：在一台 iPhone 上确认能收到提醒；确认从主屏幕打开后是否还要重新登录；决定网址放置顶评论还是群公告。图片已按你的要求做好第一版（6 张，在 03-images/），等你看。
 
 ## Next agent: what to do
 
@@ -11,7 +11,7 @@ The owner will send you this file's link. Do these in order; ask the owner only 
 1. **Sync and read:** this file, the [post README](README.md) (wording rules, cadence), and the [trial record](../../delivery/guest-trial.md).
 2. **The gate is passed (2026-11-16):** the trial and the calendar release are on the host and the owner's 6-step check passed on iPad ([N17 record](../../delivery/n17-calendar.md)). Ask the owner only for a yes on the fourth version of the text.
 3. **Check the blockers below** with the owner, one line each. Blocker 1 (iPhone notifications) can be closed by the same phone check.
-4. **Images:** the owner makes them (owner, 2026-11-14: the agent does not make the images). Give the owner the page brief below if asked. If the owner later asks you to make them, follow post 02's method (`02-images/screens/compose.cjs`).
+4. **Images:** made by the agent on 2026-11-16 at the owner's request, in `03-images/`; they wait for the owner's yes. To change a line, edit `03-images/screens/compose.cjs` and run it.
 5. **On the day of posting:** keep the text exactly as posted in this file (edit the text block if the owner changed it), rename the file to `03-YYYY-MM-DD-forgot-deadline.md`, fix the row in the README table, and add one daily Timeline line. No links in the body. **Where the site goes is an open question** (README says no links in comments; posts 01 and 03 use the pinned comment): ask the owner before posting.
 6. **After posting:** read the numbers with the owner (views, likes, saves, comments, and from `pnpm admin stats`: 「试用：开始 → 用完试用 → 注册」 on the post's day and the day after); add them to the Numbers table with the time read. Compare with post 01 at the same age; feed the result to the bet judgement on 2026-11-19 (Feishu bet page, 01 Strategy).
 7. **Feishu:** update the post 03 line on the Messaging page (05 Growth) with the date and numbers.
@@ -86,9 +86,16 @@ Other titles: 「通知看到了，转头就忘了交」, 「群通知看了就�
 群聊在笔记下方，有问题直接问我
 ```
 
-## Images, page by page (draft, not made)
+## Images, page by page (first version made 2026-11-16, waiting for the owner's yes)
 
-**Owner, 2026-11-14: the agent does not make these images; the owner does.** The plan below is the brief.
+**Made by the agent at the owner's request (2026-11-16 night, "作图吧，用 iPhone 模拟"); before that the owner planned to make them.** Six files in [`03-images/`](03-images/): [01](03-images/01.png), [02](03-images/02.png), [03](03-images/03.png), [04](03-images/04.png), [05](03-images/05.png), [06](03-images/06.png).
+
+**How they were made (be honest about this):**
+
+- **App screens are real:** a local copy of `main` (the same code as the host), a fresh demo account with made-up classes, the **real model** (`deepseek-v4.1-flash-1017`), shot at iPhone 15 Pro size. The notice was pasted, the reply 「已添加 1 项」, the form, 「这个提前一天提醒我」 and its reply, and Settings → 提醒 are what the app showed. The two extra phrases on page 5 were sent to the real model and worked.
+- **Drawn, not screenshots:** the phone frame and status bar, the lock screen and the notification banner (pages 1 and 4), and the group chat (page 2). The notification text follows the server's format, but no real notification was received in this session (no iPhone here). A real lock screen shows only 「通知」 until the phone is unlocked (B26).
+- Not an iPhone: the date and time fields in the form (page 4) are Chrome's, an iPhone shows its own pickers.
+- Sources and scripts are in [`03-images/screens/`](03-images/screens/): `shoot-*.cjs` take the screens, `compose.cjs` lays out the pages (`node compose.cjs` writes them again after a text change).
 
 Six pages, 1080×1440, same look as post 01 (cream background, black headline, yellow highlight). Screens are real app screens with made-up sample tasks. **Pages 3 to 6 changed on 2026-11-16 with the calendar release;** how the screens look now: [chat reply](../../delivery/n17/5-phone-chat.webp), [待办 tab](../../delivery/n17/1-phone-day.webp).
 
@@ -101,7 +108,7 @@ Six pages, 1080×1440, same look as post 01 (cream background, black headline, y
 | 5 | **Step 3:** it listens | 想早点知道，**说一句就行** | 「也可以在设置里改默认时间」 | Chat: 「这个提前一天提醒我」 and the reply 「提醒：提前 10 分钟 → 提前 1 天」; below, Settings → 提醒 → 「新事项默认」 |
 | 6 | **How to start** (last page, so no private message is needed) | 怎么开始用 | Footer: 「一个人做的 AI 助理，在认真改」 and 「进群 👉 笔记下方群聊」 | ① 「网址在评论区置顶」 手机浏览器打开，点「开始试用」，**不用注册，先试 3 条** ② 「想继续用再注册」 手机号或邮箱 + 密码，试过的内容都还在 ③ 「要收到提醒（iPhone / iPad）」 Safari → 分享 → 添加到主屏幕 → 从主屏幕打开 → 注册 → 开启提醒 (order of ② and ③ depends on blocker 6). Box: 免费 · 安卓暂时收不到提醒 · 只处理你主动发给它的内容 · 想删号说一声，账号和数据一起删 |
 
-All six pages can be made now: the trial and the calendar are on the host, so the screens can be taken from the live site.
+As made, two small differences from the table: page 4 puts the notification above the phone instead of beside it, and page 5 adds two more phrases (「这个不用提醒了」, 「以后默认提前 20 分钟提醒」). The sample notice is worded so that the item's title is short (「交综合测评自评表」).
 
 ## Numbers
 
