@@ -66,3 +66,5 @@ Owner's request at 19:30: package now, change the model, tidy Settings → 提�
 6. **New user (iPhone, Safari private tab).** Open the site, 「开始试用」, send one notice. **Expect** it written into the calendar; then 注册 keeps it.
 
 Send a screenshot of any step that is wrong.
+
+**Result (2026-11-16):** deployed 19:54 (`646035e → c0ab977`); **all six steps passed** on the owner's iPad at 20:12. Feedback from the test, for a later round: B22 to B27 in the [plan](implementation-plan.md) backlog and the Feishu table.
