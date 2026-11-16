@@ -33,7 +33,7 @@ The assistant is a second pair of hands on the same form. It has no store, no dr
 
 New columns: `all_day`; `alert_minutes_2`; `repeat_rule` (daily / weekly + weekdays / monthly, with a required end date; each occurrence is still its own item, the rule is kept so an Apple Calendar export can send it later). Times are stored with the zone (Asia/Shanghai); the model gives local wall time and the server adds the zone.
 
-Still left out: invitees, travel time, attachments, URL, tags, subtasks, priority, lists, calendars.
+Still left out: invitees, travel time, attachments, URL, and every grouping field: calendar (work / life), list, tags, subtasks, flag, priority. A field is kept only if a notice can fill it or a notification uses it. Apple's "Early Reminder" is our alert. "Urgent" comes back only with a stronger channel (alarm or phone call).
 
 **2 · Fill: one door**
 
@@ -44,13 +44,14 @@ Still left out: invitees, travel time, attachments, URL, tags, subtasks, priorit
 
 **3 · Show: the day, read back**
 
-- 「明早十点健身，周五前交实验报告，周三下午两点开组会」 → 「已添加 3 项」 and a small day view for each day touched: items already there in grey, new ones in colour with 「新」. More than 3 days: a list grouped by day.
+- 「明早十点健身，周五前交实验报告，周三下午两点开组会」 → 「已添加 3 项」 and a small day view for each day touched: items already there in grey, new ones in colour with 「新」. Items on the same day share one view; items on different days get one each. More than 3 days: a list grouped by day.
 - The view is drawn from the saved rows, never from the model's words. This is the read-back check.
 - **An overlap never blocks.** Both items are saved and drawn side by side; the reply adds one line: 「与『组会』时间重叠」.
 
 **4 · Change: either writer, same item**
 
-- Tap an item (in the reply or the Calendar tab) → the same form. Or tell the assistant; the edit is applied at once and listed old → new.
+- Tap an item (in the reply or the Calendar tab) → the same form. Or tell the assistant; the edit is applied at once.
+- **How an edit shows in chat** (owner, 2026-11-16): in the earlier reply the changed item is struck through with 「已改 ↓」; the new reply shows only the changed items, each on its day, with old → new. Unchanged items stay as they were. One rule, whether 1 of 3 or 3 of 3 changed.
 - **An edit names the item by the number the server showed** in this conversation; a title keyword is the fallback, and two matches get a question.
 - 「撤销」 under a reply removes what that message added, except items edited or ticked since.
 - The last edit wins. Every change is a history row: who (form or chat message), old → new.

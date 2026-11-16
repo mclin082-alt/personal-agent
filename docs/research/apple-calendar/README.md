@@ -15,6 +15,7 @@ Seen in the same screenshots, not in the pictures kept here:
 - Tapping an empty slot in the day view draws a one-hour block "New Event" at that time and opens the form beside it.
 - Calendar has four views: Day, Week, Month, Year.
 - A reminder with a time shows in the Calendar day view as a one-line pill with a circle, beside events.
+- A reminder's "Details" adds: Early Reminder, List, Tags, Subtasks, Flag, Priority (owner's screenshot, 17:52).
 - The Reminders app groups Today into Morning, Afternoon and Tonight, and shows overdue items on top in red.
 
 Used in [items](../../design/features/items.md) and [UI layout](../../design/features/ui.md).
