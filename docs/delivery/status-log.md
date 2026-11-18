@@ -6,6 +6,11 @@
 
 > **Since 2026-11-05 this file is a digest.** The detailed plan, the time-ordered timeline and the review of each day live in [daily/](daily/README.md). Here, add one short entry per day (template at the bottom of this file) that links to the daily file. Entries from 2026-11-04 and earlier were written per session and stay as they are. Entries are append-only, newest on top.
 
+## 2026-11-18 · Network down most of the day; bet standard set; screening voided
+
+**中文摘要：** 网络坏了一天；晚上定了选 bet 的标准，筛选作废明天重做。你要做：明天判 bet。
+**Done:** "Rule: how we pick a bet" on Feishu (https://jcn6q1v5652h.feishu.cn/wiki/Av0lwGL4qiLyrUk20XEcV7mInou); AGENTS.md rule "answer first, act on a go"; 11-17 record and review. Day: [daily/2026-11-18.md](daily/2026-11-18.md), [daily/2026-11-17.md](daily/2026-11-17.md)
+
 ## 2026-11-16 · Calendar redesign designed, built and released in one day; device check passed; post 03 text waiting
 
 **中文摘要：** 日历改版（对话里写的事项直接进日历、按天显示、可撤销；「待办」页就是日历）当天设计、确认、做完并上了服务器，iPad 六步检查全过；「准点」提醒修好，换了新模型，加了版本号。你要做：确认小红书 post 03 第四版文案；在 iPhone 上测一次通知；11-19 判 bet（通知太弱 B26 一起看）。
