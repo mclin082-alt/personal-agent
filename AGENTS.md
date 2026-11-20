@@ -56,7 +56,7 @@ One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:0
 
 ## Feishu
 
-Use it only when the owner asks (the project-state page above is the one standing exception). Credentials: env vars `FEISHU_APP_ID` / `FEISHU_APP_SECRET`; never print or commit them. API how-to and page structure: `docs/agent/feishu.md`. Write only what the owner asked for and say what changed.
+Use it only when the owner asks (the project-state page above is the one standing exception). Credentials: env vars `FEISHU_APP_ID` / `FEISHU_APP_SECRET`; never print or commit them. Write only what the owner asked for and say what changed.
 
 The owner's operating system (read when asked, not by default):
 
