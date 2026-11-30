@@ -20,7 +20,7 @@ Working rules for every coding agent on this project. This file holds only what 
 
 Personal Agent: a Chinese version of muse, for everyone in China.
 
-Project state (current bet, milestone, focus) lives in Feishu, Personal Agent → 01 Strategy, the page marked `Current`. Read it when the task touches product direction. When the owner decides something that changes it, update that page in the same conversation, with the date, and say so. This is a standing ask for that one page, limited to decisions the owner actually made. If the page's last update is old, say so.
+Project state (current bet, target, focus) lives in Feishu, Personal Agent → job hunting: the working page holds the current state, its child page 决策记录 holds decisions and history (ADR 0040). Read it when the task touches product direction. When the owner decides something that changes it, update that page in the same conversation, with the date, and say so. This is a standing ask for that one page, limited to decisions the owner actually made. If the page's last update is old, say so.
 
 ## Daily file
 
