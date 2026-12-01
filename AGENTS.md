@@ -4,8 +4,10 @@ Working rules for every coding agent on this project. This file holds only what 
 
 ## Language
 
-- Reply in English by default.
-- If the owner asks for Chinese, use Chinese for the rest of that conversation. It does not carry over to the next conversation.
+- Reply in Chinese by default (owner decision, 2026-12-01: the work is the China market and Chinese users, and Chinese is faster to think in). Feishu pages for the owner: Chinese too.
+- Keep English terms of the trade as they are (agent, PRD, roadmap, north star, connector, MCP, prompt, eval…). Do not force English where plain Chinese is just as clear.
+- When quoting overseas sources (official docs, earnings calls, posts), keep the key sentence or two in the original English, followed by the Chinese explanation. This keeps the owner reading real English without slowing the thinking.
+- If the owner asks for English, use English for the rest of that conversation.
 - Code, identifiers, comments, commit messages and repo documents: English. Keep Chinese where it is real data or product text (sample notices, UI strings).
 
 ## How to work with the owner
