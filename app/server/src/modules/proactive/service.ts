@@ -7,7 +7,7 @@ import {
   handoffExpired,
   handoffMessageText,
   hardGate,
-  hasNoEnd,
+  itemBriefLine,
   kindOf,
   LOOK_TIME_TEXT,
   MANUAL_DAILY,
@@ -106,25 +106,6 @@ function parseJson(text: string): unknown {
       return null;
     }
   }
-}
-
-/** One open item as the model reads it: kind, title, time, and what the student already wrote. */
-export function itemLine(t: TaskView, now: Date): string {
-  const kind = kindOf(t);
-  const at = (v: string | null) => (v ? formatShanghai(new Date(v)) : '');
-  const time =
-    kind === 'event'
-      ? `开始 ${at(t.startAt)}${hasNoEnd(t) ? '' : `，结束 ${at(t.dueAt)}`}`
-      : `截止 ${at(t.dueAt)}${t.dueAt && Date.parse(t.dueAt) < now.getTime() ? '（已过期）' : ''}`;
-  return [
-    kind === 'event' ? '日程' : '待办',
-    t.title.slice(0, 60),
-    time,
-    t.location ? `地点 ${t.location.slice(0, 40)}` : null,
-    t.requirements ? `要求 ${t.requirements.slice(0, 80)}` : null,
-  ]
-    .filter(Boolean)
-    .join(' | ');
 }
 
 /** Open items worth knowing about now: overdue up to a week, or starting or due in the next 72 hours. */
@@ -226,7 +207,7 @@ export function createProactive(o: {
   async function gather(scope: UserScope, trigger: ProactiveTrigger, at: Date): Promise<LookContext> {
     const settings = await inScope(scope, (tx) => repo.getSettings(scope, tx));
     const memory = await o.memory.contextFor(scope, ['about', 'status', 'open_loops', 'preferences']);
-    const items = itemsInView(await o.tasks.list(scope, true), at).map((t) => itemLine(t, at));
+    const items = itemsInView(await o.tasks.list(scope, true), at).map((t) => itemBriefLine(t, at));
     const window = (trigger === 'after_conversation' ? 3 : 24) * HOUR;
     const conversation = (await o.inbox.conversation(scope, 40))
       .filter((m) => m.text && at.getTime() - Date.parse(m.createdAt) < window)

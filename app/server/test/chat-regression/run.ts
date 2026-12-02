@@ -1,7 +1,7 @@
 import type { ItemsReplyView } from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import type { LlmClient } from '../../src/platform/llm.ts';
-import type { TestDatabases } from '../db.ts';
+import { type TestDatabases, testConfig } from '../db.ts';
 import { buildTestStack, registerUser, type TestUser } from '../isolation/harness.ts';
 import type { Item, RegressionCase, Seen } from './cases.ts';
 
@@ -23,11 +23,22 @@ export async function playCase(
   c: RegressionCase,
   llm: LlmClient,
   onTurn?: (t: TurnResult) => void,
+  /** Put the student on `PROACTIVE_USER_IDS`: `remember` and the read path are on. */
+  onList = false,
 ): Promise<TurnResult[]> {
   let clock = new Date(c.at);
-  const stack = await buildTestStack(dbs, { llm, now: () => clock });
+  let stack = await buildTestStack(dbs, { llm, now: () => clock });
+  const user: TestUser = await registerUser(stack.app, dbs, 'replay');
+  if (onList) {
+    // The list is read when the stack starts: start it again with the student on it.
+    await stack.app.close();
+    stack = await buildTestStack(dbs, {
+      llm,
+      now: () => clock,
+      config: { ...testConfig, PROACTIVE_USER_IDS: [user.id] },
+    });
+  }
   const app: FastifyInstance = stack.app;
-  const user: TestUser = await registerUser(app, dbs, 'replay');
   const get = async (url: string) =>
     (await app.inject({ method: 'GET', url, headers: { cookie: user.cookie } })).json();
   const conversation = async () =>

@@ -10,9 +10,12 @@ import { openTestDatabases, resetUserData, type TestDatabases } from './db.ts';
  * Skipped unless REPLAY_MODEL_API_KEY is set; run with `pnpm -F @pa/server replay:chat`. In the
  * agent's cloud environment the proxy adds the DashScope key: set the variable to `proxy-injected`
  * (the script makes Node use the proxy).
- * Optional: REPLAY_MODEL_BASE_URL, REPLAY_MODEL_NAME, REPLAY_MODEL_EXTRA_BODY (JSON).
+ * Optional: REPLAY_MODEL_BASE_URL, REPLAY_MODEL_NAME, REPLAY_MODEL_EXTRA_BODY (JSON);
+ * REPLAY_ON_LIST=1 plays every case with the student on `PROACTIVE_USER_IDS` (`remember` and the
+ * read path on), as for the owner.
  */
 const key = process.env.REPLAY_MODEL_API_KEY;
+const onList = process.env.REPLAY_ON_LIST === '1';
 
 describe.skipIf(!key)('chat regression (real model)', () => {
   let dbs: TestDatabases;
@@ -36,12 +39,18 @@ describe.skipIf(!key)('chat regression (real model)', () => {
   for (const c of CASES) {
     it(c.name, async () => {
       await resetUserData(dbs.owner);
-      const results = await playCase(dbs, c, llm, (t) => {
-        // The transcript is the evidence for the delivery record.
-        console.log(
-          `学生：${t.say}\n${t.replies.map((r) => `  助手：${r}`).join('\n')}${t.problems.length ? `\n  ✗ ${t.problems.join('; ')}` : ''}`,
-        );
-      });
+      const results = await playCase(
+        dbs,
+        c,
+        llm,
+        (t) => {
+          // The transcript is the evidence for the delivery record.
+          console.log(
+            `学生：${t.say}\n${t.replies.map((r) => `  助手：${r}`).join('\n')}${t.problems.length ? `\n  ✗ ${t.problems.join('; ')}` : ''}`,
+          );
+        },
+        onList,
+      );
       expect(results.flatMap((r) => r.problems.map((p) => `「${r.say}」: ${p}`))).toEqual([]);
     }, 180_000);
   }

@@ -5,6 +5,7 @@ export * from './api/system.ts';
 export * from './api/tasks.ts';
 export * from './artifacts.ts';
 export * from './attachments.ts';
+export * from './background.ts';
 export * from './chat-tools.ts';
 export * from './dashboard.ts';
 export * from './goals.ts';

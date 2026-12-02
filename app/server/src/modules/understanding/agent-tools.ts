@@ -26,6 +26,7 @@ import type { WebSearch } from '../websearch/index.ts';
 import { DOCUMENT_FAILED_REPLY, type DocumentWriter, documentReply, mergeSources } from './document.ts';
 import { AGENT_STOPPED_REPLY, BUDGET_REPLY, FAILED_REPLY, limitReply } from './replies.ts';
 import {
+  BACKGROUND_RULES,
   CHAT_TOOLS,
   LUCKIN_TOOL,
   parseToolsReply,
@@ -74,6 +75,11 @@ const AGENT_DOCUMENT_ADDITION = `
 Extra tool:
 - write_document: the student asks for a document, report, write-up, plan, guide, summary or checklist, or a question that needs a longer researched answer ("帮我调研一下…", "写一份…报告"). For research, first call web_search one to three times with different queries, then call write_document; it is written from all search results of this run. Without searches, set search_query if the topic needs current facts. The app writes the document and shows a card: do not write it yourself, and after it is shown answer with one short sentence at most.`;
 
+const AGENT_BACKGROUND_ADDITION = `
+
+Background for this student (an exception to the rule that facts about tasks come only from tool results: the items given with the message are such facts):
+${BACKGROUND_RULES}`;
+
 const AGENT_LUCKIN_ADDITION = `
 
 Extra tool for this student:
@@ -93,6 +99,8 @@ export interface ChatAgentHostOptions {
   /** Libraries documents; null means write_document is not offered. */
   readonly documents?: DocumentWriter | null;
   readonly limits: UsageLimits;
+  /** Read path v1: students who get the judgment memory files and their open items as background. */
+  readonly backgroundUserIds?: ReadonlySet<string>;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
 
@@ -293,9 +301,17 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
         tools.push(orderLuckin(luckin));
         system += AGENT_LUCKIN_ADDITION;
       }
+      // Read path v1: the background rules may name items from the message's background;
+      // the judgment memory files come with them, as in the one-call chat.
+      const background = o.backgroundUserIds?.has(scope.userId) ?? false;
+      if (background) system += AGENT_BACKGROUND_ADDITION;
       // Memory files are matched to the tools on offer by fixed rules, as in the one-call chat.
       if (o.memory) {
-        const names = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
+        const names = [
+          ...ALWAYS_MEMORIES,
+          ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : []),
+          ...(background ? (TOOL_MEMORIES.remember ?? []) : []),
+        ];
         system += await o.memory.contextFor(scope, names);
       }
       return { system, tools };

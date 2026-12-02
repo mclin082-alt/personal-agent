@@ -31,7 +31,7 @@
 
 ## How it works
 
-- Typed text goes to the model with the tool list, recent conversation and the items this conversation wrote, numbered (`<items_in_conversation>`) ([loop](../agent/loop.md), [tools](../agent/tools.md), [prompts](../agent/prompts.md)). Images and PDFs go through notice extraction.
+- Typed text goes to the model with the tool list, recent conversation and the items this conversation wrote, numbered (`<items_in_conversation>`); for students in `PROACTIVE_USER_IDS` also every other open item as read-only background, so a question without context is answered from it ([memory, read path](../agent/memory.md#read-path)) ([loop](../agent/loop.md), [tools](../agent/tools.md), [prompts](../agent/prompts.md)). Images and PDFs go through notice extraction.
 - **Write first.** `write_items` saves each item with its required time at once, through the same function as the form. The reply stores what it wrote (`messages.items`); the page draws the day views from the saved rows, not from the model's words.
 - **The assistant asks only what the kind needs**: an event its start, a task its deadline. Nothing optional is asked.
 - **An edit names the item by its number**; a title keyword is the fallback, and two matches get a question.

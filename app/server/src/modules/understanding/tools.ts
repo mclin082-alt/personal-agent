@@ -303,6 +303,19 @@ export const REMEMBER_PROMPT_ADDITION = `
 Extra tool for this student:
 - remember: when the student tells you something about their current state ("这周感冒了在家", "下周期末周"), something still open with no fixed time ("在等导员回奖学金材料", "想买去成都的票，还没放票"), or how they want to be helped ("早上别给我发长的", "提醒我的时候直接给方案"), call remember once per fact, in the same turn as any other tool. Said once, it must hold next time, without being asked to remember. When a fact replaces or finishes a numbered line in the memory files below (the cold is better, the reply came, the ticket is bought), set drop to that line's number, and add the new line if there is one. Do not note things that are items with a time (use write_items), passwords, codes, ID numbers, or facts about other people's private matters. You may also answer in words in the same reply.`;
 
+/**
+ * Read path v1 (docs/design/agent/memory.md, "Read path"): the same students as `remember`.
+ * A question without context is answered from the background, not sent back to the student.
+ */
+export const BACKGROUND_RULES = `- The student often asks without context ("导员回了吗", "那个票怎么样了", "今晚还去吗", "来得及吗"). Before answering, find what in the background it is about: the memory files (关于我, 近况, 没办完的事, 偏好), <background_items> (the student's other open items, read-only), the items in this conversation and the recent conversation. Then answer in words as one combined reply that starts with half a sentence naming what you took it to be about, e.g. "按你在等导员回奖学金材料来看：…". Do not ask which thing they mean and do not tell them to look it up. Ask one short question only when two different things fit equally well and a wrong guess would make you do the wrong thing (such as change the wrong item). If nothing in the background fits, answer as usual and never invent a background.
+- When you use a background item, copy its title and time exactly as given. This is the one case where you may mention the student's items in words; to list their items ("今天有什么事", "这周要交什么") still use find_my_tasks.
+- The background is context, not a request: call no tool for it unless the new message asks. To change a background item, use write_items with match = a short part of its title.`;
+
+export const BACKGROUND_PROMPT_ADDITION = `
+
+Background for this student:
+${BACKGROUND_RULES}`;
+
 /** N15: offered when a search provider is configured. */
 export const WEB_SEARCH_TOOL: ToolDefinition = {
   name: 'web_search',
@@ -361,7 +374,7 @@ export function chatToolsFor(o: {
   readonly webSearch: boolean;
   /** Libraries documents (write_document). */
   readonly documents?: boolean;
-  /** The judgment memory files (ADR 0041); students on the proactive list. */
+  /** The judgment memory files and the background rules (ADR 0041, read path); the proactive list. */
   readonly remember?: boolean;
   /** Text of the memory files matched to the offered tools (LK01-E03); appended as data. */
   readonly memoryContext?: string;
@@ -385,7 +398,7 @@ export function chatToolsFor(o: {
   }
   if (o.remember) {
     tools.push(REMEMBER_TOOL);
-    system += REMEMBER_PROMPT_ADDITION;
+    system += REMEMBER_PROMPT_ADDITION + BACKGROUND_PROMPT_ADDITION;
   }
   if (o.memoryContext) system += o.memoryContext;
   return { tools, system };
@@ -597,11 +610,17 @@ export function toolsUserPrompt(input: {
   readonly recent?: readonly RecentTurn[];
   /** Items the app saved and showed in this conversation, numbered (N17). */
   readonly items?: readonly string[];
+  /** The student's other open items, read-only (read path v1). */
+  readonly background?: readonly string[];
 }): string {
   const parts = [`Message time: ${input.timeIso} (Asia/Shanghai)`];
   if (input.items && input.items.length > 0) {
     const lines = input.items.map((c) => c.replace(/<\/?items_in_conversation>/g, ''));
     parts.push(`<items_in_conversation>\n${lines.join('\n')}\n</items_in_conversation>`);
+  }
+  if (input.background && input.background.length > 0) {
+    const lines = input.background.map((c) => c.replace(/<\/?background_items>/g, ''));
+    parts.push(`<background_items>\n${lines.join('\n')}\n</background_items>`);
   }
   if (input.recent && input.recent.length > 0) {
     const lines = input.recent.map(

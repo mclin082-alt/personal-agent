@@ -1,9 +1,11 @@
 import {
   ALWAYS_MEMORIES,
+  backgroundItems,
   type Extraction,
   extractionSchema,
   findTasksReply,
   goalProposalReply,
+  itemBriefLine,
   LUCKIN_NO_PRODUCT_REPLY,
   LUCKIN_NO_STORE_REPLY,
   LUCKIN_NO_USUAL_REPLY,
@@ -138,7 +140,10 @@ export interface UnderstandingOptions {
   readonly agentUserIds?: ReadonlySet<string>;
   /** Libraries documents (write_document); null means the tool is not offered. */
   readonly documents?: DocumentWriter | null;
-  /** Students who get `remember` and the judgment memory files (ADR 0041, `PROACTIVE_USER_IDS`). */
+  /**
+   * Students who get `remember`, the judgment memory files and their open items as background
+   * (ADR 0041 and the read path, docs/design/agent/memory.md; `PROACTIVE_USER_IDS`).
+   */
   readonly rememberUserIds?: ReadonlySet<string>;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
   readonly now?: () => Date;
@@ -276,7 +281,17 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     );
     const items = open.slice(-LISTED_ITEMS).map((task, i) => ({ n: i + 1, task }));
     const lines = items.map((x) => itemNumberLine(x.n, x.task, (d) => shanghaiIso(d)));
-    return { user: toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent, items: lines }), items };
+    // Read path v1: every other open item, read-only, so a question without context can be
+    // answered from what the app already knows. Fixed rule, no search (memory.md, "Read path").
+    const background = opts.rememberUserIds?.has(scope.userId)
+      ? backgroundItems(await opts.tasks.list(scope, true), at, new Set(items.map((x) => x.task.id))).map(
+          (t) => itemBriefLine(t, at),
+        )
+      : [];
+    return {
+      user: toolsUserPrompt({ text, timeIso: shanghaiIso(at), recent, items: lines, background }),
+      items,
+    };
   };
 
   /** Typed messages: the model may call a tool (docs/design/agent/tools.md). */

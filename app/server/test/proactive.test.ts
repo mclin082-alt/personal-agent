@@ -106,6 +106,62 @@ describe('proactive loop', () => {
     });
   });
 
+  describe('read path (background)', () => {
+    const addTask = (user: TestUser, title: string, dueIso: string, startIso: string | null = null) =>
+      req(user, 'POST', '/api/tasks', {
+        fields: {
+          type: startIso ? 'attend' : 'submit',
+          title,
+          dueAt: sh(dueIso).toISOString(),
+          startAt: startIso ? sh(startIso).toISOString() : null,
+          location: null,
+          requirements: null,
+        },
+      });
+
+    it('every open item, read-only, and the rules to answer from it, with no tool call', async () => {
+      at('2026-11-29T10:00:00');
+      await addTask(a, '奖学金材料交给导员', '2026-12-05T17:00:00');
+      await addTask(a, '高数作业第三章', '2026-11-30T23:59:00');
+      at('2026-12-02T20:00:00');
+      llm.push('按你周五 17:00 前要交奖学金材料来看：还没到截止，可以再等等导员。');
+      await req(a, 'POST', '/api/messages', { text: '导员回了吗' });
+      await stack.drain();
+      const call = llm.calls.at(-1);
+      expect(call?.system).toContain('Background for this student');
+      expect(call?.user).toContain('<background_items>');
+      expect(call?.user).toContain('待办 | 奖学金材料交给导员 | 截止 12月5日 周六 17:00');
+      expect(call?.user).toContain('高数作业第三章 | 截止 11月30日 周一 23:59（已过期）');
+      expect((await conversation(a)).at(-1).text).toContain('奖学金材料');
+    });
+
+    it('an item numbered in this conversation is not listed again as background', async () => {
+      llm.push(
+        toolCall('write_items', {
+          items: [{ kind: 'task', type: 'submit', title: '实验报告', due_at: '2026-12-03T18:00:00+08:00' }],
+        }),
+      );
+      await req(a, 'POST', '/api/messages', { text: '明天六点前交实验报告' });
+      await stack.drain();
+      llm.push('好的');
+      at('2026-12-02T07:05:00');
+      await req(a, 'POST', '/api/messages', { text: '来得及吗' });
+      await stack.drain();
+      const user = llm.calls.at(-1)?.user ?? '';
+      expect(user).toContain('<items_in_conversation>');
+      expect(user).not.toContain('<background_items>');
+    });
+
+    it('is given only to students on the list', async () => {
+      await addTask(b, '奖学金材料交给导员', '2026-12-05T17:00:00');
+      llm.push('你指的是哪件事？');
+      await req(b, 'POST', '/api/messages', { text: '导员回了吗' });
+      await stack.drain();
+      expect(llm.calls.at(-1)?.user).not.toContain('<background_items>');
+      expect(llm.calls.at(-1)?.system).not.toContain('Background for this student');
+    });
+  });
+
   describe('looks', () => {
     it('nothing worth it: one skip row with the reason, no message, no push', async () => {
       at('2026-12-02T07:39:00');

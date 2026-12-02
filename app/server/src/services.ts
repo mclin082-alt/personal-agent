@@ -273,6 +273,7 @@ export function createServices(deps: ServiceDeps): Services {
           memory,
           documents,
           limits,
+          backgroundUserIds: new Set(config.PROACTIVE_USER_IDS ?? []),
           log: deps.log,
         }),
         budget,
