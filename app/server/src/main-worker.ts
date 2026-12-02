@@ -1,6 +1,7 @@
 import { registerAgentJobs } from './modules/agent/index.ts';
 import { registerChannelJobs, startChannelManager } from './modules/channels/index.ts';
 
+import { registerProactiveJobs } from './modules/proactive/index.ts';
 import { registerReminderJobs } from './modules/reminders/index.ts';
 import { registerGuestPurgeJob, registerSystemJobs } from './modules/system/index.ts';
 import { registerUnderstandingJobs } from './modules/understanding/index.ts';
@@ -36,6 +37,9 @@ await registerChannelJobs(jobs, services.channels);
 // Reminders (ADR 0035): once a minute; off without VAPID_PRIVATE_KEY.
 await registerReminderJobs(jobs, services.reminders);
 if (!services.reminders.publicKey) log.warn('VAPID_PRIVATE_KEY not set: reminders are off');
+// Proactive loop (ADR 0041): every 5 minutes, only for PROACTIVE_USER_IDS.
+await registerProactiveJobs(jobs, services.proactive);
+if (!config.PROACTIVE_USER_IDS.length) log.info('PROACTIVE_USER_IDS empty: the proactive loop is off');
 const channelManager = config.CHANNEL_CREDENTIAL_KEY
   ? startChannelManager({ channels: services.channels, systemRepo: services.channelsSystemRepo, log })
   : null;

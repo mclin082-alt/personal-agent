@@ -59,6 +59,8 @@ export const messageViewSchema = z.object({
   artifact: artifactSummarySchema.nullable(),
   /** Outbound only: the items this reply wrote or changed (N17), read back from the saved rows. */
   items: z.lazy(() => itemsReplyViewSchema).nullable(),
+  /** Outbound only: set when the student did not ask for this message (proactive loop, ADR 0041). */
+  proactiveRunId: z.uuid().nullable(),
 });
 export type MessageView = z.infer<typeof messageViewSchema>;
 

@@ -50,7 +50,7 @@ The message text and images or PDF go to a JSON prompt that extracts at most one
 
 ## Rules and limits
 
-- Only `messages` wake a run today. Timers, outside events and "pause for the student and resume" are not built.
+- Only `messages` wake a run today. Timers, outside events and "pause for the student and resume" are not built. The proactive looks (timers and a quiet conversation) are a separate loop of two fixed calls, not agent runs ([proactive](proactive.md)).
 - The agent runtime keeps one card per message; the one-call chat allows up to 5.
 - Browser and sandbox hands are designed, not built. Operating third-party sites stays out ([ADR 0018](../../decisions/0018-cloud-resident-agent-no-gui.md)).
 

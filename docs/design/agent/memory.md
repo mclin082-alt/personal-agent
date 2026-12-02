@@ -2,34 +2,9 @@
 
 > Language: English.
 
-中文摘要：记忆是「每个学生每个主题一个文件」，现在有两个：「关于我」（学生自己写）和「咖啡」（真实付款后写入）。模型只能读，不能写。学生在「设置 → 记忆」里能看到和删除。
- memory  任务完成后自动updates
-**Status:** on the host ("About me" since the 2026-11-13 update; coffee since 2026-11-09).
+中文摘要：记忆是「每个学生每个主题一个文件」：「关于我」（学生自己写）、「咖啡」（真实付款后写入），以及给主动循环判断用的三份：「近况」「没办完的事」「偏好」，由模型通过 `remember` 一次加一行或划掉一行（ADR 0041，只开给 `PROACTIVE_USER_IDS`）。学生在「设置 → 记忆」里能看到和删除。
 
-## Proposed change (2026-11-16): save what the student says, without being asked
-
-Not built; waiting for the owner's yes. Why: in the owner's Today test (2026-11-16, [record](https://jcn6q1v5652h.feishu.cn/wiki/YY8twgdDri1zdAkZV6rcEF6pn9d)) the order details were saved only after the owner asked, because saving was left to the model's judgment. The owner's rule: **said once, it holds next time, with no reminder.**
-
-- **New file `preferences` 偏好**, given to the model with every message (like 关于我). One line per preference, newest first, at most 30 lines; the oldest drop off.
-- **New chat tool `remember`.** The model calls it when the student states a preference or corrects us ("提醒提前一天", "别在早上 8 点前提醒我"). The server writes the line; the model cannot edit or delete earlier lines.
-- **Saved without asking, shown at once.** Under the reply: 「记忆已更新：偏好 · 撤销」. Undo removes that line. Settings → 记忆 shows the file and every line can be deleted.
-- **The rule changes** from "the model never writes memory" to: **the model may only add lines to `preferences`, through `remember`; files written from evidence (`coffee`) stay server-only.**
-- **A missed save is a test failure**, not a judgment call: each case where the student had to repeat a preference becomes a chat regression case.
-
-Open questions for the owner:
-
-1. Save silently with undo (proposed, as Today does), or ask first with a card (as Muse does)?
-2. One `preferences` file, or one file per topic (reminders, coffee, courses)? Proposed: one file until it is longer than 30 lines in practice.
-
-Build list (after the yes):
-
-| Part | File |
-| --- | --- |
-| Add `preferences` to names, titles and `ALWAYS_MEMORIES`; line cap | `packages/domain/src/memory.ts` |
-| Append and undo-one-line service | `app/server/src/modules/memory/service.ts`, `repo.ts`, `routes.ts` |
-| `remember` tool | `app/server/src/modules/understanding/agent-tools.ts`; row in `docs/design/agent/tools.md` |
-| 「记忆已更新 · 撤销」 under the reply | `app/web/src/` chat message component |
-| Regression cases: preference stated → `remember` called; next chat applies it | `app/server/test/chat-regression/cases.ts` |
+**Status:** "About me" and coffee on the host (since 2026-11-13 and 2026-11-09). The three judgment files and `remember`: built 2026-12-02, not on the host yet ([ADR 0041](../../decisions/0041-proactive-loop-judgment-first.md)). This replaces the proposed change of 2026-11-16 (a `preferences` file written by `remember`): its two open questions are decided: saved without asking and said in the reply; three files, for what judgment needs.
 
 ## What the student sees
 
@@ -44,26 +19,31 @@ Settings → 记忆 lists the memory files. 「关于我」 is a text box (up to
 | --- | --- | --- |
 | `about` 关于我 | The student, in Settings | With every chat message |
 | `coffee` 咖啡 | The server, after a paid Luckin order (evidence) | Only when `order_luckin` is offered |
+| `status` 近况 | The model, through `remember` | With `remember`, and to every proactive look |
+| `open_loops` 没办完的事 | The model, through `remember` | With `remember`, and to every proactive look |
+| `preferences` 偏好 | The model, through `remember` | With `remember`, and to every proactive look |
+
+- **Judgment files** (ADR 0041) hold one line per fact with its date, newest first, numbered; `remember` adds a line and may drop one by its number. Caps: 10, 15 and 20 lines. 近况 older than 14 days is never shown or given to the model and is removed on the next write. The text is generated from the data, so the model cannot edit earlier lines.
 
 - **Which files go into a prompt is a fixed rule** (`ALWAYS_MEMORIES`, `TOOL_MEMORIES`), not a search.
 - Writes are read-modify-write under a row lock, so two writers cannot lose an update.
 
 ## Rules and limits
 
-- **The model never writes memory.** Only the student or evidence (a paid order) does.
+- **The model writes only the three judgment files, one line at a time, through `remember`**, and only for students in `PROACTIVE_USER_IDS`. Files from evidence (coffee) and from the student (关于我) stay as they were. Every save is said in the reply.
 - Memory text in a prompt is marked as data.
 - Deleting the account deletes all memory ([security](../platform/security.md)).
-- No timetable, no long-term facts learned from chat, no search over memory yet.
+- No timetable, no full memory of everything said, no search over memory yet (v2).
 
 ## Where the code is
 
 | Part | File |
 | --- | --- |
-| File names and titles | `packages/domain/src/memory.ts` |
+| File names and titles; judgment lines, caps, expiry, `remember` | `packages/domain/src/memory.ts` |
 | Service, repository, routes | `app/server/src/modules/memory/` |
 | Which files go into a prompt | `app/server/src/modules/understanding/service.ts` |
 | Settings page | `app/web/src/pages/SettingsPage.tsx` |
 
 ## Open questions
 
-- Should the model propose memory (a card the student confirms), as Muse does? See the proposed change above.
+- Full memory (everything worth keeping, consolidated in the background, as Muse's hourly upkeep) is v2.

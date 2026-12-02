@@ -11,6 +11,7 @@ import {
   LUCKIN_UNAVAILABLE_REPLY,
   luckinPreviewReply,
   normalizeGoalPlan,
+  rememberReply,
   shanghaiIso,
   shanghaiWindows,
   TOOL_MEMORIES,
@@ -137,6 +138,8 @@ export interface UnderstandingOptions {
   readonly agentUserIds?: ReadonlySet<string>;
   /** Libraries documents (write_document); null means the tool is not offered. */
   readonly documents?: DocumentWriter | null;
+  /** Students who get `remember` and the judgment memory files (ADR 0041, `PROACTIVE_USER_IDS`). */
+  readonly rememberUserIds?: ReadonlySet<string>;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
   readonly now?: () => Date;
 }
@@ -279,14 +282,20 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   /** Typed messages: the model may call a tool (docs/design/agent/tools.md). */
   const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, user: string) => {
     const luckin = opts.luckin?.enabledFor(scope) ?? false;
+    const remember = Boolean(opts.memory) && (opts.rememberUserIds?.has(scope.userId) ?? false);
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
-    const memoryNames = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
+    const memoryNames = [
+      ...ALWAYS_MEMORIES,
+      ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : []),
+      ...(remember ? (TOOL_MEMORIES.remember ?? []) : []),
+    ];
     const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
     const guest = (await opts.isGuest?.(scope)) ?? false;
     const { tools, system } = chatToolsFor({
       luckin,
       webSearch: opts.webSearch !== null && !guest,
       documents: Boolean(opts.documents) && !guest,
+      remember,
       memoryContext,
     });
     return callModel<ToolsOutcome[] | typeof TASK_ARGS_UNUSABLE>(
@@ -492,6 +501,12 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         await inbox.reply(scope, documentReply(r.artifact.title, r.searched), null, r.artifact.id);
         await inbox.finish(scope, messageId, 'processed');
         return 'document';
+      }
+      case 'remember': {
+        // ADR 0041: one line in a judgment memory file, written by the server; the reply says what.
+        if (!opts.memory || !opts.rememberUserIds?.has(scope.userId)) return 'answer';
+        const r = await opts.memory.remember(scope, chosen.args.file, chosen.args);
+        return answer(rememberReply(chosen.args.file, r));
       }
       case 'propose_goal': {
         // Creates no task: saves the plan as a card the student confirms (ADR 0024).

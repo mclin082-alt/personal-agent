@@ -4,7 +4,7 @@
 
 中文摘要：模型能用的所有工具都在下面一张表里。模型只负责「选工具、填参数」；执行、检查归属、显示结果都是服务器的代码。新建和修改事项都直接生效（N17），回复里按天显示结果，可以撤销；目标计划和瑞幸下单仍要学生点确认。
 
-**Status:** 7 tools built. `write_items` writes at once (N17, built 2026-11-16, [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md)), not on the host yet; the rest on the host.
+**Status:** 8 tools built; `remember` built 2026-12-02 ([ADR 0041](../../decisions/0041-proactive-loop-judgment-first.md)), not on the host yet. `write_items` writes at once (N17, built 2026-11-16, [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md)), not on the host yet; the rest on the host.
 
 ## What the student sees
 
@@ -21,6 +21,7 @@ The student never sees a tool. They type 「明早十点去健身」 and see it 
 | `web_search` | Searches the web; a second model call answers from the results | Outside facts: exam dates, rules, news | Reads DeepSeek Search | No | 10 a day per student | When a search key is set | [ADR 0025](../../decisions/0025-web-search-via-deepseek.md) |
 | `write_document` | Researches (optional search) and writes a report into Libraries | 「帮我写一份…」 | Writes a document | No | Counts as one message | Unless `DOCUMENTS_ENABLED=false` | [libraries](../features/libraries.md) |
 | `order_luckin` | Prepares a Luckin pickup order and shows a preview card | 「来杯冰美式」 | Reads Luckin; order only after the tap | Yes, the card's button | — | Students in `LUCKIN_USER_IDS` | [LK01](../../experiments/LK01-luckin-mcp-order.md) |
+| `remember` | Adds one line to 近况, 没办完的事 or 偏好, and can drop one line by its number (a newer fact replaces it, or an open loop is done). The reply says what changed | The student states their current state, something still open, or how they want to be helped | Writes one judgment memory file | **No**: saved at once, said in the reply, deletable in Settings → 记忆 | Caps 10 / 15 / 20 lines; 近况 expires after 14 days | Students in `PROACTIVE_USER_IDS`, one-call chat only | [ADR 0041](../../decisions/0041-proactive-loop-judgment-first.md) |
 
 The model may also answer in words with no tool: greetings, 「你能做什么」, a question back.
 

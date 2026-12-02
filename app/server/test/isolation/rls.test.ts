@@ -85,6 +85,11 @@ describe('PostgreSQL row-level security', () => {
       await dbs.owner.db.execute(sql`
         insert into reminders (user_id, task_id, slot, anchor_at, send_at, state)
         values (${u}, ${taskId}, 'deadline_soon', now(), now(), 'sent')`);
+      await dbs.owner.db.execute(sql`
+        insert into proactive_settings (user_id, looks) values (${u}, '{morning}')`);
+      await dbs.owner.db.execute(sql`
+        insert into proactive_runs (user_id, trigger, slot_key, decision)
+        values (${u}, 'morning', 'morning:2026-12-02', 'skip')`);
     }
     tables = await userTables(dbs.owner.db);
   });
@@ -106,6 +111,8 @@ describe('PostgreSQL row-level security', () => {
         'memories',
         'messages',
         'password_resets',
+        'proactive_runs',
+        'proactive_settings',
         'push_subscriptions',
         'reminder_settings',
         'reminders',

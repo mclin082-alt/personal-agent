@@ -12,6 +12,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { fetchGoals } from '../api/goals.ts';
 import { fetchLuckinOrders } from '../api/luckin.ts';
+import { sendProactiveFeedback } from '../api/proactive.ts';
 import { currentSubscription } from '../api/reminders.ts';
 import {
   cancelTask,
@@ -254,7 +255,9 @@ function Bubble({
       {m.attachments.length > 0 && <Attachments items={m.attachments} />}
       {/* A card says it all; its reply text was written when the card was made and can be out of
           date after the card is changed in chat (round 2). Only its open question is shown. */}
-      {m.proposal ? (
+      {m.proactiveRunId ? (
+        <Proactive runId={m.proactiveRunId} text={m.text} />
+      ) : m.proposal ? (
         m.proposal.status === 'pending' && m.proposal.needsInfo && m.proposal.question ? (
           <p className="pre">{m.proposal.question}</p>
         ) : null
@@ -270,6 +273,37 @@ function Bubble({
       {m.artifact && <ArtifactCard a={m.artifact} onDeleted={() => void act(async () => undefined)} />}
       {children}
     </div>
+  );
+}
+
+/** A message the student did not ask for (ADR 0041): marked, title first, and 「有用 · 没用」 under it. */
+function Proactive({ runId, text }: { runId: string; text: string }) {
+  const [sent, setSent] = useState<'useful' | 'not_useful' | null>(null);
+  const [title, ...rest] = text.split('\n');
+  const rate = (v: 'useful' | 'not_useful') =>
+    void sendProactiveFeedback(runId, v)
+      .then(() => setSent(v))
+      .catch(() => undefined);
+  return (
+    <>
+      <span className="proactive-tag">主动来找你</span>
+      <p className="proactive-title">{title}</p>
+      {rest.length > 0 && <p className="pre">{rest.join('\n')}</p>}
+      <div className="proactive-feedback">
+        {sent ? (
+          <span className="muted">谢谢，记下了。</span>
+        ) : (
+          <>
+            <button type="button" className="link" onClick={() => rate('useful')}>
+              有用
+            </button>
+            <button type="button" className="link" onClick={() => rate('not_useful')}>
+              没用
+            </button>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 

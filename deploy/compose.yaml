@@ -51,6 +51,7 @@ services:
       LUCKIN_MCP_TOKEN: ${LUCKIN_MCP_TOKEN:-}
       LUCKIN_USER_IDS: ${LUCKIN_USER_IDS:-}
       AGENT_RUNTIME_USER_IDS: ${AGENT_RUNTIME_USER_IDS:-}
+      PROACTIVE_USER_IDS: ${PROACTIVE_USER_IDS:-}
       LUCKIN_LOCATION: ${LUCKIN_LOCATION:-}
       # WeChat channel (ADR 0031): key that seals connection logins (`openssl rand -base64 32`). Empty = off.
       CHANNEL_CREDENTIAL_KEY: ${CHANNEL_CREDENTIAL_KEY:-}

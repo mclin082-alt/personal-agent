@@ -4,6 +4,7 @@ import { deleteMemory, fetchMemories, saveAboutMe } from '../api/memory.ts';
 import { useSupportContact } from '../api/site.ts';
 import { BackIcon } from '../Icons.tsx';
 import { versionLabel } from '../version.ts';
+import { ProactiveCard } from './ProactiveCard.tsx';
 import { RemindersCard } from './RemindersCard.tsx';
 import { WechatCard } from './WechatCard.tsx';
 
@@ -145,6 +146,8 @@ export function SettingsPage({
           </ul>
         </>
       )}
+
+      {!me.guest && <ProactiveCard />}
 
       {me.guest ? (
         <>

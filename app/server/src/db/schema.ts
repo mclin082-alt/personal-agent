@@ -155,6 +155,8 @@ export const messages = pgTable(
     artifactId: uuid('artifact_id'),
     /** Outbound only: what the student's message wrote or changed (N17, domain itemReportSchema). */
     items: jsonb('items'),
+    /** Outbound only: the proactive look that sent this unasked message (ADR 0041). */
+    proactiveRunId: uuid('proactive_run_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -572,5 +574,57 @@ export const reminders = pgTable(
   (t) => [
     uniqueIndex('reminders_task_slot_anchor_send_idx').on(t.taskId, t.slot, t.anchorAt, t.sendAt),
     index('reminders_user_created_idx').on(t.userId, t.createdAt),
+  ],
+);
+
+/** Proactive loop settings (ADR 0041), one row per student; no row = the defaults. */
+export const proactiveSettings = pgTable('proactive_settings', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  off: boolean('off').notNull().default(false),
+  pausedUntil: timestamp('paused_until', { withTimezone: true }),
+  /** Which daily looks run: morning, afternoon, evening. */
+  looks: text('looks').array().notNull(),
+  afterConversations: boolean('after_conversations').notNull().default(true),
+  /** The student's own words: what they want to hear about and what not. */
+  preferences: text('preferences').notNull().default(''),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * One row per proactive look (ADR 0041): the claim that stops a second run of the same slot, and
+ * the decision log. A skipped look keeps what was prepared, so the student can see what was held back.
+ */
+export const proactiveRuns = pgTable(
+  'proactive_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    trigger: text('trigger', {
+      enum: ['morning', 'afternoon', 'evening', 'after_conversation', 'manual'],
+    }).notNull(),
+    /** `morning:2026-12-02`, `after:<message id>`, `manual:<uuid>`: one run per key. */
+    slotKey: text('slot_key').notNull(),
+    decision: text('decision', { enum: ['running', 'send', 'skip', 'blocked', 'failed'] }).notNull(),
+    reasonCode: text('reason_code'),
+    reason: text('reason'),
+    title: text('title'),
+    body: text('body'),
+    whyNow: text('why_now'),
+    messageId: uuid('message_id').references(() => messages.id, { onDelete: 'set null' }),
+    /** sent, no_device, failed or off (push not configured). */
+    pushStatus: text('push_status'),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    feedback: text('feedback', { enum: ['useful', 'not_useful'] }),
+    feedbackAt: timestamp('feedback_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('proactive_runs_user_slot_idx').on(t.userId, t.slotKey),
+    index('proactive_runs_user_created_idx').on(t.userId, t.createdAt),
   ],
 );

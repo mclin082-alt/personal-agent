@@ -12,6 +12,8 @@ import {
   orderLuckinArgsSchema,
   type ProposeGoalArgs,
   proposeGoalArgsSchema,
+  type RememberArgs,
+  rememberArgsSchema,
   type TaskView,
   WEATHER_DAYS,
   type WeatherArgs,
@@ -265,6 +267,42 @@ export const LUCKIN_PROMPT_ADDITION = `
 Extra tool for this student:
 - order_luckin: the student wants a Luckin (瑞幸) coffee or drink ("来杯冰美式", "帮我点瑞幸生椰拿铁"). If they want coffee without naming a drink ("咖啡", "老样子", "照旧", "还是那个"), call it with drink null: the app uses their usual drink from the coffee memory file. Never state a price, store or order status in your own words; the app shows Luckin's preview card.`;
 
+/**
+ * ADR 0041: the three judgment memory files the proactive loop reads. The model adds one line, or
+ * drops one by its number; the server writes it and the reply says what changed.
+ */
+export const REMEMBER_TOOL: ToolDefinition = {
+  name: 'remember',
+  description:
+    "Note one line in the student's memory: their current state (status), something still open they are waiting on or have to do (open_loops), or how they want things (preferences). Saved at once; the student sees the line and can delete it.",
+  parameters: {
+    type: 'object',
+    properties: {
+      file: {
+        type: 'string',
+        enum: ['status', 'open_loops', 'preferences'],
+        description:
+          'status = their state now (sick, exam week, travelling); open_loops = waiting for something or still to do, with no fixed time; preferences = how they want to be helped',
+      },
+      add: {
+        ...nullableString,
+        description: 'the new line, short, in Chinese, in their words where possible; null to only drop',
+      },
+      drop: {
+        type: ['integer', 'null'],
+        description:
+          'the number of an existing line in that memory file that is now wrong, outdated or done; null to keep all',
+      },
+    },
+    required: ['file', 'add', 'drop'],
+  },
+};
+
+export const REMEMBER_PROMPT_ADDITION = `
+
+Extra tool for this student:
+- remember: when the student tells you something about their current state ("这周感冒了在家", "下周期末周"), something still open with no fixed time ("在等导员回奖学金材料", "想买去成都的票，还没放票"), or how they want to be helped ("早上别给我发长的", "提醒我的时候直接给方案"), call remember once per fact, in the same turn as any other tool. Said once, it must hold next time, without being asked to remember. When a fact replaces or finishes a numbered line in the memory files below (the cold is better, the reply came, the ticket is bought), set drop to that line's number, and add the new line if there is one. Do not note things that are items with a time (use write_items), passwords, codes, ID numbers, or facts about other people's private matters. You may also answer in words in the same reply.`;
+
 /** N15: offered when a search provider is configured. */
 export const WEB_SEARCH_TOOL: ToolDefinition = {
   name: 'web_search',
@@ -323,6 +361,8 @@ export function chatToolsFor(o: {
   readonly webSearch: boolean;
   /** Libraries documents (write_document). */
   readonly documents?: boolean;
+  /** The judgment memory files (ADR 0041); students on the proactive list. */
+  readonly remember?: boolean;
   /** Text of the memory files matched to the offered tools (LK01-E03); appended as data. */
   readonly memoryContext?: string;
 }): {
@@ -343,6 +383,10 @@ export function chatToolsFor(o: {
     tools.push(LUCKIN_TOOL);
     system += LUCKIN_PROMPT_ADDITION;
   }
+  if (o.remember) {
+    tools.push(REMEMBER_TOOL);
+    system += REMEMBER_PROMPT_ADDITION;
+  }
   if (o.memoryContext) system += o.memoryContext;
   return { tools, system };
 }
@@ -355,6 +399,7 @@ export type ToolsOutcome =
   | { readonly kind: 'order_luckin'; readonly args: OrderLuckinArgs }
   | { readonly kind: 'web_search'; readonly args: WebSearchArgs }
   | { readonly kind: 'write_document'; readonly args: WriteDocumentArgs }
+  | { readonly kind: 'remember'; readonly args: RememberArgs }
   | { readonly kind: 'words'; readonly text: string };
 
 /**
@@ -461,6 +506,11 @@ export function parseToolsReplies(res: LlmResponse): ToolsOutcome[] | null {
     return one ? [one] : null;
   }
   const out: ToolsOutcome[] = [];
+  // Words next to tool calls are dropped (facts come from tools), except beside `remember`
+  // alone: a note is not an answer, so the student still gets the model's words (ADR 0041).
+  const text = res.text.trim();
+  if (text && calls.every((c) => c.name === 'remember'))
+    out.push({ kind: 'words', text: text.slice(0, 600) });
   for (const call of calls.slice(0, MAX_TOOL_CALLS)) {
     const one = parseToolsReply({ ...res, toolCalls: [call] });
     if (!one) return null;
@@ -525,6 +575,10 @@ export function parseToolsReply(res: LlmResponse): ToolsOutcome | null {
     case 'write_document': {
       const r = writeDocumentArgsSchema.safeParse(args);
       return r.success ? { kind: 'write_document', args: r.data } : null;
+    }
+    case 'remember': {
+      const r = rememberArgsSchema.safeParse(args);
+      return r.success ? { kind: 'remember', args: r.data } : null;
     }
     default:
       return null;

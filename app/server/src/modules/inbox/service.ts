@@ -73,6 +73,11 @@ export interface Inbox {
     /** N17: what the student's message wrote; the web draws its days from the saved rows. */
     items?: ItemReport | null,
   ): Promise<void>;
+  /**
+   * A message the student did not ask for (proactive loop, ADR 0041). App only, never WeChat: an
+   * unasked WeChat message needs a reply context the channel may not have. Returns its id.
+   */
+  post(scope: UserScope, text: string, proactiveRunId: string): Promise<string>;
   /** All attachments of a message with their bytes, in upload order (for understanding). */
   messageAttachments(scope: UserScope, messageId: string): Promise<StoredAttachment[]>;
   reprocess(scope: UserScope, messageId: string): Promise<boolean>;
@@ -143,6 +148,7 @@ export function createInbox(opts: {
       proposal: r.proposalId ? (proposals.get(r.proposalId) ?? null) : null,
       artifact: r.artifactId ? (docs.get(r.artifactId) ?? null) : null,
       items: items.get(r.id) ?? null,
+      proactiveRunId: r.proactiveRunId,
     }));
   }
 
@@ -242,6 +248,20 @@ export function createInbox(opts: {
 
     async finish(scope, id, status) {
       await withUserScope(db, scope, (tx) => repo.moveStatus(scope, tx, id, ['processing'], status));
+    },
+
+    async post(scope, text, proactiveRunId) {
+      const row = await withUserScope(db, scope, (tx) =>
+        repo.insertMessage(scope, tx, {
+          direction: 'out',
+          channel: 'webapp',
+          text,
+          status: null,
+          proactiveRunId,
+          createdAt: now(),
+        }),
+      );
+      return row.id;
     },
 
     async reply(scope, text, proposalId, artifactId = null, items = null) {

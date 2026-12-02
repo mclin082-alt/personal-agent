@@ -179,3 +179,33 @@ export async function recordToolCall(
     });
   });
 }
+
+/**
+ * A model call that belongs to no message: background work such as the proactive loop (ADR 0041).
+ * It counts toward the monthly budget (cost), never toward the student's message limits.
+ */
+export async function recordBackgroundCall(
+  scope: UserScope,
+  db: AppDb,
+  input: {
+    readonly model: string;
+    readonly ok: boolean;
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly costFen: number;
+    readonly now: Date;
+  },
+): Promise<void> {
+  await withUserScope(db, scope, async (tx) => {
+    await tx.insert(llmUsage).values({
+      userId: scope.userId,
+      messageId: null,
+      model: input.model,
+      status: input.ok ? 'ok' : 'error',
+      inputTokens: input.inputTokens,
+      outputTokens: input.outputTokens,
+      estimatedCostFen: input.costFen.toFixed(4),
+      at: input.now,
+    });
+  });
+}

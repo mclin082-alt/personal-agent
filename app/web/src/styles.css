@@ -2380,3 +2380,55 @@ button.danger {
   text-align: center;
   margin: 16px 0 0;
 }
+
+/* Proactive loop (ADR 0041): Settings → 主动找你, and the unasked message in chat. */
+.settings-row.proactive-stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.proactive-slots {
+  flex-wrap: nowrap;
+}
+.settings-row button.nowrap {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.slot-chip {
+  border: none;
+  font: inherit;
+  font-size: 0.9em;
+  padding: 6px 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.slot-chip.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: none;
+}
+.decision {
+  font-size: 0.8em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--line);
+}
+.decision-send {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.proactive-tag {
+  display: block;
+  font-size: 0.75em;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.proactive-title {
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.proactive-feedback {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 0.85em;
+}

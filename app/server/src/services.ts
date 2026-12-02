@@ -21,6 +21,7 @@ import {
 import { createInbox, type Inbox } from './modules/inbox/index.ts';
 import { createLuckin, createLuckinClient, type Luckin, type LuckinClient } from './modules/luckin/index.ts';
 import { createMemory, type Memory } from './modules/memory/index.ts';
+import { createProactive, type Proactive } from './modules/proactive/index.ts';
 import { createPush, type PushSend, vapidKeys } from './modules/push/index.ts';
 import {
   createReminders,
@@ -79,6 +80,7 @@ export type ServiceConfig = Pick<
   readonly LUCKIN_USER_IDS?: readonly string[] | undefined;
   readonly LUCKIN_LOCATION?: { readonly longitude: number; readonly latitude: number } | undefined;
   readonly AGENT_RUNTIME_USER_IDS?: readonly string[] | undefined;
+  readonly PROACTIVE_USER_IDS?: readonly string[] | undefined;
   readonly CHANNEL_CREDENTIAL_KEY?: string | undefined;
   readonly WECHAT_USER_IDS?: readonly string[] | 'all' | undefined;
   readonly PUBLIC_BASE_URL?: string | undefined;
@@ -131,6 +133,8 @@ export interface Services {
   readonly artifacts: Artifacts;
   /** Reminders by Web Push (ADR 0035); off without VAPID keys. */
   readonly reminders: Reminders;
+  /** The proactive loop (ADR 0041); only for `PROACTIVE_USER_IDS`. */
+  readonly proactive: Proactive;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -299,8 +303,23 @@ export function createServices(deps: ServiceDeps): Services {
     maxOutputTokens: config.MODEL_MAX_OUTPUT_TOKENS,
     agent,
     agentUserIds: new Set(config.AGENT_RUNTIME_USER_IDS ?? []),
+    rememberUserIds: new Set(config.PROACTIVE_USER_IDS ?? []),
     isGuest: async (scope) => (await identity.guestState(scope)).guest,
     documents,
+    log: deps.log,
+    ...timeOpt,
+  });
+  const proactive = createProactive({
+    appDb: deps.appDb,
+    inbox,
+    tasks,
+    memory,
+    reminders,
+    jobs: deps.jobs,
+    llm,
+    budget,
+    pricing,
+    userIds: new Set(config.PROACTIVE_USER_IDS ?? []),
     log: deps.log,
     ...timeOpt,
   });
@@ -326,6 +345,7 @@ export function createServices(deps: ServiceDeps): Services {
     channelsSystemRepo: createChannelsSystemRepo(deps.systemDb),
     artifacts,
     reminders,
+    proactive,
     limits,
     appDb: deps.appDb,
     now,

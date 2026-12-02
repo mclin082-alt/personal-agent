@@ -19,7 +19,7 @@ flowchart TB
   subgraph HOST["Cloud host, Hong Kong (Docker Compose)"]
     CADDY["Caddy: HTTPS, web files, /api"]
     API["api process<br/>routes, session → UserScope"]
-    WORKER["worker process<br/>understanding, agent steps,<br/>notifications, WeChat loops"]
+    WORKER["worker process<br/>understanding, agent steps,<br/>notifications, proactive looks,<br/>WeChat loops"]
     PG[("PostgreSQL<br/>data + job queue")]
     FS[("uploads volume")]
   end
@@ -61,6 +61,7 @@ flowchart TB
 | `reminders` | When to notify; the per-minute job |
 | `push` | Web Push sending |
 | `memory` | Memory files |
+| `proactive` | Looks when the student has said nothing: hard gates, prepare and gate calls, the decision log ([proactive](../agent/proactive.md)) |
 | `artifacts` | Documents, Word and PDF export |
 | `channels` | WeChat connections |
 | `websearch`, `weather`, `luckin` | Clients for outside services |

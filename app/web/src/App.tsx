@@ -1,6 +1,7 @@
 import type { DashboardResponse, MeResponse, UsageResponse } from '@pa/domain';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { fetchMe, logout } from './api/auth.ts';
+import { reportProactiveOpened } from './api/proactive.ts';
 import { reportOpened, turnOff } from './api/reminders.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
 import { BackIcon, ChatIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } from './Icons.tsx';
@@ -96,19 +97,24 @@ export function App() {
 
 type Tab = 'chat' | 'tasks' | 'ideas' | 'libraries';
 
-/** What a tapped notification asks to open: `/?task=<id>&r=<reminder id>` or `/?open=reminders`. */
+/**
+ * What a tapped notification asks to open: `/?task=<id>&r=<reminder id>`, `/?open=reminders`, or
+ * `/?proactive=<run id>` (an unasked message, ADR 0041: the chat).
+ */
 interface OpenRequest {
   readonly task: string | null;
   readonly reminder: string | null;
   readonly settings: boolean;
+  readonly proactive: string | null;
 }
 
 function openRequest(url: string): OpenRequest | null {
   const q = new URL(url, window.location.origin).searchParams;
   const task = q.get('task');
   const settings = q.get('open') === 'reminders';
-  if (!task && !settings) return null;
-  return { task, reminder: q.get('r'), settings };
+  const proactive = q.get('proactive');
+  if (!task && !settings && !proactive) return null;
+  return { task, reminder: q.get('r'), settings, proactive };
 }
 
 function Home({
@@ -141,6 +147,11 @@ function Home({
         setFocusTaskId(req.task);
       }
       if (req.reminder) void reportOpened(req.reminder).catch(() => undefined);
+      if (req.proactive) {
+        setSettings(false);
+        setTab('chat');
+        void reportProactiveOpened(req.proactive).catch(() => undefined);
+      }
     };
     open(openRequest(window.location.href));
     if (window.location.search) history.replaceState(null, '', window.location.pathname);

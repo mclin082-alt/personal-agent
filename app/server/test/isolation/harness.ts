@@ -11,6 +11,7 @@ import {
   UNDERSTANDING_QUEUE,
 } from '../../src/modules/inbox/index.ts';
 import type { LuckinClient } from '../../src/modules/luckin/index.ts';
+import { handleProactiveLookJob, PROACTIVE_LOOK_QUEUE } from '../../src/modules/proactive/index.ts';
 import type { PushSend } from '../../src/modules/push/index.ts';
 import { handleUnderstandingJob } from '../../src/modules/understanding/index.ts';
 import type { Weather } from '../../src/modules/weather/index.ts';
@@ -95,6 +96,7 @@ export async function buildTestStack(dbs: TestDatabases, o: TestStackOptions = {
       const job = sent.shift() as SentJob;
       if (job.name === UNDERSTANDING_QUEUE) await handleUnderstandingJob(services.understanding, job.data);
       if (job.name === AGENT_STEP_QUEUE && services.agent) await handleAgentStepJob(services.agent, job.data);
+      if (job.name === PROACTIVE_LOOK_QUEUE) await handleProactiveLookJob(services.proactive, job.data);
       if (job.name === CHANNEL_DELIVER_QUEUE) {
         const { userId, messageId } = job.data as ChannelDeliverJob;
         await services.channels.deliver(unsafeCreateUserScope(userId), messageId);

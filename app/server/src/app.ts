@@ -8,6 +8,7 @@ import { registerIdentityRoutes } from './modules/identity/index.ts';
 import { registerInboxRoutes } from './modules/inbox/index.ts';
 import { registerLuckinRoutes } from './modules/luckin/index.ts';
 import { registerMemoryRoutes } from './modules/memory/index.ts';
+import { registerProactiveRoutes } from './modules/proactive/index.ts';
 import { registerReminderRoutes } from './modules/reminders/index.ts';
 import { registerSystemRoutes } from './modules/system/index.ts';
 import { registerTaskRoutes } from './modules/tasks/index.ts';
@@ -76,6 +77,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
       registerLuckinRoutes(api, { luckin, identity });
       registerChannelRoutes(api, { channels: deps.services.channels, identity });
       registerMemoryRoutes(api, { memory: deps.services.memory, identity });
+      registerProactiveRoutes(api, { proactive: deps.services.proactive, identity });
       registerReminderRoutes(api, { reminders: deps.services.reminders, tasks, identity });
       registerArtifactRoutes(api, { artifacts: deps.services.artifacts, identity });
       registerTaskRoutes(api, { tasks, identity, appDb: deps.services.appDb, now });

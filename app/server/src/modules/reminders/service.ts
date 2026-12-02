@@ -36,6 +36,12 @@ export interface Reminders {
   setSettings(scope: UserScope, s: ReminderSettings): Promise<RemindersState>;
   /** One test notification now, to every device of the student. */
   test(scope: UserScope): Promise<'off' | 'no_device' | { sent: number; failed: number }>;
+  /** Any other notification to every device of the student (the proactive loop, ADR 0041). */
+  notify(
+    scope: UserScope,
+    payload: PushPayload,
+    ttlSeconds: number,
+  ): Promise<'off' | 'no_device' | { sent: number; failed: number }>;
   opened(scope: UserScope, reminderId: string): Promise<void>;
   tick(): Promise<{ sent: number; failed: number; noDevice: number }>;
   /** Whether the student has a device that receives notifications (for the chat's reply). */
@@ -220,6 +226,14 @@ export function createReminders(o: {
       const devices = await withUserScope(db, scope, (tx) => repo.activeSubscriptions(scope, tx));
       if (devices.length === 0) return 'no_device';
       const r = await deliver(scope, devices, { ...TEST_NOTIFICATION, tag: 'test' }, 600);
+      return { sent: r.ok, failed: r.failed };
+    },
+
+    async notify(scope, payload, ttlSeconds) {
+      if (!o.push.send) return 'off';
+      const devices = await withUserScope(db, scope, (tx) => repo.activeSubscriptions(scope, tx));
+      if (devices.length === 0) return 'no_device';
+      const r = await deliver(scope, devices, payload, ttlSeconds);
       return { sent: r.ok, failed: r.failed };
     },
 
