@@ -1,6 +1,6 @@
-import { ABOUT_ME_MAX_CHARS, type MemoryView, type MeResponse } from '@pa/domain';
+import { MEMORY_DOC_MAX_CHARS, type MemoryView, type MeResponse } from '@pa/domain';
 import { useCallback, useEffect, useState } from 'react';
-import { deleteMemory, fetchMemories, saveAboutMe } from '../api/memory.ts';
+import { deleteMemory, fetchMemories, saveMemoryDocument } from '../api/memory.ts';
 import { useSupportContact } from '../api/site.ts';
 import { BackIcon } from '../Icons.tsx';
 import { versionLabel } from '../version.ts';
@@ -8,49 +8,72 @@ import { ProactiveCard } from './ProactiveCard.tsx';
 import { RemindersCard } from './RemindersCard.tsx';
 import { WechatCard } from './WechatCard.tsx';
 
-/** "About me" (B02): what the student tells the assistant about themselves; sent with every chat. */
-function AboutMe({ saved, onSaved }: { saved: string; onSaved: () => Promise<void> }) {
+const MEMORY_PLACEHOLDER = `例：
+## 关于我
+- 大三，计算机专业，周一到周五上午有课
+
+## 近况
+- 这周期末周（12月3日）
+
+## 没办完的事
+- 在等导员回奖学金材料
+
+## 偏好
+- 晚上 10 点后别打扰`;
+
+/**
+ * The memory document (ADR 0043): one text the student and the assistant both edit. The
+ * assistant adds or changes one line at a time and says so in the chat; here the student sees
+ * and edits all of it. A save made after the assistant changed it is refused, and the newer
+ * text is shown.
+ */
+function MemoryDocument({ doc, onSaved }: { doc: MemoryView | null; onSaved: () => Promise<void> }) {
+  const saved = doc?.body ?? '';
   const [text, setText] = useState(saved);
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'changed'>('idle');
   useEffect(() => setText(saved), [saved]);
-  const changed = text.trim() !== saved.trim();
+  const dirty = text.trim() !== saved.trim();
   return (
-    <li className="settings-row about-me">
-      <label htmlFor="about-me">
-        关于我
+    <li className="settings-row memory-doc">
+      <label htmlFor="memory-doc">
+        我的记忆
         <span className="muted small settings-hint">
-          专业、年级、课表、习惯……写什么都行，助理每次聊天都会参考。不要写密码或身份证号。
+          助理每次聊天都会参考这一份。你说过的事它会自己记进来，也会在对话里告诉你；这里可以随时改、删。不要写密码或身份证号。
         </span>
       </label>
       <textarea
-        id="about-me"
-        name="about"
-        rows={4}
-        maxLength={ABOUT_ME_MAX_CHARS}
+        id="memory-doc"
+        name="memory"
+        rows={14}
+        maxLength={MEMORY_DOC_MAX_CHARS}
         value={text}
-        placeholder="例：大三，计算机专业。周一到周五上午有课，晚上 10 点后不想被打扰。"
+        placeholder={MEMORY_PLACEHOLDER}
         onChange={(e) => {
           setText(e.target.value);
           setState('idle');
         }}
       />
-      <div className="about-me-actions">
+      <div className="memory-doc-actions">
         <span className="muted small">
           {state === 'saved'
             ? '已保存'
             : state === 'error'
               ? '保存失败，请稍后再试。'
-              : `${text.length} / ${ABOUT_ME_MAX_CHARS}`}
+              : state === 'changed'
+                ? '助理刚改过记忆，已换成最新的一份；你的改动没有保存，请再改一次。'
+                : `${text.length} / ${MEMORY_DOC_MAX_CHARS}`}
         </span>
         <button
           type="button"
-          disabled={!changed || state === 'saving'}
+          disabled={!dirty || state === 'saving'}
           onClick={async () => {
             setState('saving');
             try {
-              await saveAboutMe(text);
+              const r = await saveMemoryDocument(text, doc?.updatedAt ?? null);
               await onSaved();
-              setState('saved');
+              if (r === 'changed')
+                setText((await fetchMemories()).find((f) => f.name === 'memory')?.body ?? '');
+              setState(r);
             } catch {
               setState('error');
             }
@@ -64,8 +87,8 @@ function AboutMe({ saved, onSaved }: { saved: string; onSaved: () => Promise<voi
 }
 
 /**
- * Memory (LK01-E03): "About me", which the student writes, then the files written from the
- * student's own actions (e.g. coffee), readable and deletable.
+ * Memory: the document (ADR 0043), then the files written from the student's own actions
+ * (coffee, LK01-E03), readable and deletable.
  */
 function MemoryFiles() {
   const [files, setFiles] = useState<MemoryView[]>([]);
@@ -80,12 +103,12 @@ function MemoryFiles() {
   useEffect(() => {
     void load();
   }, [load]);
-  const about = files.find((f) => f.name === 'about')?.body ?? '';
+  const doc = files.find((f) => f.name === 'memory') ?? null;
   return (
     <>
-      <AboutMe saved={about} onSaved={load} />
+      <MemoryDocument doc={doc} onSaved={load} />
       {files
-        .filter((f) => f.name !== 'about')
+        .filter((f) => f.name !== 'memory')
         .map((f) => (
           <li key={f.name} className="settings-row memory-file">
             <span>

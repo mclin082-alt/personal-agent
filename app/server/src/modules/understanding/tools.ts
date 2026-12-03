@@ -268,46 +268,55 @@ Extra tool for this student:
 - order_luckin: the student wants a Luckin (瑞幸) coffee or drink ("来杯冰美式", "帮我点瑞幸生椰拿铁"). If they want coffee without naming a drink ("咖啡", "老样子", "照旧", "还是那个"), call it with drink null: the app uses their usual drink from the coffee memory file. Never state a price, store or order status in your own words; the app shows Luckin's preview card.`;
 
 /**
- * ADR 0041: the three judgment memory files the proactive loop reads. The model adds one line, or
- * drops one by its number; the server writes it and the reply says what changed.
+ * ADR 0043: the memory document. The model adds one line under a section, or replaces or removes
+ * one line named by its text; the server writes it and the reply says what changed.
  */
 export const REMEMBER_TOOL: ToolDefinition = {
   name: 'remember',
   description:
-    "Note one line in the student's memory: their current state (status), something still open they are waiting on or have to do (open_loops), or how they want things (preferences). Saved at once; the student sees the line and can delete it.",
+    "Change one line in the student's memory document: add a lasting fact under a section, or replace or remove a line that is now wrong, outdated or done. Saved at once; the student sees the document and can edit it.",
   parameters: {
     type: 'object',
     properties: {
-      file: {
-        type: 'string',
-        enum: ['status', 'open_loops', 'preferences'],
-        description:
-          'status = their state now (sick, exam week, travelling); open_loops = waiting for something or still to do, with no fixed time; preferences = how they want to be helped',
-      },
       add: {
         ...nullableString,
-        description: 'the new line, short, in Chinese, in their words where possible; null to only drop',
-      },
-      drop: {
-        type: ['integer', 'null'],
         description:
-          'the number of an existing line in that memory file that is now wrong, outdated or done; null to keep all',
+          'the new line, one fact, short, in Chinese, in their words where possible, without a date (the app adds it); null to only remove',
+      },
+      section: {
+        ...nullableString,
+        description:
+          '关于我 = who they are (study, habits, people in their life); 近况 = their state now (sick, exam week, travelling); 没办完的事 = waiting for something or still to do, with no fixed time; 偏好 = how they want things and to be helped; or another heading already in the document',
+      },
+      replace: {
+        ...nullableString,
+        description:
+          'part of an existing line, copied exactly from the document, that this fact replaces or that is now wrong, outdated or done; null when nothing in the document is affected',
       },
     },
-    required: ['file', 'add', 'drop'],
+    required: ['add', 'section', 'replace'],
   },
 };
 
+/** Muse's rules for writing memory (owner's research note, 2026-12-02), as ours. */
 export const REMEMBER_PROMPT_ADDITION = `
 
-Extra tool for this student:
-- remember: when the student tells you something about their current state ("这周感冒了在家", "下周期末周"), something still open with no fixed time ("在等导员回奖学金材料", "想买去成都的票，还没放票"), or how they want to be helped ("早上别给我发长的", "提醒我的时候直接给方案"), call remember once per fact, in the same turn as any other tool. Said once, it must hold next time, without being asked to remember. When a fact replaces or finishes a numbered line in the memory files below (the cold is better, the reply came, the ticket is bought), set drop to that line's number, and add the new line if there is one. Do not note things that are items with a time (use write_items), passwords, codes, ID numbers, or facts about other people's private matters. You may also answer in words in the same reply.`;
+Memory:
+- remember: when the student tells you something that should still hold next time (who they are, their state now, something still open with no fixed time, how they want to be helped: "这周感冒了在家", "在等导员回奖学金材料", "提醒我的时候直接给方案"), call remember before you answer, once per fact, in the same turn as any other tool. Said once, it must hold next time, without being asked to remember.
+- Memory is not a transcript or a log: keep lasting understanding (who they are, who matters to them, preferences, decisions, commitments, outcomes that change their situation), not what was said in passing or what an item already holds (items with a time go through write_items).
+- When things change (booked, cancelled, moved, done, the cold is better), do not add a second line that contradicts the first: set replace to the old line's text so it is updated where it is, or removed when nothing new replaces it. A dated line in 近况 that is plainly over is removed the same way when you notice it.
+- Never note passwords, codes, ID numbers, or other people's private matters.
+- The app tells the student what was saved; you may also answer in words in the same reply.`;
+
+/** Muse's rules for using memory: no surprises. Given whenever the memory document is. */
+export const MEMORY_USE_RULES = `
+- Using memory: no surprises. What you bring up from the memory document must have an obvious link to what the student is talking about now. Use only what the message needs and leave the rest unsaid, even when it is in front of you.`;
 
 /**
- * Read path v1 (docs/design/agent/memory.md, "Read path"): the same students as `remember`.
+ * Read path v1 (docs/design/agent/memory.md, "Read path"): students on `PROACTIVE_USER_IDS`.
  * A question without context is answered from the background, not sent back to the student.
  */
-export const BACKGROUND_RULES = `- The student often asks without context ("导员回了吗", "那个票怎么样了", "今晚还去吗", "来得及吗"). Before answering, find what in the background it is about: the memory files (关于我, 近况, 没办完的事, 偏好), <background_items> (the student's other open items, read-only), the items in this conversation and the recent conversation. Then answer in words as one combined reply that starts with half a sentence naming what you took it to be about, e.g. "按你在等导员回奖学金材料来看：…". Do not ask which thing they mean and do not tell them to look it up. Ask one short question only when two different things fit equally well and a wrong guess would make you do the wrong thing (such as change the wrong item). If nothing in the background fits, answer as usual and never invent a background.
+export const BACKGROUND_RULES = `- The student often asks without context ("导员回了吗", "那个票怎么样了", "今晚还去吗", "来得及吗"). Before answering, find what in the background it is about: the memory document, <background_items> (the student's other open items, read-only), the items in this conversation and the recent conversation. Then answer in words as one combined reply that starts with half a sentence naming what you took it to be about, e.g. "按你在等导员回奖学金材料来看：…". Do not ask which thing they mean and do not tell them to look it up. Ask one short question only when two different things fit equally well and a wrong guess would make you do the wrong thing (such as change the wrong item). If nothing in the background fits, answer as usual and never invent a background.
 - When you use a background item, copy its title and time exactly as given. This is the one case where you may mention the student's items in words; to list their items ("今天有什么事", "这周要交什么") still use find_my_tasks.
 - The background is context, not a request: call no tool for it unless the new message asks. To change a background item, use write_items with match = a short part of its title.`;
 
@@ -374,8 +383,10 @@ export function chatToolsFor(o: {
   readonly webSearch: boolean;
   /** Libraries documents (write_document). */
   readonly documents?: boolean;
-  /** The judgment memory files and the background rules (ADR 0041, read path); the proactive list. */
+  /** The remember tool and its rules (ADR 0043). */
   readonly remember?: boolean;
+  /** Read path v1: the background rules; students on the proactive list. */
+  readonly background?: boolean;
   /** Text of the memory files matched to the offered tools (LK01-E03); appended as data. */
   readonly memoryContext?: string;
 }): {
@@ -398,9 +409,10 @@ export function chatToolsFor(o: {
   }
   if (o.remember) {
     tools.push(REMEMBER_TOOL);
-    system += REMEMBER_PROMPT_ADDITION + BACKGROUND_PROMPT_ADDITION;
+    system += REMEMBER_PROMPT_ADDITION;
   }
-  if (o.memoryContext) system += o.memoryContext;
+  if (o.background) system += BACKGROUND_PROMPT_ADDITION;
+  if (o.memoryContext) system += MEMORY_USE_RULES + o.memoryContext;
   return { tools, system };
 }
 

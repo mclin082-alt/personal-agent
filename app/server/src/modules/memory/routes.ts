@@ -1,4 +1,4 @@
-import { aboutMeInputSchema, MEMORY_NAMES } from '@pa/domain';
+import { MEMORY_NAMES, memoryDocInputSchema } from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { type Identity, requireUser, scopeOf } from '../identity/index.ts';
@@ -15,12 +15,15 @@ export function registerMemoryRoutes(
 
   app.get('/memories', auth, async (req, reply) => reply.send({ memories: await memory.list(scopeOf(req)) }));
 
-  // "About me" (B02): the only file the student writes themselves.
-  app.put('/memories/about', auth, async (req, reply) => {
-    const b = aboutMeInputSchema.safeParse(req.body);
+  // The memory document (ADR 0043): the student saves the whole text. 409 when the model (or
+  // another tab) changed it since it was loaded; the current text comes back.
+  app.put('/memories/memory', auth, async (req, reply) => {
+    const b = memoryDocInputSchema.safeParse(req.body);
     if (!b.success) return reply.code(400).send({ error: 'invalid_body' });
-    await memory.setText(scopeOf(req), 'about', b.data.body);
-    return reply.code(204).send();
+    const r = await memory.saveDocument(scopeOf(req), b.data.body, b.data.version);
+    return r.ok
+      ? reply.send({ memory: r.memory })
+      : reply.code(409).send({ error: 'memory_changed', memory: r.memory });
   });
 
   app.delete('/memories/:name', auth, async (req, reply) => {

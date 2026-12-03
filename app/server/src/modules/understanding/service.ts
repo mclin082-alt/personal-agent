@@ -141,8 +141,8 @@ export interface UnderstandingOptions {
   /** Libraries documents (write_document); null means the tool is not offered. */
   readonly documents?: DocumentWriter | null;
   /**
-   * Students who get `remember`, the judgment memory files and their open items as background
-   * (ADR 0041 and the read path, docs/design/agent/memory.md; `PROACTIVE_USER_IDS`).
+   * Students who get their open items as background (the read path, docs/design/agent/memory.md;
+   * `PROACTIVE_USER_IDS`). The memory document and `remember` are for everyone (ADR 0043).
    */
   readonly rememberUserIds?: ReadonlySet<string>;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
@@ -297,13 +297,11 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   /** Typed messages: the model may call a tool (docs/design/agent/tools.md). */
   const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, user: string) => {
     const luckin = opts.luckin?.enabledFor(scope) ?? false;
-    const remember = Boolean(opts.memory) && (opts.rememberUserIds?.has(scope.userId) ?? false);
+    // ADR 0043: every student has the memory document and remember; the read path stays on the list.
+    const remember = Boolean(opts.memory);
+    const background = opts.rememberUserIds?.has(scope.userId) ?? false;
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
-    const memoryNames = [
-      ...ALWAYS_MEMORIES,
-      ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : []),
-      ...(remember ? (TOOL_MEMORIES.remember ?? []) : []),
-    ];
+    const memoryNames = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
     const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
     const guest = (await opts.isGuest?.(scope)) ?? false;
     const { tools, system } = chatToolsFor({
@@ -311,6 +309,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       webSearch: opts.webSearch !== null && !guest,
       documents: Boolean(opts.documents) && !guest,
       remember,
+      background,
       memoryContext,
     });
     return callModel<ToolsOutcome[] | typeof TASK_ARGS_UNUSABLE>(
@@ -518,10 +517,9 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         return 'document';
       }
       case 'remember': {
-        // ADR 0041: one line in a judgment memory file, written by the server; the reply says what.
-        if (!opts.memory || !opts.rememberUserIds?.has(scope.userId)) return 'answer';
-        const r = await opts.memory.remember(scope, chosen.args.file, chosen.args);
-        return answer(rememberReply(chosen.args.file, r));
+        // ADR 0043: one line in the memory document, written by the server; the reply says what.
+        if (!opts.memory) return 'answer';
+        return answer(rememberReply(await opts.memory.remember(scope, chosen.args)));
       }
       case 'propose_goal': {
         // Creates no task: saves the plan as a card the student confirms (ADR 0024).

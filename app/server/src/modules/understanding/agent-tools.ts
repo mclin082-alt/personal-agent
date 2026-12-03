@@ -29,6 +29,7 @@ import {
   BACKGROUND_RULES,
   CHAT_TOOLS,
   LUCKIN_TOOL,
+  MEMORY_USE_RULES,
   parseToolsReply,
   type ToolsOutcome,
   WEB_SEARCH_TOOL,
@@ -99,7 +100,7 @@ export interface ChatAgentHostOptions {
   /** Libraries documents; null means write_document is not offered. */
   readonly documents?: DocumentWriter | null;
   readonly limits: UsageLimits;
-  /** Read path v1: students who get the judgment memory files and their open items as background. */
+  /** Read path v1: students who get their open items as background. */
   readonly backgroundUserIds?: ReadonlySet<string>;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
@@ -301,18 +302,14 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
         tools.push(orderLuckin(luckin));
         system += AGENT_LUCKIN_ADDITION;
       }
-      // Read path v1: the background rules may name items from the message's background;
-      // the judgment memory files come with them, as in the one-call chat.
+      // Read path v1: the background rules may name items from the message's background.
       const background = o.backgroundUserIds?.has(scope.userId) ?? false;
       if (background) system += AGENT_BACKGROUND_ADDITION;
       // Memory files are matched to the tools on offer by fixed rules, as in the one-call chat.
       if (o.memory) {
-        const names = [
-          ...ALWAYS_MEMORIES,
-          ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : []),
-          ...(background ? (TOOL_MEMORIES.remember ?? []) : []),
-        ];
-        system += await o.memory.contextFor(scope, names);
+        const names = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
+        const context = await o.memory.contextFor(scope, names);
+        if (context) system += MEMORY_USE_RULES + context;
       }
       return { system, tools };
     },

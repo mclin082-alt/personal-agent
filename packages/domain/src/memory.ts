@@ -1,37 +1,27 @@
 import { z } from 'zod';
 
 /**
- * Memory files (LK01-E03, docs/experiments/LK01-luckin-mcp-order.md). One file per user and topic.
- * Each file has a text body (what the user and the model read) and data (exact ids the server
- * uses). Files are written from evidence (e.g. a paid order), typed by the student ("About me",
- * B02), or, for the three judgment files, added by the model through `remember` (ADR 0041). The
- * user can see and delete every file. Before a tool runs, the files matched to that tool are
- * loaded; ALWAYS_MEMORIES are loaded for every chat message.
+ * Memory (ADR 0043). Two files per user: `memory` 我的记忆, one document the student and the model
+ * both edit (what the student is like, their state now, what is still open, how they want
+ * things), and `coffee`, written by the server from paid orders (LK01-E03). The document goes
+ * with every chat message, to the read path and to every proactive look; the coffee file only
+ * when `order_luckin` is offered. The student sees and edits the document in Settings.
  */
 
-export const MEMORY_NAMES = ['coffee', 'about', 'status', 'open_loops', 'preferences'] as const;
+export const MEMORY_NAMES = ['coffee', 'memory'] as const;
 export type MemoryName = (typeof MEMORY_NAMES)[number];
 
 export const MEMORY_TITLES: Record<MemoryName, string> = {
   coffee: '咖啡',
-  about: '关于我',
-  status: '近况',
-  open_loops: '没办完的事',
-  preferences: '偏好',
+  memory: '我的记忆',
 };
 
 /** Files given to the model with every chat message, whatever tools are on offer. */
-export const ALWAYS_MEMORIES: readonly MemoryName[] = ['about'];
+export const ALWAYS_MEMORIES: readonly MemoryName[] = ['memory'];
 
-/** "About me" (B02): free text the student writes in Settings, e.g. major, year, timetable, habits. */
-export const ABOUT_ME_MAX_CHARS = 1000;
-export const aboutMeInputSchema = z.object({ body: z.string().max(ABOUT_ME_MAX_CHARS) });
-export type AboutMeInput = z.infer<typeof aboutMeInputSchema>;
-
-/** Which memory files a chat tool needs as context. Fixed rules, no search. */
+/** Which extra memory files a chat tool needs as context. Fixed rules, no search. */
 export const TOOL_MEMORIES: Readonly<Record<string, readonly MemoryName[]>> = {
   order_luckin: ['coffee'],
-  remember: ['status', 'open_loops', 'preferences'],
 };
 
 export const memoryViewSchema = z.object({
@@ -43,117 +33,151 @@ export const memoryViewSchema = z.object({
 export type MemoryView = z.infer<typeof memoryViewSchema>;
 export const memoryListResponseSchema = z.object({ memories: z.array(memoryViewSchema) });
 
-// --- judgment files (ADR 0041) -----------------------------------------------------------------
+// --- the memory document (ADR 0043) -----------------------------------------------------------
 
-/**
- * What the proactive loop needs at the moment it judges: the student's current state, what is
- * still open, and how they want things. One line per fact, newest first, each with its date.
- */
-export const JUDGMENT_MEMORIES = ['status', 'open_loops', 'preferences'] as const;
-export type JudgmentMemoryName = (typeof JUDGMENT_MEMORIES)[number];
-
-export const isJudgmentMemory = (n: string): n is JudgmentMemoryName =>
-  (JUDGMENT_MEMORIES as readonly string[]).includes(n);
-
-/** Lines kept per file; the oldest drop off first. */
-export const JUDGMENT_MEMORY_CAPS: Readonly<Record<JudgmentMemoryName, number>> = {
-  status: 10,
-  open_loops: 15,
-  preferences: 20,
-};
-
-/** 近况 is about now: a line older than this no longer counts and is removed. */
-export const STATUS_TTL_DAYS = 14;
+/** The whole document goes into every prompt, so it has a hard size. */
+export const MEMORY_DOC_MAX_CHARS = 6000;
 export const MEMORY_LINE_MAX_CHARS = 120;
+/** Headings the model files lines under; the student may rename or delete them. */
+export const MEMORY_SECTIONS = ['关于我', '近况', '没办完的事', '偏好'] as const;
+const DEFAULT_SECTION = '其他';
 
-export const memoryLineSchema = z.object({ id: z.string(), text: z.string(), at: z.string() });
-export type MemoryLine = z.infer<typeof memoryLineSchema>;
-export const judgmentMemorySchema = z.object({ lines: z.array(memoryLineSchema) });
-export type JudgmentMemory = z.infer<typeof judgmentMemorySchema>;
+/** The student's save: the text, and the version (updatedAt) it was loaded at; null = none yet. */
+export const memoryDocInputSchema = z.object({
+  body: z.string().max(MEMORY_DOC_MAX_CHARS),
+  version: z.string().nullable(),
+});
+export type MemoryDocInput = z.infer<typeof memoryDocInputSchema>;
+export const memoryDocResponseSchema = z.object({ memory: memoryViewSchema.nullable() });
+export type MemoryDocResponse = z.infer<typeof memoryDocResponseSchema>;
 
-/** Stored data as a judgment file; anything unreadable counts as empty. */
-export function readJudgmentMemory(data: unknown): JudgmentMemory {
-  const r = judgmentMemorySchema.safeParse(data);
-  return r.success ? r.data : { lines: [] };
-}
-
-/** The lines that still count at `now`, newest first (expired 近况 left out). */
-export function liveLines(name: JudgmentMemoryName, memory: JudgmentMemory, now: Date): MemoryLine[] {
-  const lines = [...memory.lines].sort((a, b) => b.at.localeCompare(a.at));
-  if (name !== 'status') return lines;
-  const since = now.getTime() - STATUS_TTL_DAYS * 86_400_000;
-  return lines.filter((l) => Date.parse(l.at) >= since);
-}
+const oneLine = (s: string | null | undefined, max: number) =>
+  s?.replace(/\s+/g, ' ').trim().slice(0, max) || null;
 
 export const rememberArgsSchema = z
   .object({
-    file: z.enum(JUDGMENT_MEMORIES),
+    /** The new line; null to only remove `replace`. */
     add: z
       .string()
       .nullish()
-      .transform((s) => s?.replace(/\s+/g, ' ').trim().slice(0, MEMORY_LINE_MAX_CHARS) || null),
-    // Models sometimes send the number as a string, or 0 for "none".
-    drop: z
-      .union([z.number(), z.string()])
+      .transform((s) => oneLine(s, MEMORY_LINE_MAX_CHARS)),
+    /** The heading to file `add` under (近况, 没办完的事, 偏好, 关于我 or one already there). */
+    section: z
+      .string()
       .nullish()
-      .transform((v) => {
-        const n = Number(v);
-        return Number.isInteger(n) && n > 0 ? n : null;
-      }),
+      .transform((s) => oneLine(s?.replace(/^#+/, ''), 20)),
+    /** Part of an existing line, copied from the document, that is now wrong, outdated or done. */
+    replace: z
+      .string()
+      .nullish()
+      .transform((s) => oneLine(s, 200)),
   })
-  .refine((a) => a.add !== null || a.drop !== null, { message: 'add or drop is required' });
+  .refine((a) => a.add !== null || a.replace !== null, { message: 'add or replace is required' });
 export type RememberArgs = z.infer<typeof rememberArgsSchema>;
 
-export interface RememberResult {
-  readonly memory: JudgmentMemory;
-  readonly added: MemoryLine | null;
-  readonly dropped: MemoryLine | null;
+export type RememberOutcome =
+  | { readonly kind: 'added'; readonly line: string }
+  | { readonly kind: 'replaced'; readonly line: string; readonly old: string }
+  | { readonly kind: 'removed'; readonly old: string }
+  | { readonly kind: 'not_found'; readonly target: string }
+  | { readonly kind: 'ambiguous'; readonly target: string }
+  | { readonly kind: 'full' };
+
+const HEADING = /^#{1,6}\s+(.+?)\s*$/;
+const DATE_SUFFIX = /\s*（\d{1,2}月\d{1,2}日）\s*$/;
+/** A line as the model would quote it: no list mark, no trailing date. */
+function factOf(line: string): string {
+  return line
+    .replace(/^\s*(?:[-*•]|\d+[.、])\s*/, '')
+    .replace(DATE_SUFFIX, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+const isFact = (line: string) => line.trim() !== '' && !HEADING.test(line);
+
+/** Index of the one fact line `target` names, or why there is none. */
+function findLine(lines: readonly string[], target: string): number | 'not_found' | 'ambiguous' {
+  const t = factOf(target);
+  if (!t) return 'not_found';
+  const hits = lines.flatMap((l, i) => (isFact(l) && factOf(l).includes(t) ? [i] : []));
+  if (hits.length === 1) return hits[0] as number;
+  if (hits.length === 0) return 'not_found';
+  const exact = hits.filter((i) => factOf(lines[i] as string) === t);
+  return exact.length === 1 ? (exact[0] as number) : 'ambiguous';
+}
+
+/** Where a new line under `section` goes: after the section's last line, or a new section at the end. */
+function insertUnder(lines: string[], section: string, line: string): string[] {
+  const h = lines.findIndex((l) => HEADING.exec(l)?.[1] === section);
+  if (h < 0) {
+    const body = [...lines];
+    while (body.length && body[body.length - 1]?.trim() === '') body.pop();
+    return [...body, ...(body.length ? [''] : []), `## ${section}`, line];
+  }
+  let end = h + 1;
+  while (end < lines.length && !HEADING.test(lines[end] as string)) end++;
+  let last = end - 1;
+  while (last > h && (lines[last] as string).trim() === '') last--;
+  return [...lines.slice(0, last + 1), line, ...lines.slice(last + 1)];
 }
 
 /**
- * One `remember` call: drop line `drop` (its number in the file as the model saw it, newest
- * first), then add `add` on top. The same text again only moves to the top with the new date.
- * Expired 近况 is removed on every write; the cap keeps the newest lines.
+ * One `remember` call on the document (ADR 0043): replace the line `replace` names with `add`
+ * (or remove it when there is nothing to add), or add `add` under its section. Every line the
+ * model writes carries its day; the same fact again only gets the new day. Nothing else in the
+ * document changes, so a bad call can spoil one line at most.
  */
 export function applyRemember(
-  name: JudgmentMemoryName,
-  current: JudgmentMemory | null,
-  args: Pick<RememberArgs, 'add' | 'drop'>,
+  body: string,
+  args: Pick<RememberArgs, 'add' | 'section' | 'replace'>,
   at: Date,
-  newId: string,
-): RememberResult {
-  let lines = liveLines(name, current ?? { lines: [] }, at);
-  let dropped: MemoryLine | null = null;
-  if (args.drop !== null && args.drop <= lines.length) {
-    dropped = lines[args.drop - 1] ?? null;
-    lines = lines.filter((l) => l !== dropped);
-  }
-  let added: MemoryLine | null = null;
-  if (args.add) {
-    const same = lines.find((l) => l.text === args.add);
-    added = { id: same?.id ?? newId, text: args.add, at: at.toISOString() };
-    lines = [added, ...lines.filter((l) => l !== same)];
-  }
-  return { memory: { lines: lines.slice(0, JUDGMENT_MEMORY_CAPS[name]) }, added, dropped };
-}
+): { readonly body: string; readonly outcome: RememberOutcome } {
+  const lines = body.trim() === '' ? [] : body.split('\n');
+  const dated = args.add ? `- ${args.add}（${shanghaiDay(at.toISOString())}）` : null;
+  const finish = (out: string[], outcome: RememberOutcome) => {
+    const text = out.join('\n').trim();
+    if (outcome.kind !== 'removed' && text.length > MEMORY_DOC_MAX_CHARS)
+      return { body, outcome: { kind: 'full' } as const };
+    return { body: text, outcome };
+  };
+  const swap = (i: number, line: string) => lines.map((l, j) => (j === i ? line : l));
 
-/** The readable text: numbered (the numbers `drop` refers to), newest first, each with its day. */
-export function judgmentMemoryBody(name: JudgmentMemoryName, memory: JudgmentMemory, now: Date): string {
-  return liveLines(name, memory, now)
-    .map((l, i) => `${i + 1}. ${l.text}（${shanghaiDay(l.at)}）`)
-    .join('\n');
+  if (args.replace) {
+    const i = findLine(lines, args.replace);
+    if (typeof i !== 'number') return { body, outcome: { kind: i, target: args.replace } };
+    const old = factOf(lines[i] as string);
+    if (dated && args.add) return finish(swap(i, dated), { kind: 'replaced', line: args.add, old });
+    return finish(
+      lines.filter((_, j) => j !== i),
+      { kind: 'removed', old },
+    );
+  }
+  if (!dated || !args.add) return { body, outcome: { kind: 'not_found', target: '' } };
+  const fact = factOf(args.add);
+  const same = lines.findIndex((l) => isFact(l) && factOf(l) === fact);
+  if (same >= 0) return finish(swap(same, dated), { kind: 'added', line: args.add });
+  return finish(insertUnder(lines, args.section ?? DEFAULT_SECTION, dated), {
+    kind: 'added',
+    line: args.add,
+  });
 }
 
 /** The reply line under the answer, so a save is never silent. */
-export function rememberReply(
-  name: JudgmentMemoryName,
-  r: Pick<RememberResult, 'added' | 'dropped'>,
-): string {
-  const title = MEMORY_TITLES[name];
-  if (r.added && r.dropped) return `已更新（${title}）：${r.added.text}（替换了：${r.dropped.text}）`;
-  if (r.added) return `记下了（${title}）：${r.added.text}`;
-  if (r.dropped) return `划掉了（${title}）：${r.dropped.text}`;
-  return `「${title}」里没有这一条，没有改动。`;
+export function rememberReply(o: RememberOutcome): string {
+  switch (o.kind) {
+    case 'added':
+      return `记下了：${o.line}`;
+    case 'replaced':
+      return o.old === o.line ? `记下了：${o.line}` : `已更新：${o.line}（替换了：${o.old}）`;
+    case 'removed':
+      return `划掉了：${o.old}`;
+    case 'not_found':
+      return `记忆里没找到「${o.target}」，没有改动。`;
+    case 'ambiguous':
+      return `记忆里有几条都像「${o.target}」，没有改动。`;
+    case 'full':
+      return `记忆满了（${MEMORY_DOC_MAX_CHARS} 字），这条没记上：先在「设置 → 记忆」里删掉一些。`;
+  }
 }
 
 // --- coffee -----------------------------------------------------------------------------------

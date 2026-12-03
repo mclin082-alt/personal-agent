@@ -70,39 +70,42 @@ describe('proactive loop', () => {
     await dbs.close();
   });
 
-  describe('remember', () => {
-    it('notes a line from chat, says so, and the next chat sees it numbered', async () => {
-      llm.push(toolCall('remember', { file: 'status', add: '这周感冒，在家休息', drop: null }));
+  describe('remember (ADR 0043: the memory document)', () => {
+    it('notes a line from chat, says so, and the next chat sees it in the document', async () => {
+      llm.push(toolCall('remember', { add: '这周感冒，在家休息', section: '近况', replace: null }));
       await req(a, 'POST', '/api/messages', { text: '我这周感冒了在家休息' });
       await stack.drain();
       expect(llm.calls.at(-1)?.tools?.map((t) => t.name)).toContain('remember');
-      expect((await conversation(a)).at(-1).text).toBe('记下了（近况）：这周感冒，在家休息');
+      expect((await conversation(a)).at(-1).text).toBe('记下了：这周感冒，在家休息');
       const files = (await req(a, 'GET', '/api/memories')).json().memories;
       expect(files).toEqual([
-        expect.objectContaining({ name: 'status', title: '近况', body: '1. 这周感冒，在家休息（12月2日）' }),
+        expect.objectContaining({
+          name: 'memory',
+          title: '我的记忆',
+          body: '## 近况\n- 这周感冒，在家休息（12月2日）',
+        }),
       ]);
 
-      // The cold is better: the model drops line 1 and adds the new state; its words come too.
+      // The cold is better: the model replaces the line by its text; its words come too.
       llm.push({
-        __toolCall: { name: 'remember', args: { file: 'status', add: '感冒好了', drop: 1 } },
+        __toolCall: { name: 'remember', args: { add: '感冒好了', section: '近况', replace: '这周感冒' } },
       });
       at('2026-12-04T09:00:00');
       await req(a, 'POST', '/api/messages', { text: '感冒好了' });
       await stack.drain();
       expect(llm.calls.at(-1)?.system).toContain(
-        '<memory name="status">\n1. 这周感冒，在家休息（12月2日）\n</memory>',
+        '<memory name="memory">\n## 近况\n- 这周感冒，在家休息（12月2日）\n</memory>',
       );
-      expect((await conversation(a)).at(-1).text).toBe(
-        '已更新（近况）：感冒好了（替换了：这周感冒，在家休息）',
-      );
+      expect((await conversation(a)).at(-1).text).toBe('已更新：感冒好了（替换了：这周感冒，在家休息）');
     });
 
-    it('is offered only to students on the list', async () => {
+    it('is offered to students off the list too; the read path is not', async () => {
       llm.push('你好');
       await req(b, 'POST', '/api/messages', { text: '我这周感冒了' });
       await stack.drain();
-      expect(llm.calls.at(-1)?.tools?.map((t) => t.name)).not.toContain('remember');
-      expect(llm.calls.at(-1)?.system).not.toContain('remember:');
+      expect(llm.calls.at(-1)?.tools?.map((t) => t.name)).toContain('remember');
+      expect(llm.calls.at(-1)?.system).toContain('remember:');
+      expect(llm.calls.at(-1)?.system).not.toContain('Background for this student');
     });
   });
 

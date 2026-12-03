@@ -1235,18 +1235,18 @@ button.link.danger {
     max-width: 72%;
   }
 }
-/* "About me" (B02): a text box that fills the row. */
-.settings-row.about-me {
+/* The memory document (ADR 0043): a text box that fills the row. */
+.settings-row.memory-doc {
   flex-direction: column;
   align-items: stretch;
 }
-.about-me textarea {
+.memory-doc textarea {
   width: 100%;
   box-sizing: border-box;
   font: inherit;
   resize: vertical;
 }
-.about-me-actions {
+.memory-doc-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;

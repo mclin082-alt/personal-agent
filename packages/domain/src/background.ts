@@ -19,11 +19,13 @@ export const BACKGROUND_PAST_DAYS = 7;
 export function itemBriefLine(t: TaskView, now: Date): string {
   const kind = kindOf(t);
   const at = (v: string | null) => (v ? formatShanghai(new Date(v)) : '');
+  // A date-only task (N17, the 时间 switch off) is due on its day, not at 23:59.
+  const day = (v: string | null) => at(v).replace(/ \d{2}:\d{2}$/, '');
   const time =
     kind === 'event'
       ? `开始 ${at(t.startAt)}${hasNoEnd(t) ? '' : `，结束 ${at(t.dueAt)}`}`
       : t.dueAt
-        ? `截止 ${at(t.dueAt)}${Date.parse(t.dueAt) < now.getTime() ? '（已过期）' : ''}`
+        ? `截止 ${t.allDay ? day(t.dueAt) : at(t.dueAt)}${Date.parse(t.dueAt) < now.getTime() ? '（已过期）' : ''}`
         : '时间未定';
   return [
     kind === 'event' ? '日程' : '待办',

@@ -1,11 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import {
-  DATA_NOTICE_VERSION,
-  JUDGMENT_MEMORIES,
-  type JudgmentMemoryName,
-  shanghaiIso,
-  shanghaiWindows,
-} from '@pa/domain';
+import { DATA_NOTICE_VERSION, shanghaiIso, shanghaiWindows } from '@pa/domain';
 import { eq } from 'drizzle-orm';
 import { messages } from '../db/schema.ts';
 import {
@@ -23,7 +17,7 @@ import { createSystemDatabase } from '../platform/db-system.ts';
 /**
  * Today demo seed (ADR 0042). Creates the shared demo account if this host does not have it,
  * then resets it to the seeded state: the conversation is cleared, every open item is
- * cancelled, the three judgment files are rewritten, and the Sanxingdui plan item is back.
+ * cancelled, the memory document is rewritten, and the Sanxingdui plan item is back.
  * Run it before a demo (and nightly while the demo link is out):
  *
  *   pnpm seed:demo
@@ -33,20 +27,30 @@ import { createSystemDatabase } from '../platform/db-system.ts';
  * The account's password is random and never printed; the only way in is POST /auth/demo.
  */
 
-const STATUS_LINES = ['正在计划这周末去三星堆玩一天，攻略做到一半'];
-const OPEN_LOOP_LINES = [
-  '去三星堆的高铁票还没订',
-  '三星堆博物馆的门票还没订',
-  '去三星堆的出发时间还没定',
-  '三星堆那天的午饭还没想好',
-];
-const PREFERENCE_LINES = ['高铁要靠窗', '别太早，起不来', '一天来回，别太晚回'];
-
-const SEED_LINES: Readonly<Record<JudgmentMemoryName, readonly string[]>> = {
-  status: STATUS_LINES,
-  open_loops: OPEN_LOOP_LINES,
-  preferences: PREFERENCE_LINES,
-};
+/** The memory document (ADR 0043), as the model would have written it from earlier chats. */
+function seedDocument(now: Date): string {
+  const day = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: 'long',
+    day: 'numeric',
+  }).format(now);
+  const d = (line: string) => `- ${line}（${day}）`;
+  return [
+    '## 近况',
+    d('正在计划这周末去三星堆玩一天，攻略做到一半'),
+    '',
+    '## 没办完的事',
+    d('去三星堆的高铁票还没订'),
+    d('三星堆博物馆的门票还没订'),
+    d('去三星堆的出发时间还没定'),
+    d('三星堆那天的午饭还没想好'),
+    '',
+    '## 偏好',
+    d('高铁要靠窗'),
+    d('别太早，起不来'),
+    d('一天来回，别太晚回'),
+  ].join('\n');
+}
 
 /**
  * An item needs a start or a deadline (tasks service, checkFields). The plan item gets this
@@ -62,6 +66,8 @@ const PLAN_ITEM = {
   title: '三星堆一日游（规划中）',
   dueAt: thisSundayEnd(new Date()),
   startAt: null,
+  // Date only: "by this weekend", without a 23:59 the model would read as a real deadline.
+  allDay: true,
   location: '三星堆博物馆',
   requirements:
     '想看的展厅：陈列馆一层世纪逐梦、巍然王都，二层天地人神，还有修复馆。' +
@@ -119,19 +125,13 @@ try {
   });
   if (!plan.ok) throw new Error(`the plan item was not saved: ${plan.error}`);
 
-  // 3. The three judgment files, rewritten from empty (remember adds newest first, so the
-  // lines go in backwards to read in the order above).
+  // 3. The memory document, rewritten whole; any other memory file goes.
   const memory = createMemory({ appDb: app.db });
-  for (const name of JUDGMENT_MEMORIES) {
-    await memory.remove(scope, name);
-    for (const line of [...SEED_LINES[name]].reverse()) {
-      await memory.remember(scope, name, { add: line, drop: null });
-    }
-  }
+  for (const f of await memory.list(scope)) await memory.remove(scope, f.name);
+  const saved = await memory.saveDocument(scope, seedDocument(new Date()), null);
+  if (!saved.ok) throw new Error('the memory document was not saved');
 
-  console.log(
-    'demo account reset: conversation cleared, items cancelled, memories and the plan item restored',
-  );
+  console.log('demo account reset: conversation cleared, items cancelled, memory and the plan item restored');
   console.log(`user id: ${user.id}`);
   console.log('next: put this id in PROACTIVE_USER_IDS in deploy/.env, then update or restart the host');
 } finally {

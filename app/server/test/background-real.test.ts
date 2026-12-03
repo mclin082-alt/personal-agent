@@ -82,13 +82,11 @@ describe.skipIf(!key)('read path (real model)', () => {
     // The state, as remember and earlier chats would have left it two days before.
     const scope = unsafeCreateUserScope(a.id);
     const memory = stack.services.memory;
-    await memory.remember(scope, 'status', { add: '这周感冒，在宿舍休息', drop: null });
-    await memory.remember(scope, 'open_loops', { add: '奖学金材料交给导员了，在等他回复', drop: null });
-    await memory.remember(scope, 'open_loops', {
-      add: '想买 12 月 20 日去成都的高铁票，还没放票',
-      drop: null,
-    });
-    await memory.remember(scope, 'preferences', { add: '提醒时直接给方案，别只说别忘了', drop: null });
+    const note = (section: string, add: string) => memory.remember(scope, { add, section, replace: null });
+    await note('近况', '这周感冒，在宿舍休息');
+    await note('没办完的事', '奖学金材料交给导员了，在等他回复');
+    await note('没办完的事', '想买 12 月 20 日去成都的高铁票，还没放票');
+    await note('偏好', '提醒时直接给方案，别只说别忘了');
     await task('奖学金材料交给导员', '2026-12-05T17:00:00', { requirements: '成绩单盖章 + 申请表' });
     await task('大学物理实验报告', '2026-12-02T23:59:00', { requirements: '手写，拍照传到学习通' });
     await task('线性代数期末考试', '2026-12-03T11:00:00', {

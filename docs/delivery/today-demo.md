@@ -38,6 +38,13 @@ Design: [ADR 0042](../decisions/0042-today-demo-account.md)
 - The demo account's sessions are ordinary 30-day sessions; a reset does not sign earlier visitors out.
 - Deleting the conversation leaves uploaded files on disk (rows cascade, files do not), the same trade the guest purge already makes the other way; a demo visitor has no reason to upload.
 
+## Changes after the host run (2026-12-03, late)
+
+- On the host: the seed ran, `PROACTIVE_USER_IDS` set, the owner opened `/today`: the first starter answered with the seeded background. The owner found it rough and too close to "remember and recall".
+- Memory is now one document ([ADR 0043](../decisions/0043-memory-one-document.md)); the seed writes it and Settings shows it.
+- The host's proactive looks write into the demo chat (the account is on the list). The starters now stay under such a message until the visitor asks something: the assistant speaking first is part of the demo.
+- The plan item is date-only, so its background line reads 「截止 12月6日 周日」 without 23:59.
+
 ## Local rehearsal (2026-12-03 evening, before the host run)
 
 Cloud session, local PostgreSQL, API + worker + web dev server, `PROACTIVE_USER_IDS` set to the seeded id, real model (deepseek-v4.1-flash-1017). Not the host, and not a real visitor.

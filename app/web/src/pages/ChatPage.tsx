@@ -142,24 +142,12 @@ export function ChatPage({
   return (
     <section className="chat-page">
       <div className="conversation" aria-live="polite">
-        {messages.length === 0 &&
-          (demo ? (
-            <div className="demo-starters">
-              <p className="muted">这个账号的事我都记着。点一句试试，一句都不用交代背景：</p>
-              <div className="chips">
-                {DEMO_STARTERS.map((q) => (
-                  <button key={q} type="button" className="chip" onClick={() => void submit(q)}>
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <p className="muted">
-              把收到的通知粘贴到这里，我会整理成任务。也可以直接说：明天下午 2 点到 2 点半 coffee
-              chat、这个月想增重 1 公斤、今天有什么事、帮我写一份六级备考调研报告。
-            </p>
-          ))}
+        {messages.length === 0 && !demo && (
+          <p className="muted">
+            把收到的通知粘贴到这里，我会整理成任务。也可以直接说：明天下午 2 点到 2 点半 coffee
+            chat、这个月想增重 1 公斤、今天有什么事、帮我写一份六级备考调研报告。
+          </p>
+        )}
         {messages.map((m, i) => {
           // A Luckin card belongs to the reply that follows the student's request (LK01).
           const prev = messages[i - 1];
@@ -195,6 +183,20 @@ export function ChatPage({
             </Bubble>
           );
         })}
+        {/* The demo account: until the visitor asks something, the starters stay, under any
+            message the assistant sent first (a proactive look, ADR 0042). */}
+        {demo && !messages.some((m) => m.direction === 'in') && (
+          <div className="demo-starters">
+            <p className="muted">这个账号的事我都记着。点一句试试，一句都不用交代背景：</p>
+            <div className="chips">
+              {DEMO_STARTERS.map((q) => (
+                <button key={q} type="button" className="chip" onClick={() => void submit(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {openReminders && <ReminderNudge messages={messages} onOpen={openReminders} />}
         {waiting && <p className="muted small">正在识别…</p>}
         <div ref={endRef} className="chat-end" />

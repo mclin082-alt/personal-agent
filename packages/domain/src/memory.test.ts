@@ -3,7 +3,7 @@ import {
   addCoffeeOrder,
   applyRemember,
   coffeeMemoryBody,
-  judgmentMemoryBody,
+  MEMORY_DOC_MAX_CHARS,
   rememberArgsSchema,
   rememberReply,
   usualCoffee,
@@ -43,77 +43,70 @@ describe('coffee memory', () => {
   });
 });
 
-describe('judgment memory (ADR 0041)', () => {
-  const at = (iso: string) => new Date(iso);
-  const add = (text: string) => ({ add: text, drop: null });
+describe('the memory document (ADR 0043)', () => {
+  const d1 = new Date('2026-12-01T02:00:00Z');
+  const d2 = new Date('2026-12-02T02:00:00Z');
+  const add = (text: string, section: string | null = null) => ({ add: text, section, replace: null });
 
-  it('adds newest first, numbers the lines and dates them', () => {
-    let m = applyRemember(
-      'open_loops',
-      null,
-      add('在等导员回奖学金材料'),
-      at('2026-12-01T02:00:00Z'),
-      'a',
-    ).memory;
-    m = applyRemember('open_loops', m, add('想买去成都的票'), at('2026-12-02T02:00:00Z'), 'b').memory;
-    expect(judgmentMemoryBody('open_loops', m, at('2026-12-02T03:00:00Z'))).toBe(
-      '1. 想买去成都的票（12月2日）\n2. 在等导员回奖学金材料（12月1日）',
+  it('files a dated line under its section, making the section when it is missing', () => {
+    let r = applyRemember('', add('在等导员回奖学金材料', '没办完的事'), d1);
+    expect(r.body).toBe('## 没办完的事\n- 在等导员回奖学金材料（12月1日）');
+    r = applyRemember(r.body, add('这周感冒了', '近况'), d2);
+    r = applyRemember(r.body, add('想买去成都的票', '没办完的事'), d2);
+    expect(r.body).toBe(
+      '## 没办完的事\n- 在等导员回奖学金材料（12月1日）\n- 想买去成都的票（12月2日）\n\n## 近况\n- 这周感冒了（12月2日）',
     );
+    expect(rememberReply(r.outcome)).toBe('记下了：想买去成都的票');
   });
 
-  it('drops a line by its number, and can replace it in the same call', () => {
-    let m = applyRemember('status', null, add('感冒了，在家休息'), at('2026-12-01T02:00:00Z'), 'a').memory;
-    m = applyRemember('status', m, add('期末周'), at('2026-12-02T02:00:00Z'), 'b').memory;
-    const r = applyRemember('status', m, { add: '感冒好了', drop: 2 }, at('2026-12-03T02:00:00Z'), 'c');
-    expect(r.dropped?.text).toBe('感冒了，在家休息');
-    expect(r.memory.lines.map((l) => l.text)).toEqual(['感冒好了', '期末周']);
-    expect(rememberReply('status', r)).toBe('已更新（近况）：感冒好了（替换了：感冒了，在家休息）');
+  it('keeps what the student typed, headings or not', () => {
+    const typed = '大三，计算机专业\n周一到周五上午有课';
+    const r = applyRemember(typed, add('早上别发长消息', '偏好'), d1);
+    expect(r.body).toBe(`${typed}\n\n## 偏好\n- 早上别发长消息（12月1日）`);
   });
 
-  it('a number that is not in the file changes nothing', () => {
-    const m = applyRemember('preferences', null, add('早上别发长消息'), at('2026-12-01T02:00:00Z'), 'a');
-    const r = applyRemember('preferences', m.memory, { add: null, drop: 5 }, at('2026-12-02T02:00:00Z'), 'b');
-    expect(r.memory.lines).toHaveLength(1);
-    expect(rememberReply('preferences', r)).toBe('「偏好」里没有这一条，没有改动。');
+  it('replaces the one line named by part of its text, in place', () => {
+    const doc = '## 近况\n- 这周感冒，在宿舍休息（12月1日）\n- 期末周（12月1日）';
+    const r = applyRemember(doc, { add: '感冒好了', section: null, replace: '感冒，在宿舍' }, d2);
+    expect(r.body).toBe('## 近况\n- 感冒好了（12月2日）\n- 期末周（12月1日）');
+    expect(rememberReply(r.outcome)).toBe('已更新：感冒好了（替换了：这周感冒，在宿舍休息）');
   });
 
-  it('the same text again moves to the top instead of a second line', () => {
-    let m = applyRemember('preferences', null, add('早上别发长消息'), at('2026-12-01T02:00:00Z'), 'a').memory;
-    m = applyRemember('preferences', m, add('晚上十点后别找我'), at('2026-12-02T02:00:00Z'), 'b').memory;
-    m = applyRemember('preferences', m, add('早上别发长消息'), at('2026-12-03T02:00:00Z'), 'c').memory;
-    expect(m.lines.map((l) => [l.id, l.text])).toEqual([
-      ['a', '早上别发长消息'],
-      ['b', '晚上十点后别找我'],
-    ]);
+  it('removes a line, including one the student typed without a date', () => {
+    const r = applyRemember(
+      '大三\n还没买去成都的票',
+      { add: null, section: null, replace: '还没买去成都的票' },
+      d2,
+    );
+    expect(r.body).toBe('大三');
+    expect(rememberReply(r.outcome)).toBe('划掉了：还没买去成都的票');
   });
 
-  it('近况 expires after 14 days; the other files do not', () => {
-    const old = at('2026-11-01T02:00:00Z');
-    const now = at('2026-11-20T02:00:00Z');
-    const s = applyRemember('status', null, add('期中周'), old, 'a').memory;
-    const o = applyRemember('open_loops', null, add('等快递'), old, 'a').memory;
-    expect(judgmentMemoryBody('status', s, now)).toBe('');
-    expect(judgmentMemoryBody('open_loops', o, now)).toContain('等快递');
-    expect(applyRemember('status', s, add('期末周'), now, 'b').memory.lines.map((l) => l.text)).toEqual([
-      '期末周',
-    ]);
+  it('changes nothing when the line is not there or more than one line fits', () => {
+    const doc = '- 高铁票没订（12月1日）\n- 门票没订（12月1日）';
+    const missing = applyRemember(doc, { add: '订好了', section: null, replace: '午饭' }, d2);
+    expect(missing).toEqual({ body: doc, outcome: { kind: 'not_found', target: '午饭' } });
+    expect(rememberReply(missing.outcome)).toBe('记忆里没找到「午饭」，没有改动。');
+    const two = applyRemember(doc, { add: null, section: null, replace: '没订' }, d2);
+    expect(two.body).toBe(doc);
+    expect(two.outcome.kind).toBe('ambiguous');
   });
 
-  it('keeps at most the cap, newest first', () => {
-    let m = null;
-    for (let i = 0; i < 12; i++)
-      m = applyRemember('status', m, add(`第 ${i} 条`), new Date(Date.UTC(2026, 11, 1, i)), `id${i}`).memory;
-    expect(m?.lines).toHaveLength(10);
-    expect(m?.lines[0]?.text).toBe('第 11 条');
+  it('the same fact again only gets the new day', () => {
+    const r = applyRemember('## 偏好\n- 高铁要靠窗（12月1日）', add('高铁要靠窗', '偏好'), d2);
+    expect(r.body).toBe('## 偏好\n- 高铁要靠窗（12月2日）');
   });
 
-  it('validates the arguments: a file, and something to add or drop', () => {
-    expect(rememberArgsSchema.safeParse({ file: 'status', add: '  期末周  ', drop: null }).data).toEqual({
-      file: 'status',
-      add: '期末周',
-      drop: null,
-    });
-    expect(rememberArgsSchema.safeParse({ file: 'status', add: null, drop: null }).success).toBe(false);
-    expect(rememberArgsSchema.safeParse({ file: 'coffee', add: 'x', drop: null }).success).toBe(false);
+  it('refuses to grow past the cap, but may still remove', () => {
+    const big = `- ${'很长'.repeat(MEMORY_DOC_MAX_CHARS / 2 - 2)}`;
+    const r = applyRemember(big, add('再加一条', '近况'), d1);
+    expect(r).toEqual({ body: big, outcome: { kind: 'full' } });
+    expect(rememberReply(r.outcome)).toContain('记忆满了');
+  });
+
+  it('validates the arguments: something to add or to replace', () => {
+    expect(rememberArgsSchema.safeParse({ add: null, section: '近况', replace: null }).success).toBe(false);
+    const p = rememberArgsSchema.parse({ add: '  这周  感冒 ', section: '## 近况', replace: '' });
+    expect(p).toEqual({ add: '这周 感冒', section: '近况', replace: null });
   });
 });
