@@ -9,6 +9,8 @@ const PUBLIC_ROUTES = new Set([
   'GET /api/site',
   'POST /api/auth/register',
   'POST /api/auth/guest',
+  // The Today demo door (ADR 0042): signs in as the shared seeded account, 403 until seeded.
+  'POST /api/auth/demo',
   'POST /api/auth/login',
   'POST /api/auth/reset',
 ]);

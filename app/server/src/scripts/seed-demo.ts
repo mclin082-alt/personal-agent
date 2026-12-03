@@ -1,5 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { DATA_NOTICE_VERSION, JUDGMENT_MEMORIES, type JudgmentMemoryName } from '@pa/domain';
+import {
+  DATA_NOTICE_VERSION,
+  JUDGMENT_MEMORIES,
+  type JudgmentMemoryName,
+  shanghaiIso,
+  shanghaiWindows,
+} from '@pa/domain';
 import { eq } from 'drizzle-orm';
 import { messages } from '../db/schema.ts';
 import {
@@ -42,10 +48,19 @@ const SEED_LINES: Readonly<Record<JudgmentMemoryName, readonly string[]>> = {
   preferences: PREFERENCE_LINES,
 };
 
+/**
+ * An item needs a start or a deadline (tasks service, checkFields). The plan item gets this
+ * Sunday 23:59 (Asia/Shanghai) as its deadline: the "this weekend" anchor, not a departure
+ * time, so "出发时间还没定" stays true. Computed at each run, so a re-seed keeps it current.
+ */
+function thisSundayEnd(now: Date): string {
+  return shanghaiIso(new Date(shanghaiWindows(now).nextWeek.getTime() - 60_000));
+}
+
 const PLAN_ITEM = {
   type: 'attend',
   title: '三星堆一日游（规划中）',
-  dueAt: null,
+  dueAt: thisSundayEnd(new Date()),
   startAt: null,
   location: '三星堆博物馆',
   requirements:
