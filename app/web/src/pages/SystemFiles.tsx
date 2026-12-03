@@ -4,13 +4,21 @@ import {
   MEMORY_DEFAULTS,
   MEMORY_MAX_CHARS,
   MEMORY_PATHS,
+  type MemoryLogDay,
   type MemoryName,
   type MemoryView,
+  memoryLogBody,
   PROACTIVE_PREFERENCES_MAX_CHARS,
   type ProactiveState,
 } from '@pa/domain';
 import { useCallback, useEffect, useState } from 'react';
-import { deleteMemory, fetchMemories, saveMemoryFile } from '../api/memory.ts';
+import {
+  deleteMemory,
+  deleteMemoryLogDay,
+  fetchMemories,
+  fetchMemoryLog,
+  saveMemoryFile,
+} from '../api/memory.ts';
 import { fetchProactive, putProactiveSettings } from '../api/proactive.ts';
 import { loadAssistantName } from '../assistant.ts';
 import { BackIcon, DocIcon, FolderIcon } from '../Icons.tsx';
@@ -20,13 +28,17 @@ import { BackIcon, DocIcon, FolderIcon } from '../Icons.tsx';
  * ones it reads with every message, shown as files with their size and when they last changed.
  * Its own files (IDENTITY, SOUL, AGENTS) are listed with their defaults until the person changes
  * them; MEMORY.md is the memory document (ADR 0043); PROACTIVE_PREFERENCES.md is the free-text
- * line of 主动找你 (ADR 0041), for people on the list; memory/coffee.md once there is a paid order.
+ * line of 主动找你 (ADR 0041), for people on the list; memory/coffee.md once there is a paid order;
+ * memory/YYYY-MM-DD.md, the trail of every change that day and where it came from (ADR 0046).
  */
+
+/** `log:2026-12-04` is a day of the trail. */
+type EntryKey = MemoryName | 'proactive' | `log:${string}`;
 
 /** A file as listed: where it is, its text (or its default), and how it is saved. */
 interface Entry {
   readonly path: string;
-  readonly key: MemoryName | 'proactive';
+  readonly key: EntryKey;
   readonly body: string;
   /** null: never saved (a default, or still empty). */
   readonly updatedAt: string | null;
@@ -51,7 +63,7 @@ export function sizeText(text: string): string {
   return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-const PLACEHOLDERS: Partial<Record<Entry['key'], string>> = {
+const PLACEHOLDERS: Partial<Record<MemoryName | 'proactive', string>> = {
   memory: `例：
 ## 关于我
 - 在成都，做产品，周一到周五白天上班
@@ -71,7 +83,7 @@ const PLACEHOLDERS: Partial<Record<Entry['key'], string>> = {
   proactive: '例：早上只要今天最要紧的一件事；周末别来找我。',
 };
 
-const HINTS: Record<Entry['key'], string> = {
+const HINTS: Record<MemoryName | 'proactive', string> = {
   identity: '它叫什么。改「名字：」后面的字，界面上和对话里都会换成新名字。清空保存就回到默认。',
   soul: '它说话的样子和分寸，每次回复都照这个来。你也可以在对话里说「说话别那么正式」，它会自己改一行。清空保存就回到默认。',
   agents: '你纠正过它的做事方式，它会在这里记一条规矩，下次照做。这里可以改、删。',
@@ -80,8 +92,11 @@ const HINTS: Record<Entry['key'], string> = {
   proactive: '它不等你开口来找你时，按这段话来。和「设置 → 权限 → 主动找你」里是同一段。',
   coffee: '真实下单付款后，由服务器记下你常点的。只能查看或删除。',
 };
+const LOG_HINT =
+  '这一天记忆的每一次改动：改了哪份文件、改了什么、为什么（你当时说的话，或后台整理的理由）。只能查看或删除。';
+const isLog = (key: EntryKey): key is `log:${string}` => key.startsWith('log:');
 
-const maxOf = (key: Entry['key']) =>
+const maxOf = (key: MemoryName | 'proactive') =>
   key === 'proactive' ? PROACTIVE_PREFERENCES_MAX_CHARS : isEditableMemory(key) ? MEMORY_MAX_CHARS[key] : 0;
 
 /**
@@ -93,7 +108,7 @@ function FileEditor({
   entry,
   onSave,
 }: {
-  entry: Entry;
+  entry: Entry & { readonly key: MemoryName | 'proactive' };
   onSave: (text: string) => Promise<'saved' | 'changed'>;
 }) {
   const saved = entry.body;
@@ -155,11 +170,17 @@ interface Row {
 export function SystemFiles() {
   const [files, setFiles] = useState<MemoryView[] | null>(null);
   const [proactive, setProactive] = useState<ProactiveState | null>(null);
+  const [trail, setTrail] = useState<MemoryLogDay[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
   const [open, setOpen] = useState<Entry['key'] | null>(null);
   const load = useCallback(async () => {
-    const [f, p] = await Promise.all([fetchMemories().catch(() => null), fetchProactive().catch(() => null)]);
+    const [f, p, t] = await Promise.all([
+      fetchMemories().catch(() => null),
+      fetchProactive().catch(() => null),
+      fetchMemoryLog().catch(() => []),
+    ]);
+    setTrail(t);
     if (f) {
       setFiles(f);
       setError(null);
@@ -197,9 +218,17 @@ export function SystemFiles() {
           },
         ]
       : []),
+    ...trail.map((d) => ({
+      path: `memory/${d.day}.md`,
+      key: `log:${d.day}` as const,
+      body: memoryLogBody(d),
+      updatedAt: d.entries.at(-1)?.at ?? null,
+      isDefault: false,
+    })),
   ];
 
   const save = async (entry: Entry, text: string): Promise<'saved' | 'changed'> => {
+    if (isLog(entry.key)) throw new Error('read only');
     if (entry.key === 'proactive') {
       if (!proactive) throw new Error('proactive');
       setProactive(await putProactiveSettings({ ...proactive.settings, preferences: text.trim() }));
@@ -233,16 +262,25 @@ export function SystemFiles() {
                   : '还是空的'}
           </span>
         </div>
-        {entry.key === 'coffee' ? (
+        {entry.key === 'coffee' || isLog(entry.key) ? (
           <div className="sf-editor">
-            <p className="muted small">{HINTS.coffee}</p>
+            <p className="muted small">{isLog(entry.key) ? LOG_HINT : HINTS.coffee}</p>
             <pre className="sf-read">{entry.body}</pre>
             <button
               type="button"
               className="secondary"
               onClick={async () => {
-                if (!window.confirm(`删除「${entry.path}」？下次需要重新告诉我。`)) return;
-                await deleteMemory('coffee').catch(() => setError('删除失败，请稍后再试。'));
+                const key = entry.key;
+                const log = isLog(key);
+                if (
+                  !window.confirm(
+                    `删除「${entry.path}」？${log ? '只删这一天的记录，记忆本身不变。' : '下次需要重新告诉我。'}`,
+                  )
+                )
+                  return;
+                await (log ? deleteMemoryLogDay(key.slice(4)) : deleteMemory('coffee')).catch(() =>
+                  setError('删除失败，请稍后再试。'),
+                );
                 setOpen(null);
                 await load();
               }}
@@ -251,7 +289,7 @@ export function SystemFiles() {
             </button>
           </div>
         ) : (
-          <FileEditor entry={entry} onSave={(text) => save(entry, text)} />
+          <FileEditor entry={{ ...entry, key: entry.key }} onSave={(text) => save(entry, text)} />
         )}
         {error && <p className="error small">{error}</p>}
       </div>
@@ -270,7 +308,13 @@ export function SystemFiles() {
         rows.push({ kind: 'folder', name: head });
     } else rows.push({ kind: 'file', name: head, entry: s });
   }
-  rows.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'folder' ? -1 : 1));
+  // Folders first, then files by name; the trail's days newest first, after the other files.
+  const dayFile = (n: string) => /^\d{4}-\d{2}-\d{2}\.md$/.test(n);
+  rows.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1;
+    if (dayFile(a.name) !== dayFile(b.name)) return dayFile(a.name) ? 1 : -1;
+    return dayFile(a.name) ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
+  });
 
   return (
     <div className="sf">

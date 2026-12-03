@@ -19,7 +19,7 @@ flowchart TB
   subgraph HOST["Cloud host, Hong Kong (Docker Compose)"]
     CADDY["Caddy: HTTPS, web files, /api"]
     API["api process<br/>routes, session → UserScope"]
-    WORKER["worker process<br/>understanding, agent steps,<br/>notifications, proactive looks,<br/>WeChat loops"]
+    WORKER["worker process<br/>understanding, agent steps,<br/>notifications, proactive looks,<br/>memory upkeep,<br/>WeChat loops"]
     PG[("PostgreSQL<br/>data + job queue")]
     FS[("uploads volume")]
   end
@@ -60,8 +60,9 @@ flowchart TB
 | `tasks` | Cards, items, goals, dashboard, calendar |
 | `reminders` | When to notify; the per-minute job |
 | `push` | Web Push sending |
-| `memory` | Memory files |
+| `memory` | Memory files and the trail of every change ([memory](../agent/memory.md)) |
 | `proactive` | Looks when the student has said nothing: hard gates, prepare and gate calls, the decision log ([proactive](../agent/proactive.md)) |
+| `upkeep` | The memory upkeep pass after a conversation goes quiet ([ADR 0046](../../decisions/0046-memory-trail-and-upkeep.md)) |
 | `artifacts` | Documents, Word and PDF export |
 | `channels` | WeChat connections |
 | `websearch`, `weather`, `luckin` | Clients for outside services |

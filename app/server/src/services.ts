@@ -36,6 +36,7 @@ import {
   createUnderstanding,
   type Understanding,
 } from './modules/understanding/index.ts';
+import { createUpkeep, type Upkeep } from './modules/upkeep/index.ts';
 import { createWeather, type Weather } from './modules/weather/index.ts';
 import { createDeepSeekSearch, type WebSearch } from './modules/websearch/index.ts';
 import type { Config } from './platform/config.ts';
@@ -135,6 +136,8 @@ export interface Services {
   readonly reminders: Reminders;
   /** The proactive loop (ADR 0041); only for `PROACTIVE_USER_IDS`. */
   readonly proactive: Proactive;
+  /** The memory upkeep pass (ADR 0046); only for `PROACTIVE_USER_IDS`. */
+  readonly upkeep: Upkeep;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -324,6 +327,17 @@ export function createServices(deps: ServiceDeps): Services {
     log: deps.log,
     ...timeOpt,
   });
+  const upkeep = createUpkeep({
+    appDb: deps.appDb,
+    inbox,
+    memory,
+    llm,
+    budget,
+    pricing,
+    userIds: new Set(config.PROACTIVE_USER_IDS ?? []),
+    log: deps.log,
+    ...timeOpt,
+  });
   const channels = createChannels({
     appDb: deps.appDb,
     inbox,
@@ -347,6 +361,7 @@ export function createServices(deps: ServiceDeps): Services {
     artifacts,
     reminders,
     proactive,
+    upkeep,
     limits,
     appDb: deps.appDb,
     now,

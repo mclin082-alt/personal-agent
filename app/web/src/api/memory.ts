@@ -1,4 +1,11 @@
-import { type EditableMemory, type MemoryName, type MemoryView, memoryListResponseSchema } from '@pa/domain';
+import {
+  type EditableMemory,
+  type MemoryLogDay,
+  type MemoryName,
+  type MemoryView,
+  memoryListResponseSchema,
+  memoryLogResponseSchema,
+} from '@pa/domain';
 
 /** Memory (ADR 0043, LK01-E03): list and delete. */
 export async function fetchMemories(): Promise<MemoryView[]> {
@@ -31,4 +38,16 @@ export async function saveMemoryFile(
   if (res.status === 409) return 'changed';
   if (!res.ok) throw new Error('memories');
   return 'saved';
+}
+
+/** The memory trail (ADR 0046): every change per day, newest day first. */
+export async function fetchMemoryLog(): Promise<MemoryLogDay[]> {
+  const res = await fetch('/api/memory-log', { credentials: 'same-origin' });
+  if (!res.ok) throw new Error('memory-log');
+  return memoryLogResponseSchema.parse(await res.json()).days;
+}
+
+export async function deleteMemoryLogDay(day: string): Promise<void> {
+  const res = await fetch(`/api/memory-log/${day}`, { method: 'DELETE', credentials: 'same-origin' });
+  if (!res.ok && res.status !== 404) throw new Error('memory-log');
 }

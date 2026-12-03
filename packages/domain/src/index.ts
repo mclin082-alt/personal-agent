@@ -11,6 +11,7 @@ export * from './dashboard.ts';
 export * from './goals.ts';
 export * from './luckin.ts';
 export * from './memory.ts';
+export * from './memory-log.ts';
 export * from './proactive.ts';
 export * from './reminders.ts';
 export * from './task-state.ts';

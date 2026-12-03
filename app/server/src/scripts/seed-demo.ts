@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { DATA_NOTICE_VERSION, shanghaiIso, shanghaiWindows } from '@pa/domain';
 import { eq } from 'drizzle-orm';
-import { messages } from '../db/schema.ts';
+import { memoryLog, messages } from '../db/schema.ts';
 import {
   createIdentitySystemRepo,
   DEMO_LOGIN_IDENTIFIER,
@@ -130,8 +130,14 @@ try {
   for (const f of await memory.list(scope)) await memory.remove(scope, f.name);
   const saved = await memory.saveDocument(scope, 'memory', seedDocument(new Date()), null);
   if (!saved.ok) throw new Error('the memory document was not saved');
+  // The trail (ADR 0046) quotes what earlier visitors typed: it goes too, the seed's own save included.
+  await withUserScope(app.db, scope, async (tx) => {
+    await tx.delete(memoryLog).where(eq(memoryLog.userId, user.id));
+  });
 
-  console.log('demo account reset: conversation cleared, items cancelled, memory and the plan item restored');
+  console.log(
+    'demo account reset: conversation and memory trail cleared, items cancelled, memory and the plan item restored',
+  );
   console.log(`user id: ${user.id}`);
   console.log('next: put this id in PROACTIVE_USER_IDS in deploy/.env, then update or restart the host');
 } finally {

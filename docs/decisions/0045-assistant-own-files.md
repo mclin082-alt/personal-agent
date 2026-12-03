@@ -51,5 +51,5 @@ Date: 2026-12-03. Status: **Accepted** 2026-12-03 (owner: 「做好了这些你�
 ## Validation / Revisit
 
 - Replay passes; then on the owner's account: 「以后叫你小林」 changes the name everywhere; 「别每次都问我要不要提醒」 lands in AGENTS.md and is followed next time.
-- Next, following Muse's write side (owner's note from Muse, 2026-12-04: the trail and the consolidation matter more than new categories): the daily trail as `memory/YYYY-MM-DD.md`, a scheduled consolidation that keeps MEMORY.md tight and replaces old lines, and where each line came from; then several conversations.
+- Next (started in [ADR 0046](0046-memory-trail-and-upkeep.md)), following Muse's write side (owner's note from Muse, 2026-12-04: the trail and the consolidation matter more than new categories): the daily trail as `memory/YYYY-MM-DD.md`, a scheduled consolidation that keeps MEMORY.md tight and replaces old lines, and where each line came from; then several conversations.
 - Taken from that note now: a lesson in AGENTS.md is written with its scope (「出行时：…」); a save is said only after it is written (already so: the reply line comes from the server after the write).

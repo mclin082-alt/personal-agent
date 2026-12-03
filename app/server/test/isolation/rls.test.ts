@@ -63,6 +63,9 @@ describe('PostgreSQL row-level security', () => {
       await dbs.owner.db.execute(sql`
         insert into memories (user_id, name, body, data) values (${u}, 'coffee', 'fixture', '{}')`);
       await dbs.owner.db.execute(sql`
+        insert into memory_log (user_id, file, kind, line, source, note)
+        values (${u}, 'memory', 'added', 'fixture', 'chat', 'fixture')`);
+      await dbs.owner.db.execute(sql`
         insert into artifacts (user_id, message_id, kind, title, body, sources)
         values (${u}, ${messageId}, 'report', 'fixture', 'fixture', '[]')`);
       await dbs.owner.db.execute(sql`

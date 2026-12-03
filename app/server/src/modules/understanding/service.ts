@@ -521,7 +521,12 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       case 'remember': {
         // ADR 0043: one line in the memory document, written by the server; the reply says what.
         if (!opts.memory) return 'answer';
-        return answer(rememberReply(await opts.memory.remember(scope, chosen.args), chosen.args.file));
+        return answer(
+          rememberReply(
+            await opts.memory.remember(scope, chosen.args, { kind: 'chat', note: text }),
+            chosen.args.file,
+          ),
+        );
       }
       case 'propose_goal': {
         // Creates no task: saves the plan as a card the student confirms (ADR 0024).

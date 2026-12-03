@@ -1,4 +1,4 @@
-import { EDITABLE_MEMORIES, MEMORY_MAX_CHARS, MEMORY_NAMES, memoryDocInputSchema } from '@pa/domain';
+import { EDITABLE_MEMORIES, isDay, MEMORY_MAX_CHARS, MEMORY_NAMES, memoryDocInputSchema } from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { type Identity, requireUser, scopeOf } from '../identity/index.ts';
@@ -29,6 +29,17 @@ export function registerMemoryRoutes(
     return r.ok
       ? reply.send({ memory: r.memory })
       : reply.code(409).send({ error: 'memory_changed', memory: r.memory });
+  });
+
+  // The trail (ADR 0046): every change, per day; the person may delete a day.
+  app.get('/memory-log', auth, async (req, reply) => reply.send({ days: await memory.log(scopeOf(req)) }));
+
+  app.delete('/memory-log/:day', auth, async (req, reply) => {
+    const p = z.object({ day: z.string().refine(isDay) }).safeParse(req.params);
+    if (!p.success) return reply.code(404).send({ error: 'not_found' });
+    return (await memory.removeLogDay(scopeOf(req), p.data.day))
+      ? reply.code(204).send()
+      : reply.code(404).send({ error: 'not_found' });
   });
 
   app.delete('/memories/:name', auth, async (req, reply) => {

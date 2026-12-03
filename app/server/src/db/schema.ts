@@ -442,6 +442,29 @@ export const memories = pgTable(
 );
 
 /**
+ * The memory trail (ADR 0046): one row for every change to the memory document and the
+ * assistant's own files, with where it came from. Shown as memory/YYYY-MM-DD.md.
+ */
+export const memoryLog = pgTable(
+  'memory_log',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    file: text('file').notNull(),
+    kind: text('kind', { enum: ['added', 'replaced', 'removed', 'edited', 'upkeep'] }).notNull(),
+    line: text('line'),
+    old: text('old'),
+    source: text('source', { enum: ['chat', 'you', 'upkeep'] }).notNull(),
+    /** The person's words (chat) or the pass's reason (upkeep); at most 200 characters. */
+    note: text('note'),
+  },
+  (t) => [index('memory_log_user_at_idx').on(t.userId, t.at)],
+);
+
+/**
  * Agent runs (ADR 0028). A run is the unit of agent work: one trigger, many steps. Its state is
  * these rows, not a process, so a worker can die and another can continue.
  */

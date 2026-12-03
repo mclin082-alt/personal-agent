@@ -5,6 +5,7 @@ import { registerProactiveJobs } from './modules/proactive/index.ts';
 import { registerReminderJobs } from './modules/reminders/index.ts';
 import { registerGuestPurgeJob, registerSystemJobs } from './modules/system/index.ts';
 import { registerUnderstandingJobs } from './modules/understanding/index.ts';
+import { registerUpkeepJobs } from './modules/upkeep/index.ts';
 import { loadConfig } from './platform/config.ts';
 import { assertRlsEnforced, createAppDatabase } from './platform/db.ts';
 import { createSystemDatabase } from './platform/db-system.ts';
@@ -40,6 +41,8 @@ if (!services.reminders.publicKey) log.warn('VAPID_PRIVATE_KEY not set: reminder
 // Proactive loop (ADR 0041): every 5 minutes, only for PROACTIVE_USER_IDS.
 await registerProactiveJobs(jobs, services.proactive);
 if (!config.PROACTIVE_USER_IDS.length) log.info('PROACTIVE_USER_IDS empty: the proactive loop is off');
+// Memory upkeep (ADR 0046): every 10 minutes, the same list.
+await registerUpkeepJobs(jobs, services.upkeep);
 const channelManager = config.CHANNEL_CREDENTIAL_KEY
   ? startChannelManager({ channels: services.channels, systemRepo: services.channelsSystemRepo, log })
   : null;

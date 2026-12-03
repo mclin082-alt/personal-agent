@@ -1,0 +1,128 @@
+import { z } from 'zod';
+import { EDITABLE_MEMORIES, MEMORY_LINE_MAX_CHARS, MEMORY_PATHS } from './memory.ts';
+
+/**
+ * The memory trail (ADR 0046): every change to the memory document and the assistant's own
+ * files, with where it came from (the person's words, their own save, or the upkeep pass and its
+ * reason). Shown per day as memory/YYYY-MM-DD.md in System files; read only, deletable per day.
+ */
+
+export const MEMORY_LOG_KINDS = ['added', 'replaced', 'removed', 'edited', 'upkeep'] as const;
+export const MEMORY_LOG_SOURCES = ['chat', 'you', 'upkeep'] as const;
+/** The person's words or a reason, as kept in the trail. */
+export const MEMORY_LOG_NOTE_MAX_CHARS = 120;
+/** Days shown in System files. */
+export const MEMORY_LOG_DAYS_SHOWN = 30;
+
+export const memoryLogEntrySchema = z.object({
+  at: z.string(),
+  file: z.string(),
+  kind: z.enum(MEMORY_LOG_KINDS),
+  line: z.string().nullable(),
+  old: z.string().nullable(),
+  source: z.enum(MEMORY_LOG_SOURCES),
+  note: z.string().nullable(),
+});
+export type MemoryLogEntry = z.infer<typeof memoryLogEntrySchema>;
+
+export const memoryLogDaySchema = z.object({
+  /** YYYY-MM-DD, Asia/Shanghai. */
+  day: z.string(),
+  entries: z.array(memoryLogEntrySchema),
+});
+export type MemoryLogDay = z.infer<typeof memoryLogDaySchema>;
+export const memoryLogResponseSchema = z.object({ days: z.array(memoryLogDaySchema) });
+
+const OFFSET_MS = 8 * 3_600_000;
+/** The UTC instants a Shanghai day starts and ends at. */
+export function shanghaiDayRange(day: string): { readonly from: Date; readonly to: Date } {
+  const from = new Date(Date.parse(`${day}T00:00:00Z`) - OFFSET_MS);
+  return { from, to: new Date(from.getTime() + 24 * 3_600_000) };
+}
+export const isDay = (s: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+
+const hm = (iso: string) => new Date(Date.parse(iso) + OFFSET_MS).toISOString().slice(11, 16);
+const pathOf = (file: string) =>
+  file in MEMORY_PATHS ? MEMORY_PATHS[file as keyof typeof MEMORY_PATHS] : file;
+
+/** One line of the day file. */
+export function memoryLogLine(e: MemoryLogEntry): string {
+  const where = pathOf(e.file);
+  const why =
+    e.source === 'chat' && e.note
+      ? ` ← 你说：「${e.note}」`
+      : e.source === 'upkeep' && e.note && e.kind !== 'upkeep'
+        ? ` ← 整理：${e.note}`
+        : '';
+  const by = e.source === 'upkeep' && e.kind !== 'upkeep' ? '整理时' : '';
+  switch (e.kind) {
+    case 'added':
+      return `- ${hm(e.at)} ${by}记下了（${where}）：${e.line ?? ''}${why}`;
+    case 'replaced':
+      return `- ${hm(e.at)} ${by}已更新（${where}）：${e.line ?? ''}（替换了：${e.old ?? ''}）${why}`;
+    case 'removed':
+      return `- ${hm(e.at)} ${by}划掉了（${where}）：${e.old ?? ''}${why}`;
+    case 'edited':
+      return `- ${hm(e.at)} 你改了 ${where}`;
+    case 'upkeep':
+      return `- ${hm(e.at)} 整理了一次：${e.note ?? '没有要改的'}`;
+  }
+}
+
+/** The day file as the person reads it, oldest first. */
+export function memoryLogBody(d: MemoryLogDay): string {
+  const [, m, dd] = d.day.split('-');
+  const lines = [...d.entries].sort((a, b) => a.at.localeCompare(b.at)).map(memoryLogLine);
+  return [`# ${Number(m)}月${Number(dd)}日`, '', ...lines].join('\n');
+}
+
+// --- the upkeep pass (ADR 0046) ---------------------------------------------------------------
+
+export const UPKEEP_MAX_CHANGES = 5;
+
+const oneLine = (s: string | null | undefined, max: number) =>
+  s?.replace(/\s+/g, ' ').trim().slice(0, max) || null;
+
+export const upkeepChangeSchema = z
+  .object({
+    /** Only the memory document and AGENTS.md: the pass never renames or changes the voice. */
+    file: z
+      .enum(EDITABLE_MEMORIES)
+      .nullish()
+      .transform((f) => f ?? 'memory')
+      .refine((f) => f === 'memory' || f === 'agents'),
+    add: z
+      .string()
+      .nullish()
+      .transform((s) => oneLine(s, MEMORY_LINE_MAX_CHARS)),
+    section: z
+      .string()
+      .nullish()
+      .transform((s) => oneLine(s?.replace(/^#+/, ''), 20)),
+    replace: z
+      .string()
+      .nullish()
+      .transform((s) => oneLine(s, 200)),
+    why: z
+      .string()
+      .nullish()
+      .transform((s) => oneLine(s, MEMORY_LOG_NOTE_MAX_CHARS)),
+  })
+  .refine((c) => c.add !== null || c.replace !== null);
+export type UpkeepChange = z.infer<typeof upkeepChangeSchema>;
+
+export const upkeepReplySchema = z.object({
+  changes: z.array(z.unknown()).max(20).default([]),
+  note: z.string().nullish(),
+});
+
+/** The usable changes of a reply, at most UPKEEP_MAX_CHANGES; a bad entry is dropped, not the pass. */
+export function upkeepChanges(reply: z.infer<typeof upkeepReplySchema>): UpkeepChange[] {
+  return reply.changes
+    .flatMap((c) => {
+      const p = upkeepChangeSchema.safeParse(c);
+      return p.success ? [p.data] : [];
+    })
+    .slice(0, UPKEEP_MAX_CHANGES);
+}

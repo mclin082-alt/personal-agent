@@ -4,16 +4,22 @@ import {
   DATED_MEMORIES,
   type EditableMemory,
   MEMORY_DEFAULTS,
+  MEMORY_LOG_DAYS_SHOWN,
+  MEMORY_LOG_NOTE_MAX_CHARS,
   MEMORY_MAX_CHARS,
   MEMORY_NAMES,
   MEMORY_PATHS,
   MEMORY_TITLES,
+  type MemoryLogDay,
+  type MemoryLogEntry,
   type MemoryName,
   type MemoryView,
   type RememberArgs,
   type RememberOutcome,
   SELF_FILES,
   type SelfFile,
+  shanghaiDate,
+  shanghaiDayRange,
 } from '@pa/domain';
 import { type AppDb, withUserScope } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
@@ -49,11 +55,24 @@ export interface Memory {
     body: string,
     version: string | null,
   ): Promise<{ readonly ok: boolean; readonly memory: MemoryView | null }>;
-  /** One `remember` call on a file (the memory document unless `file` says), under the row lock. */
+  /**
+   * One `remember` call on a file (the memory document unless `file` says), under the row lock.
+   * A change is written to the trail in the same transaction, with its source (ADR 0046): the
+   * person's words from chat, or the upkeep pass and its reason.
+   */
   remember(
     scope: UserScope,
     args: Pick<RememberArgs, 'add' | 'section' | 'replace'> & { readonly file?: EditableMemory },
+    source?: MemorySource,
   ): Promise<RememberOutcome>;
+  /** The trail (ADR 0046), per Shanghai day, newest day first, the last `days` days. */
+  log(scope: UserScope, days?: number): Promise<MemoryLogDay[]>;
+  /** Deletes one day of the trail; false when there was nothing. */
+  removeLogDay(scope: UserScope, day: string): Promise<boolean>;
+  /** When the upkeep pass last ran, or null. */
+  lastUpkeep(scope: UserScope): Promise<Date | null>;
+  /** Marks one upkeep pass in the trail, with what it did. */
+  upkeepDone(scope: UserScope, note: string | null): Promise<void>;
   /**
    * The assistant's own files (ADR 0045), defaults filled in: its name, and the prompt section
    * that carries IDENTITY, SOUL and AGENTS.
@@ -65,6 +84,37 @@ export interface Memory {
   remove(scope: UserScope, name: MemoryName): Promise<boolean>;
   /** Prompt section with the text of these files; empty when the user has none of them. */
   contextFor(scope: UserScope, names: readonly MemoryName[]): Promise<string>;
+}
+
+/** Where a change came from (ADR 0046). */
+export interface MemorySource {
+  readonly kind: 'chat' | 'upkeep';
+  /** The person's words (chat) or the reason (upkeep). */
+  readonly note?: string | null;
+}
+
+const clip = (s: string | null | undefined) =>
+  s ? s.replace(/\s+/g, ' ').trim().slice(0, MEMORY_LOG_NOTE_MAX_CHARS) || null : null;
+
+function logRow(
+  file: EditableMemory,
+  o: RememberOutcome,
+  source: MemorySource,
+  at: Date,
+): repo.MemoryLogInsert | null {
+  const base = { at, file, source: source.kind, note: clip(source.note) };
+  switch (o.kind) {
+    case 'added':
+      return { ...base, kind: 'added', line: o.line, old: null };
+    case 'replaced':
+      return o.old === o.line
+        ? { ...base, kind: 'added', line: o.line, old: null }
+        : { ...base, kind: 'replaced', line: o.line, old: o.old };
+    case 'removed':
+      return { ...base, kind: 'removed', line: null, old: o.old };
+    default:
+      return null;
+  }
 }
 
 const isName = (n: string): n is MemoryName => (MEMORY_NAMES as readonly string[]).includes(n);
@@ -106,17 +156,28 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
           return { ok: false, memory: live(row) ? viewOf(row) : null };
         }
         // Empty text deletes the file; an own file then goes back to its default (ADR 0045).
+        const at = now();
+        const edited = {
+          at,
+          file: name,
+          kind: 'edited',
+          source: 'you',
+          line: null,
+          old: null,
+          note: null,
+        } as const;
         if (!text) {
           await repo.deleteMemory(scope, tx, name);
+          if (current !== null) await repo.insertLog(scope, tx, edited);
           return { ok: true, memory: null };
         }
-        const at = now();
         await repo.writeMemory(scope, tx, name, { body: text, data: {}, updatedAt: at });
+        if (text !== row.body.trim()) await repo.insertLog(scope, tx, edited);
         return { ok: true, memory: viewOf({ ...row, name, body: text, updatedAt: at }) };
       });
     },
 
-    async remember(scope, args) {
+    async remember(scope, args, source = { kind: 'chat' }) {
       const file = args.file ?? 'memory';
       return withUserScope(db, scope, async (tx) => {
         const row = await repo.lockMemory(scope, tx, file);
@@ -133,8 +194,54 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
         } else if (!hasContent(row)) {
           await repo.deleteMemory(scope, tx, file);
         }
+        const entry = r.body !== before ? logRow(file, r.outcome, source, at) : null;
+        if (entry) await repo.insertLog(scope, tx, entry);
         return r.outcome;
       });
+    },
+
+    async log(scope, days = MEMORY_LOG_DAYS_SHOWN) {
+      const since = shanghaiDayRange(shanghaiDate(new Date(now().getTime() - (days - 1) * 86_400_000))).from;
+      const rows = await withUserScope(db, scope, (tx) => repo.logSince(scope, tx, since));
+      const byDay = new Map<string, MemoryLogEntry[]>();
+      for (const r of rows) {
+        const day = shanghaiDate(r.at);
+        const list = byDay.get(day) ?? [];
+        list.push({
+          at: r.at.toISOString(),
+          file: r.file,
+          kind: r.kind,
+          line: r.line,
+          old: r.old,
+          source: r.source,
+          note: r.note,
+        });
+        byDay.set(day, list);
+      }
+      return [...byDay.entries()]
+        .sort(([a], [b]) => b.localeCompare(a))
+        .map(([day, entries]) => ({ day, entries }));
+    },
+
+    async removeLogDay(scope, day) {
+      const { from, to } = shanghaiDayRange(day);
+      return (await withUserScope(db, scope, (tx) => repo.deleteLogBetween(scope, tx, from, to))) > 0;
+    },
+
+    lastUpkeep: (scope) => withUserScope(db, scope, (tx) => repo.lastUpkeep(scope, tx)),
+
+    async upkeepDone(scope, note) {
+      await withUserScope(db, scope, (tx) =>
+        repo.insertLog(scope, tx, {
+          at: now(),
+          file: 'memory',
+          kind: 'upkeep',
+          source: 'upkeep',
+          line: null,
+          old: null,
+          note: clip(note),
+        }),
+      );
     },
 
     async self(scope) {
