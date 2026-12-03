@@ -2,7 +2,7 @@
 
 > Language: English.
 
-中文摘要：版式照 Muse（ADR 0044）：浅色 / 深色 / 跟随系统；平板和电脑是左侧图标竖栏（助理头像在顶、菜单在底），手机是底栏；七个标签：对话、搜索、动态、灵感、目标、待办、资料库。设置是 Muse 那样的弹窗。聊天顶上是助理头像，点开右边栏看定时任务和「今天」它做了什么。资料库分「文件」（文档）、「媒体」（图片）和「系统文件」，「我的记忆」就是系统文件里的 MEMORY.md。「待办」页就是日历（日 / 周 / 月），任务挂在日历下面（手机）或右边（平板、电脑）。只显示已经做好的东西，没有「即将推出」。界面文字全部中文。
+中文摘要：版式照 Muse（ADR 0044）：浅色 / 深色 / 跟随系统；平板和电脑是左侧图标竖栏（助理头像在顶、菜单在底），手机是底栏；七个标签：对话、搜索、动态、灵感、目标、待办、资料库。设置是 Muse 那样的弹窗。聊天顶上是助理头像，点开右边栏看定时任务和「今天」它做了什么。资料库分「文件」（文档）、「媒体」（图片）和「系统文件」，「我的记忆」就是系统文件里的 MEMORY.md；助理的名字、说话方式和做事规矩是 IDENTITY.md、SOUL.md、AGENTS.md（ADR 0045）。「待办」页就是日历（日 / 周 / 月），任务挂在日历下面（手机）或右边（平板、电脑）。只显示已经做好的东西，没有「即将推出」。界面文字全部中文。
 
 **Status:** Muse's layout (ADR 0044): built 2026-12-03, not on the host yet. Before it: on the host, except the calendar-first 待办 tab (N17, built 2026-11-16, not on the host yet; [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md)). Target screens: [calendar-mockups](calendar-mockups/README.md); Apple's forms: [research](../../research/apple-calendar/README.md).
 
@@ -33,7 +33,7 @@ Muse's palettes, light or dark: 浅色 / 深色 / 跟随系统 (default) and an 
 | 待办 Tasks | The calendar is the page; tasks hang below or beside it (below) ([items](items.md)) |
 | 灵感 Ideas | Muse's rows: a dot, a title in the assistant's voice (「我可以……」), one line, ··· with 试试 and 不感兴趣. Grouped (出行, 日程, 健康与习惯). Each is a thing that works today; tapping opens Chat with the text filled in |
 | 目标 Goals | 正在跟 (green dot): per goal a check box (达成) and one status line; 新建目标 by category ([goals](goals.md)) |
-| 资料库 Library | A side list (search, 文件 → 文档, 媒体 → 图片, 系统文件 at the bottom). 图片: pictures sent in chat. 文档: a card wall ([libraries](libraries.md)). 系统文件: a table 名称 · 类型 · 最后修改 · 大小 of the assistant's files: `MEMORY.md` (the memory document, edited here, [memory](../agent/memory.md)) and `memory/coffee.md` after a paid order |
+| 资料库 Library | A side list (search, 文件 → 文档, 媒体 → 图片, 系统文件 at the bottom). 图片: pictures sent in chat. 文档: a card wall ([libraries](libraries.md)). 系统文件: a table 名称 · 类型 · 最后修改 · 大小 of the assistant's files: `AGENTS.md`, `IDENTITY.md`, `SOUL.md` (its own files, 「默认」 until changed, [ADR 0045](../../decisions/0045-assistant-own-files.md)), `MEMORY.md` (the memory document, [memory](../agent/memory.md)), `PROACTIVE_PREFERENCES.md` (listed students) and `memory/coffee.md` after a paid order; all but coffee edited here. The name shown on the rail, over the chat, in the panel and in the feed is IDENTITY.md's |
 
 **The profile panel** (Muse's right panel): the face, the name, 在线; 「N 个定时任务」: the proactive looks of a listed person (早上 / 中午 / 晚上回看 with the time, 聊完回看) and the next three items with a reminder; 「今天」: today's proactive looks with what came of them and the reason, items written from chat, documents written, a memory change, each with its time. Docked on the right from 1200px; over the page below that.
 

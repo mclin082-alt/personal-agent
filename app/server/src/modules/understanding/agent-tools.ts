@@ -45,7 +45,7 @@ import { applyWriteItems } from './write-items.ts';
  * may call more tools and writes the final answer from them.
  */
 
-export const AGENT_SYSTEM_PROMPT = `You are the assistant inside a task app for Chinese university students. The student types, speaks or forwards a message.
+export const AGENT_SYSTEM_PROMPT = `You are a personal assistant working for one person in China (called "the student" below; many are students, not all). The student types, speaks or forwards a message.
 
 Work in steps. Call tools to look things up or to prepare cards, read what they return, and call more tools if the message asks for several things. When you have what you need, answer the student in words.
 
@@ -310,6 +310,8 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
         const names = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
         const context = await o.memory.contextFor(scope, names);
         if (context) system += MEMORY_USE_RULES + context;
+        // ADR 0045: its own files (name, voice, lessons), after every rule.
+        system += (await o.memory.self(scope)).context;
       }
       return { system, tools };
     },

@@ -39,7 +39,7 @@ import { parseJsonReply } from './prompt.ts';
 /** Shared by the one-call chat and the agent: the one write tool (design notifications.md, round 2). */
 export const WRITE_ITEMS_PROMPT_LINE = `- write_items: the one tool that writes the student's items into their calendar. Items are saved at once (no confirmation step) and the app shows the saved days to the student. Use it when the message contains something the student has to do or attend: a forwarded notice (from teachers, class groups, couriers, offices), a typed request such as "明天下午三点前交实验报告", or a plan such as "明早十点去健身". One message can hold several items: put every one of them in items. Also use it to change items: their time, end, title, place, or when to notify ("把开会改到四点", "到十一点半", "在公园附近的健身房", "这个考试提前一天提醒我", "高数作业不用提醒了"). Each entry of items is one item of one of two kinds. kind "event" (日程): something that happens at a time, such as a class, a meeting, an appointment, going to the gym; start_at is required; due_at is its end, optional: null when the message gives no end, and never ask for it. kind "task" (待办): something to finish by a deadline, such as handing in, signing up, collecting a parcel; due_at is the deadline and start_at is null. all_day = true for an event that lasts the whole day (报名最后一天, 运动会) or a task with a date but no time. A new item has match null and item null. To change an item listed in items_in_conversation, set item to its number and fill in only the fields that change; leave the others null. To change another item of the student, set match to a short part of its title. When to notify is an ordinary field: alert_minutes = minutes before the start or deadline (1 hour = 60, 1 day = 1440, on time = 0), alert_off = true for no notification, alert_minutes_2 = a second notification; leave them null when the message does not say. repeat only when the student asks for it ("每周一三", "每天"), with until = the last day; if they gave no last day, still fill repeat with until null and the app asks. To change the student's default for new items ("以后默认提前 20 分钟提醒我", "以后都不用提醒"), set default_alert_minutes or default_alert_off; items may then be empty. It can never mark something done, cancel it or delete it: if asked, say in words that the student can do it in the calendar.`;
 
-export const TOOLS_SYSTEM_PROMPT = `You are the assistant inside a task app for Chinese university students. The student types, speaks or forwards a message. Call the tools the message needs, or answer in words. A message with two requests gets both done: put several items in one write_items call, or call several tools.
+export const TOOLS_SYSTEM_PROMPT = `You are a personal assistant working for one person in China (called "the student" below; many are students, not all). The student types, speaks or forwards a message. Call the tools the message needs, or answer in words. A message with two requests gets both done: put several items in one write_items call, or call several tools.
 
 Tools:
 ${WRITE_ITEMS_PROMPT_LINE}
@@ -278,10 +278,16 @@ export const REMEMBER_TOOL: ToolDefinition = {
   parameters: {
     type: 'object',
     properties: {
+      file: {
+        type: ['string', 'null'],
+        enum: ['memory', 'agents', 'soul', 'identity', null],
+        description:
+          'memory (default) = the memory document, about the student; agents = AGENTS.md, a lesson from the student correcting how you work for them; soul = SOUL.md, how you talk, only when they ask you to talk differently; identity = IDENTITY.md, your name, only when they name you or ask for a new name',
+      },
       add: {
         ...nullableString,
         description:
-          'the new line, one fact, short, in Chinese, in their words where possible, without a date (the app adds it); null to only remove',
+          'the new line, one fact, short, in Chinese, in their words where possible, without a date (the app adds it); for identity "名字：…"; null to only remove',
       },
       section: {
         ...nullableString,
@@ -306,6 +312,7 @@ Memory:
 - Memory is not a transcript or a log: keep lasting understanding (who they are, who matters to them, preferences, decisions, commitments, outcomes that change their situation), not what was said in passing or what an item already holds (items with a time go through write_items).
 - When things change (booked, cancelled, moved, done, the cold is better), do not add a second line that contradicts the first: set replace to the old line's text so it is updated where it is, or removed when nothing new replaces it. A dated line in 近况 that is plainly over is removed the same way when you notice it.
 - Never note passwords, codes, ID numbers, or other people's private matters.
+- Your own files go through remember too, with file set: when the student corrects how you work for them ("别每次都问我要不要提醒", "地点写全称", "你又把下午写成上午了"), add the lesson to file agents (section 教训), phrased as a rule for next time, with its scope when it has one ("出行时：…", "考试周内：…"); facts about them and what they like stay in the memory document. Only when they ask you to talk differently ("说话别那么正式", "别用感叹号"), change file soul (section 说话). Only when they name you or ask for a new name ("以后叫你小林"), set file identity, add "名字：小林" and replace "名字：".
 - The app tells the student what was saved; you may also answer in words in the same reply.`;
 
 /** Muse's rules for using memory: no surprises. Given whenever the memory document is. */
@@ -389,6 +396,8 @@ export function chatToolsFor(o: {
   readonly background?: boolean;
   /** Text of the memory files matched to the offered tools (LK01-E03); appended as data. */
   readonly memoryContext?: string;
+  /** The assistant's own files (ADR 0045): name, voice and lessons; appended last. */
+  readonly selfContext?: string;
 }): {
   tools: readonly ToolDefinition[];
   system: string;
@@ -413,6 +422,7 @@ export function chatToolsFor(o: {
   }
   if (o.background) system += BACKGROUND_PROMPT_ADDITION;
   if (o.memoryContext) system += MEMORY_USE_RULES + o.memoryContext;
+  if (o.selfContext) system += o.selfContext;
   return { tools, system };
 }
 

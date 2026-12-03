@@ -303,6 +303,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
     const memoryNames = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
     const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
+    const selfContext = opts.memory ? (await opts.memory.self(scope)).context : '';
     const guest = (await opts.isGuest?.(scope)) ?? false;
     const { tools, system } = chatToolsFor({
       luckin,
@@ -311,6 +312,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       remember,
       background,
       memoryContext,
+      selfContext,
     });
     return callModel<ToolsOutcome[] | typeof TASK_ARGS_UNUSABLE>(
       scope,
@@ -519,7 +521,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       case 'remember': {
         // ADR 0043: one line in the memory document, written by the server; the reply says what.
         if (!opts.memory) return 'answer';
-        return answer(rememberReply(await opts.memory.remember(scope, chosen.args)));
+        return answer(rememberReply(await opts.memory.remember(scope, chosen.args), chosen.args.file));
       }
       case 'propose_goal': {
         // Creates no task: saves the plan as a card the student confirms (ADR 0024).

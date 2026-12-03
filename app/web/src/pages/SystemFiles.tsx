@@ -1,20 +1,37 @@
-import { MEMORY_DOC_MAX_CHARS, type MemoryName, type MemoryView } from '@pa/domain';
+import {
+  type EditableMemory,
+  isEditableMemory,
+  MEMORY_DEFAULTS,
+  MEMORY_MAX_CHARS,
+  MEMORY_PATHS,
+  type MemoryName,
+  type MemoryView,
+  PROACTIVE_PREFERENCES_MAX_CHARS,
+  type ProactiveState,
+} from '@pa/domain';
 import { useCallback, useEffect, useState } from 'react';
-import { deleteMemory, fetchMemories, saveMemoryDocument } from '../api/memory.ts';
+import { deleteMemory, fetchMemories, saveMemoryFile } from '../api/memory.ts';
+import { fetchProactive, putProactiveSettings } from '../api/proactive.ts';
+import { loadAssistantName } from '../assistant.ts';
 import { BackIcon, DocIcon, FolderIcon } from '../Icons.tsx';
 
 /**
- * System files (ADR 0044, Muse's Library → System files): the assistant's own files, the ones it
- * reads with every message, shown as files with their size and when they last changed. Only
- * files that exist are listed: today 我的记忆 (MEMORY.md, ADR 0043) and the coffee file. The
- * folder names follow Muse's layout (memory/ for files written from the person's own actions).
+ * System files (ADR 0044, ADR 0045; Muse's Library → System files): the assistant's files, the
+ * ones it reads with every message, shown as files with their size and when they last changed.
+ * Its own files (IDENTITY, SOUL, AGENTS) are listed with their defaults until the person changes
+ * them; MEMORY.md is the memory document (ADR 0043); PROACTIVE_PREFERENCES.md is the free-text
+ * line of 主动找你 (ADR 0041), for people on the list; memory/coffee.md once there is a paid order.
  */
 
-/** Where each memory file sits in the tree. */
-const PATHS: Record<MemoryName, string> = {
-  memory: 'MEMORY.md',
-  coffee: 'memory/coffee.md',
-};
+/** A file as listed: where it is, its text (or its default), and how it is saved. */
+interface Entry {
+  readonly path: string;
+  readonly key: MemoryName | 'proactive';
+  readonly body: string;
+  /** null: never saved (a default, or still empty). */
+  readonly updatedAt: string | null;
+  readonly isDefault: boolean;
+}
 
 /** Muse's 「28m」「23h」「Fri」「Nov 20」, in Chinese. */
 export function ago(iso: string, now = Date.now()): string {
@@ -34,7 +51,8 @@ export function sizeText(text: string): string {
   return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-const MEMORY_PLACEHOLDER = `例：
+const PLACEHOLDERS: Partial<Record<Entry['key'], string>> = {
+  memory: `例：
 ## 关于我
 - 在成都，做产品，周一到周五白天上班
 
@@ -45,31 +63,55 @@ const MEMORY_PLACEHOLDER = `例：
 - 在等对方回复面试时间
 
 ## 偏好
-- 晚上 10 点后别打扰`;
+- 晚上 10 点后别打扰`,
+  agents: `例：
+## 教训
+- 别每次都问要不要提醒（12月3日）
+- 出行时：地点写全称，带上车站或航站楼（12月3日）`,
+  proactive: '例：早上只要今天最要紧的一件事；周末别来找我。',
+};
+
+const HINTS: Record<Entry['key'], string> = {
+  identity: '它叫什么。改「名字：」后面的字，界面上和对话里都会换成新名字。清空保存就回到默认。',
+  soul: '它说话的样子和分寸，每次回复都照这个来。你也可以在对话里说「说话别那么正式」，它会自己改一行。清空保存就回到默认。',
+  agents: '你纠正过它的做事方式，它会在这里记一条规矩，下次照做。这里可以改、删。',
+  memory:
+    '助理每次聊天都会读这一份。你说过的事它会自己记进来，也会在对话里告诉你；这里可以随时改、删。不要写密码或身份证号。',
+  proactive: '它不等你开口来找你时，按这段话来。和「设置 → 权限 → 主动找你」里是同一段。',
+  coffee: '真实下单付款后，由服务器记下你常点的。只能查看或删除。',
+};
+
+const maxOf = (key: Entry['key']) =>
+  key === 'proactive' ? PROACTIVE_PREFERENCES_MAX_CHARS : isEditableMemory(key) ? MEMORY_MAX_CHARS[key] : 0;
 
 /**
- * MEMORY.md (ADR 0043): one text the person and the assistant both edit. The assistant adds or
+ * One file, edited as a whole text (MEMORY.md, ADR 0043; the own files, ADR 0045). The assistant
  * changes one line at a time and says so in the chat; here the person sees and edits all of it.
  * A save made after the assistant changed it is refused, and the newer text is shown.
  */
-function MemoryEditor({ doc, onSaved }: { doc: MemoryView | null; onSaved: () => Promise<void> }) {
-  const saved = doc?.body ?? '';
+function FileEditor({
+  entry,
+  onSave,
+}: {
+  entry: Entry;
+  onSave: (text: string) => Promise<'saved' | 'changed'>;
+}) {
+  const saved = entry.body;
   const [text, setText] = useState(saved);
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'changed'>('idle');
   useEffect(() => setText(saved), [saved]);
   const dirty = text.trim() !== saved.trim();
+  const max = maxOf(entry.key);
   return (
     <div className="sf-editor">
-      <p className="muted small">
-        助理每次聊天都会读这一份。你说过的事它会自己记进来，也会在对话里告诉你；这里可以随时改、删。不要写密码或身份证号。
-      </p>
+      <p className="muted small">{HINTS[entry.key]}</p>
       <textarea
-        aria-label="MEMORY.md"
-        name="memory"
-        rows={20}
-        maxLength={MEMORY_DOC_MAX_CHARS}
+        aria-label={entry.path}
+        name={entry.key}
+        rows={entry.key === 'identity' ? 6 : 20}
+        maxLength={max}
         value={text}
-        placeholder={MEMORY_PLACEHOLDER}
+        placeholder={PLACEHOLDERS[entry.key]}
         onChange={(e) => {
           setText(e.target.value);
           setState('idle');
@@ -82,8 +124,8 @@ function MemoryEditor({ doc, onSaved }: { doc: MemoryView | null; onSaved: () =>
             : state === 'error'
               ? '保存失败，请稍后再试。'
               : state === 'changed'
-                ? '助理刚改过记忆，已换成最新的一份；你的改动没有保存，请再改一次。'
-                : `${text.length} / ${MEMORY_DOC_MAX_CHARS}`}
+                ? '助理刚改过这份文件，已换成最新的；你的改动没有保存，请再改一次。'
+                : `${text.length} / ${max}`}
         </span>
         <button
           type="button"
@@ -91,11 +133,7 @@ function MemoryEditor({ doc, onSaved }: { doc: MemoryView | null; onSaved: () =>
           onClick={async () => {
             setState('saving');
             try {
-              const r = await saveMemoryDocument(text, doc?.updatedAt ?? null);
-              await onSaved();
-              if (r === 'changed')
-                setText((await fetchMemories()).find((f) => f.name === 'memory')?.body ?? '');
-              setState(r);
+              setState(await onSave(text));
             } catch {
               setState('error');
             }
@@ -111,60 +149,100 @@ function MemoryEditor({ doc, onSaved }: { doc: MemoryView | null; onSaved: () =>
 interface Row {
   readonly kind: 'folder' | 'file';
   readonly name: string;
-  readonly file?: MemoryView;
+  readonly entry?: Entry;
 }
 
 export function SystemFiles() {
   const [files, setFiles] = useState<MemoryView[] | null>(null);
+  const [proactive, setProactive] = useState<ProactiveState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
-  const [open, setOpen] = useState<MemoryName | null>(null);
-  const load = useCallback(
-    () =>
-      fetchMemories()
-        .then((f) => {
-          setFiles(f);
-          setError(null);
-        })
-        .catch(() => setError('读取失败，请稍后再试。')),
-    [],
-  );
+  const [open, setOpen] = useState<Entry['key'] | null>(null);
+  const load = useCallback(async () => {
+    const [f, p] = await Promise.all([fetchMemories().catch(() => null), fetchProactive().catch(() => null)]);
+    if (f) {
+      setFiles(f);
+      setError(null);
+    } else setError('读取失败，请稍后再试。');
+    setProactive(p);
+  }, []);
   useEffect(() => {
     void load();
   }, [load]);
 
   const list = files ?? [];
-  // MEMORY.md is listed even before anything is written: it is where the person starts.
-  const memory = list.find((f) => f.name === 'memory') ?? null;
-  const shown: { path: string; file: MemoryView | null; name: MemoryName }[] = [
-    { path: PATHS.memory, file: memory, name: 'memory' },
-    ...list.filter((f) => f.name !== 'memory').map((f) => ({ path: PATHS[f.name], file: f, name: f.name })),
+  const fileEntry = (name: MemoryName): Entry | null => {
+    const f = list.find((x) => x.name === name);
+    const fallback = isEditableMemory(name) ? MEMORY_DEFAULTS[name] : undefined;
+    if (!f && name === 'coffee') return null;
+    return {
+      path: MEMORY_PATHS[name],
+      key: name,
+      body: f?.body ?? fallback ?? '',
+      updatedAt: f?.updatedAt ?? null,
+      isDefault: !f && fallback !== undefined,
+    };
+  };
+  // Every file the assistant reads is listed, even before anything is written.
+  const shown: Entry[] = [
+    ...(['agents', 'identity', 'memory', 'soul', 'coffee'] as const).flatMap((n) => fileEntry(n) ?? []),
+    ...(proactive?.enabled
+      ? [
+          {
+            path: 'PROACTIVE_PREFERENCES.md',
+            key: 'proactive' as const,
+            body: proactive.settings.preferences,
+            updatedAt: null,
+            isDefault: false,
+          },
+        ]
+      : []),
   ];
 
+  const save = async (entry: Entry, text: string): Promise<'saved' | 'changed'> => {
+    if (entry.key === 'proactive') {
+      if (!proactive) throw new Error('proactive');
+      setProactive(await putProactiveSettings({ ...proactive.settings, preferences: text.trim() }));
+      return 'saved';
+    }
+    if (!isEditableMemory(entry.key)) throw new Error('read only');
+    const key: EditableMemory = entry.key;
+    const r = await saveMemoryFile(key, text, entry.updatedAt);
+    await load();
+    if (key === 'identity') await loadAssistantName();
+    return r;
+  };
+
   if (open) {
-    const entry = shown.find((s) => s.name === open);
-    const path = PATHS[open];
+    const entry = shown.find((s) => s.key === open);
+    if (!entry) return null;
     return (
       <div className="sf-open">
         <div className="sf-crumbs">
           <button type="button" className="icon-btn" aria-label="返回" onClick={() => setOpen(null)}>
             <BackIcon />
           </button>
-          <b>{path.split('/').at(-1)}</b>
-          <span className="muted small">{entry?.file ? `${ago(entry.file.updatedAt)}改过` : '还是空的'}</span>
+          <b>{entry.path.split('/').at(-1)}</b>
+          <span className="muted small">
+            {entry.updatedAt
+              ? `${ago(entry.updatedAt)}改过`
+              : entry.isDefault
+                ? '默认'
+                : entry.body
+                  ? ''
+                  : '还是空的'}
+          </span>
         </div>
-        {open === 'memory' ? (
-          <MemoryEditor doc={memory} onSaved={load} />
-        ) : (
+        {entry.key === 'coffee' ? (
           <div className="sf-editor">
-            <p className="muted small">真实下单付款后，由服务器记下你常点的。只能查看或删除。</p>
-            <pre className="sf-read">{entry?.file?.body ?? ''}</pre>
+            <p className="muted small">{HINTS.coffee}</p>
+            <pre className="sf-read">{entry.body}</pre>
             <button
               type="button"
               className="secondary"
               onClick={async () => {
-                if (!window.confirm(`删除「${entry?.file?.title ?? path}」？下次需要重新告诉我。`)) return;
-                await deleteMemory(open).catch(() => setError('删除失败，请稍后再试。'));
+                if (!window.confirm(`删除「${entry.path}」？下次需要重新告诉我。`)) return;
+                await deleteMemory('coffee').catch(() => setError('删除失败，请稍后再试。'));
                 setOpen(null);
                 await load();
               }}
@@ -172,6 +250,8 @@ export function SystemFiles() {
               删除
             </button>
           </div>
+        ) : (
+          <FileEditor entry={entry} onSave={(text) => save(entry, text)} />
         )}
         {error && <p className="error small">{error}</p>}
       </div>
@@ -188,7 +268,7 @@ export function SystemFiles() {
     if (tail.length > 0) {
       if (!rows.some((r) => r.kind === 'folder' && r.name === head))
         rows.push({ kind: 'folder', name: head });
-    } else rows.push({ kind: 'file', name: head, ...(s.file ? { file: s.file } : {}) });
+    } else rows.push({ kind: 'file', name: head, entry: s });
   }
   rows.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'folder' ? -1 : 1));
 
@@ -234,8 +314,7 @@ export function SystemFiles() {
                     onClick={() => {
                       if (r.kind === 'folder') setFolder(prefix + r.name);
                       else {
-                        const s = here.find((x) => x.path === prefix + r.name);
-                        if (s) setOpen(s.name);
+                        if (r.entry) setOpen(r.entry.key);
                       }
                     }}
                   >
@@ -246,8 +325,10 @@ export function SystemFiles() {
                   </button>
                 </td>
                 <td className="muted">{r.kind === 'folder' ? '文件夹' : '文本'}</td>
-                <td className="muted">{r.file ? ago(r.file.updatedAt) : ''}</td>
-                <td className="muted">{r.file ? sizeText(r.file.body) : r.kind === 'file' ? '0 B' : ''}</td>
+                <td className="muted">
+                  {r.entry?.updatedAt ? ago(r.entry.updatedAt) : r.entry?.isDefault ? '默认' : ''}
+                </td>
+                <td className="muted">{r.entry ? sizeText(r.entry.body) : ''}</td>
               </tr>
             ))}
         </tbody>

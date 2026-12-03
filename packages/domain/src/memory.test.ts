@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   addCoffeeOrder,
   applyRemember,
+  assistantName,
   coffeeMemoryBody,
+  MEMORY_DEFAULTS,
   MEMORY_DOC_MAX_CHARS,
   rememberArgsSchema,
   rememberReply,
@@ -107,6 +109,50 @@ describe('the memory document (ADR 0043)', () => {
   it('validates the arguments: something to add or to replace', () => {
     expect(rememberArgsSchema.safeParse({ add: null, section: '近况', replace: null }).success).toBe(false);
     const p = rememberArgsSchema.parse({ add: '  这周  感冒 ', section: '## 近况', replace: '' });
-    expect(p).toEqual({ add: '这周 感冒', section: '近况', replace: null });
+    expect(p).toEqual({ file: 'memory', add: '这周 感冒', section: '近况', replace: null });
+    expect(rememberArgsSchema.parse({ file: 'agents', add: 'x', section: null, replace: null }).file).toBe(
+      'agents',
+    );
+    expect(
+      rememberArgsSchema.safeParse({ file: 'coffee', add: 'x', section: null, replace: null }).success,
+    ).toBe(false);
+  });
+});
+
+describe("the assistant's own files (ADR 0045)", () => {
+  const d1 = new Date('2026-12-03T04:00:00Z');
+
+  it('reads its name from IDENTITY.md, with the default when there is none', () => {
+    expect(assistantName(null)).toBe('助理');
+    expect(assistantName(MEMORY_DEFAULTS.identity)).toBe('助理');
+    expect(assistantName('## 名字\n- 名字：小林')).toBe('小林');
+    expect(assistantName('- 名字: **阿福**（12月3日）')).toBe('阿福');
+    expect(assistantName('- 名字：')).toBe('助理');
+  });
+
+  it('renames: the 名字 line is replaced, without a date, and the reply says the new name', () => {
+    const r = applyRemember(
+      MEMORY_DEFAULTS.identity ?? '',
+      { add: '名字：小林', section: null, replace: '名字：助理' },
+      d1,
+      { dated: false, max: 300 },
+    );
+    expect(r.body).toBe('## 名字\n- 名字：小林');
+    expect(assistantName(r.body)).toBe('小林');
+    expect(rememberReply(r.outcome, 'identity')).toBe('以后我叫小林。');
+  });
+
+  it('a lesson goes into AGENTS.md with its day, and the reply names the file', () => {
+    const r = applyRemember('', { add: '别每次都问要不要提醒', section: '教训', replace: null }, d1);
+    expect(r.body).toBe('## 教训\n- 别每次都问要不要提醒（12月3日）');
+    expect(rememberReply(r.outcome, 'agents')).toBe('记下了（AGENTS.md）：别每次都问要不要提醒');
+    expect(rememberReply({ kind: 'not_found', target: '感叹号' }, 'soul')).toBe(
+      'SOUL.md 里没找到「感叹号」，没有改动。',
+    );
+  });
+
+  it('each file has its own cap', () => {
+    const r = applyRemember('', { add: 'x'.repeat(100), section: null, replace: null }, d1, { max: 50 });
+    expect(r.outcome).toEqual({ kind: 'full' });
   });
 });

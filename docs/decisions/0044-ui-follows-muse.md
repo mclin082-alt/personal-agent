@@ -48,4 +48,4 @@ Date: 2026-12-03. Status: **Accepted** 2026-12-03 (owner: 「全抄muse 的 它�
 ## Validation / Revisit
 
 - The owner checks it on the iPad next to Muse's screens.
-- Next (inside): the system files Muse has and we do not, in this order: IDENTITY (name, face), SOUL (voice; replaces the fixed opening of the prompt), AGENTS (lessons from corrections), PROACTIVE_PREFERENCES (today the free-text line in 主动找你); then the daily log as a `memory/` folder; then the conversation list (several chats).
+- Next (inside), started in [ADR 0045](0045-assistant-own-files.md): the system files Muse has and we do not, in this order: IDENTITY (name, face), SOUL (voice; replaces the fixed opening of the prompt), AGENTS (lessons from corrections), PROACTIVE_PREFERENCES (today the free-text line in 主动找你); then the daily log as a `memory/` folder; then the conversation list (several chats).

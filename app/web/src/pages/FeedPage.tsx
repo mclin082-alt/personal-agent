@@ -2,7 +2,8 @@ import type { ArtifactSummary, ProactiveRunView } from '@pa/domain';
 import { useEffect, useState } from 'react';
 import { fetchArtifacts } from '../api/artifacts.ts';
 import { fetchProactive, sendProactiveFeedback } from '../api/proactive.ts';
-import { ASSISTANT_NAME, Avatar, ChatIcon, HeartIcon } from '../Icons.tsx';
+import { useAssistantName } from '../assistant.ts';
+import { Avatar, ChatIcon, HeartIcon } from '../Icons.tsx';
 import { ArtifactReader } from './Artifacts.tsx';
 import { Markdown } from './Markdown.tsx';
 import { ago } from './SystemFiles.tsx';
@@ -19,6 +20,7 @@ type Post =
   | { readonly kind: 'doc'; readonly at: string; readonly doc: ArtifactSummary };
 
 export function FeedPage({ version, onDiscuss }: { version: number; onDiscuss: (text: string) => void }) {
+  const assistant = useAssistantName();
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export function FeedPage({ version, onDiscuss }: { version: number; onDiscuss: (
                 <span className="post-who">
                   <b>{title}</b>
                   <span className="muted small">
-                    {ASSISTANT_NAME} · {p.kind === 'look' ? '主动来找你' : '写了一份文档'}
+                    {assistant} · {p.kind === 'look' ? '主动来找你' : '写了一份文档'}
                   </span>
                 </span>
                 <span className="muted small post-time">{ago(p.at)}</span>

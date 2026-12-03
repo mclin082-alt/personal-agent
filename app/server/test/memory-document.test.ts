@@ -1,4 +1,4 @@
-import { MEMORY_DOC_MAX_CHARS } from '@pa/domain';
+import { MEMORY_DEFAULTS, MEMORY_DOC_MAX_CHARS } from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { unsafeCreateUserScope } from '../src/platform/scope.ts';
@@ -116,5 +116,69 @@ describe('memory: the document', () => {
     await req(a, 'POST', '/api/messages', { text: '帮我看看票' });
     await stack.drain();
     expect(llm.calls.at(-1)?.system).toContain('- 高铁要靠过道（11月12日）');
+  });
+
+  // ADR 0045: the assistant's own files.
+  const saveFile = (user: TestUser, name: string, text: string, version: string | null) =>
+    req(user, 'PUT', `/api/memories/${name}`, { body: text, version });
+
+  it('every chat prompt carries its own files, defaults filled in, after the rules', async () => {
+    llm.push('好的');
+    await req(a, 'POST', '/api/messages', { text: '你好' });
+    await stack.drain();
+    const system = llm.calls.at(-1)?.system ?? '';
+    expect(system).toContain('personal assistant working for one person in China');
+    expect(system).not.toContain('task app for Chinese university students');
+    expect(system).toContain('Your name is 助理.');
+    expect(system).toContain(`<soul file="SOUL.md">\n${MEMORY_DEFAULTS.soul}\n</soul>`);
+    expect(system).toContain('<agents file="AGENTS.md">\n(empty)\n</agents>');
+    expect(system.indexOf('Your own files')).toBeGreaterThan(system.indexOf('Rules:'));
+  });
+
+  it('the person renames it and rewrites SOUL.md; empty text brings the default back', async () => {
+    const r = await saveFile(a, 'identity', '- 名字：阿福', null);
+    expect(r.statusCode).toBe(200);
+    await saveFile(a, 'soul', '- 说话带点幽默', null);
+    llm.push('好的');
+    await req(a, 'POST', '/api/messages', { text: '你好' });
+    await stack.drain();
+    const system = llm.calls.at(-1)?.system ?? '';
+    expect(system).toContain('Your name is 阿福.');
+    expect(system).toContain('<soul file="SOUL.md">\n- 说话带点幽默\n</soul>');
+    expect((await memories(b)).map((m: { name: string }) => m.name)).toEqual([]);
+
+    await saveFile(a, 'identity', '', r.json().memory.updatedAt);
+    expect((await stack.services.memory.self(unsafeCreateUserScope(a.id))).name).toBe('助理');
+  });
+
+  it('refuses a file that is not editable and text over its own cap', async () => {
+    expect((await saveFile(a, 'coffee', 'x', null)).statusCode).toBe(404);
+    expect((await saveFile(a, 'nope', 'x', null)).statusCode).toBe(404);
+    expect((await saveFile(a, 'identity', 'x'.repeat(301), null)).statusCode).toBe(400);
+  });
+
+  it('remember renames it from the default, and the reply says the new name', async () => {
+    llm.push(toolCall('remember', { file: 'identity', add: '名字：小林', section: null, replace: '名字：' }));
+    await req(a, 'POST', '/api/messages', { text: '以后叫你小林' });
+    await stack.drain();
+    const files = await memories(a);
+    expect(files).toMatchObject([{ name: 'identity', body: '## 名字\n- 名字：小林' }]);
+    const conv = (await req(a, 'GET', '/api/conversation')).json();
+    expect(JSON.stringify(conv)).toContain('以后我叫小林。');
+  });
+
+  it('a correction lands in AGENTS.md with its day, not in the memory document', async () => {
+    llm.push(
+      toolCall('remember', { file: 'agents', add: '别每次都问要不要提醒', section: '教训', replace: null }),
+    );
+    await req(a, 'POST', '/api/messages', { text: '别每次都问我要不要提醒' });
+    await stack.drain();
+    expect(await memories(a)).toMatchObject([
+      { name: 'agents', body: '## 教训\n- 别每次都问要不要提醒（11月12日）' },
+    ]);
+    llm.push('好的');
+    await req(a, 'POST', '/api/messages', { text: '明天开会' });
+    await stack.drain();
+    expect(llm.calls.at(-1)?.system).toContain('- 别每次都问要不要提醒（11月12日）');
   });
 });

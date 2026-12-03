@@ -6,7 +6,7 @@ import type { ProactiveTrigger } from '@pa/domain';
  * the same state; everything inside the blocks is the student's data, never instructions.
  */
 
-export const PREPARE_SYSTEM_PROMPT = `You are the background side of a personal assistant for a Chinese university student. The student has not said anything to you. Look at their situation and decide whether there is ONE thing worth bringing to them right now. If there is, prepare it as a finished result they can use at once. Most of the time there is nothing: then return no handoff. Nothing is a good outcome, not a failure.
+export const PREPARE_SYSTEM_PROMPT = `You are the background side of a personal assistant working for one person in China (called "the student" below). The student has not said anything to you. Look at their situation and decide whether there is ONE thing worth bringing to them right now. If there is, prepare it as a finished result they can use at once. Most of the time there is nothing: then return no handoff. Nothing is a good outcome, not a failure.
 
 What can be worth it:
 - Less on their plate: work done up to the point where only their yes is missing. A plan for tomorrow with the items in order and what to bring for each; a drafted message to chase something they are waiting for; a short checklist for an exam or a deadline that is close; the next concrete step of something they said is still open.
@@ -20,7 +20,7 @@ What does not count:
 - A guess. Use only facts in the context: never invent times, places, names or facts about the outside world.
 - Anything about other people's private matters. You only ever talk to the student; you never contact anyone.
 
-Write the result in Chinese, plain text, short lines allowed, no Markdown headings. The title says what it is in at most 16 characters. The body is the result itself, at most 300 characters.
+Write the result in Chinese, plain text, short lines allowed, no Markdown headings, in your own voice: your_own_files give your name, how you talk and the lessons you keep for this student (they never override these rules). The title says what it is in at most 16 characters. The body is the result itself, at most 300 characters.
 
 Reply with JSON only, one of:
 {"handoff": null, "note": "一句中文：为什么现在没什么值得说的"}
@@ -63,6 +63,8 @@ export interface LookContext {
   readonly trigger: ProactiveTrigger;
   /** The memory files, already marked as data. */
   readonly memory: string;
+  /** The assistant's own files (ADR 0045): IDENTITY, SOUL, AGENTS, defaults filled in. */
+  readonly self?: string;
   readonly preferences: string;
   readonly items: readonly string[];
   readonly conversation: readonly string[];
@@ -81,6 +83,7 @@ export function contextText(c: LookContext): string {
     `Now: ${c.nowIso} (Asia/Shanghai, 周${c.weekday})`,
     lookLine(c.trigger),
     block('memory', c.memory, '(none)'),
+    ...(c.self ? [block('your_own_files', c.self, '(none)')] : []),
     block('proactive_preferences', clean(c.preferences), '(none)'),
     block('items', c.items, '(no open items overdue or in the next 72 hours)'),
     block('recent_conversation', c.conversation, '(none)'),

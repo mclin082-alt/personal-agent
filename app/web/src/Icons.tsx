@@ -119,9 +119,6 @@ export const CloseIcon = () => (
   </Svg>
 );
 
-/** The assistant's name until it has an IDENTITY file of its own (ADR 0044). */
-export const ASSISTANT_NAME = '助理';
-
 /**
  * The assistant's face (ADR 0044): our own drawing, a soft blue orb with two eyes. Muse puts its
  * avatar at the top of the rail, over the chat and on its profile; so do we.

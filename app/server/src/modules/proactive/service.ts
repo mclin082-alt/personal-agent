@@ -132,7 +132,7 @@ export function createProactive(o: {
   readonly appDb: AppDb;
   readonly inbox: Pick<Inbox, 'conversation' | 'post'>;
   readonly tasks: Pick<Tasks, 'list'>;
-  readonly memory: Pick<Memory, 'contextFor'>;
+  readonly memory: Pick<Memory, 'contextFor' | 'self'>;
   readonly reminders: Pick<Reminders, 'notify'> | null;
   readonly jobs: JobSender;
   /** null when no model key is configured: due looks are logged as blocked. */
@@ -207,6 +207,7 @@ export function createProactive(o: {
   async function gather(scope: UserScope, trigger: ProactiveTrigger, at: Date): Promise<LookContext> {
     const settings = await inScope(scope, (tx) => repo.getSettings(scope, tx));
     const memory = await o.memory.contextFor(scope, ['memory']);
+    const self = (await o.memory.self(scope)).files;
     const items = itemsInView(await o.tasks.list(scope, true), at).map((t) => itemBriefLine(t, at));
     const window = (trigger === 'after_conversation' ? 3 : 24) * HOUR;
     const conversation = (await o.inbox.conversation(scope, 40))
@@ -234,6 +235,7 @@ export function createProactive(o: {
       weekday,
       trigger,
       memory: memory.trim(),
+      self,
       preferences: settings.preferences,
       items,
       conversation,

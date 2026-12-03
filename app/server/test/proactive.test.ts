@@ -208,6 +208,8 @@ describe('proactive loop', () => {
       const [prep, gate] = llm.calls;
       expect(prep?.system).toContain('Nothing is a good outcome');
       expect(prep?.user).toContain('This is the morning look');
+      // ADR 0045: it writes in its own voice.
+      expect(prep?.user).toContain('<your_own_files>\n<identity file="IDENTITY.md">');
       expect(prep?.user).toMatch(
         /<items>\n待办 \| 高数作业第三章 \| 截止 12月2日 周三 23:59 \| 要求 手写拍照\n<\/items>/,
       );

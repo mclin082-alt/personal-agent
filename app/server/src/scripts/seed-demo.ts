@@ -128,7 +128,7 @@ try {
   // 3. The memory document, rewritten whole; any other memory file goes.
   const memory = createMemory({ appDb: app.db });
   for (const f of await memory.list(scope)) await memory.remove(scope, f.name);
-  const saved = await memory.saveDocument(scope, seedDocument(new Date()), null);
+  const saved = await memory.saveDocument(scope, 'memory', seedDocument(new Date()), null);
   if (!saved.ok) throw new Error('the memory document was not saved');
 
   console.log('demo account reset: conversation cleared, items cancelled, memory and the plan item restored');

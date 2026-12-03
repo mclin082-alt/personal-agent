@@ -10,7 +10,8 @@ import { useEffect, useState } from 'react';
 import { fetchArtifacts } from '../api/artifacts.ts';
 import { fetchMemories } from '../api/memory.ts';
 import { fetchProactive } from '../api/proactive.ts';
-import { ASSISTANT_NAME, Avatar, CalendarIcon, ChatIcon, CloseIcon, DocIcon, TasksIcon } from '../Icons.tsx';
+import { useAssistantName } from '../assistant.ts';
+import { Avatar, CalendarIcon, ChatIcon, CloseIcon, DocIcon, TasksIcon } from '../Icons.tsx';
 import { formatWhen } from './TaskForm.tsx';
 
 /**
@@ -59,6 +60,7 @@ export function AgentPanel({
   version: number;
   onClose: () => void;
 }) {
+  const assistant = useAssistantName();
   const [proactive, setProactive] = useState<ProactiveState | null>(null);
   const [docs, setDocs] = useState<ArtifactSummary[]>([]);
   const [memory, setMemory] = useState<MemoryView | null>(null);
@@ -145,13 +147,13 @@ export function AgentPanel({
   done.sort((a, b) => b.at.localeCompare(a.at));
 
   return (
-    <aside className="agent-panel" aria-label={ASSISTANT_NAME}>
+    <aside className="agent-panel" aria-label={assistant}>
       <button type="button" className="icon-btn agent-close" aria-label="关闭" onClick={onClose}>
         <CloseIcon />
       </button>
       <div className="agent-id">
         <Avatar size={132} />
-        <b className="agent-name">{ASSISTANT_NAME}</b>
+        <b className="agent-name">{assistant}</b>
         <span className="agent-status">
           <i aria-hidden="true" />
           在线

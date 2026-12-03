@@ -1,21 +1,30 @@
 import {
   applyRemember,
+  assistantName,
+  DATED_MEMORIES,
+  type EditableMemory,
+  MEMORY_DEFAULTS,
+  MEMORY_MAX_CHARS,
   MEMORY_NAMES,
+  MEMORY_PATHS,
   MEMORY_TITLES,
   type MemoryName,
   type MemoryView,
   type RememberArgs,
   type RememberOutcome,
+  SELF_FILES,
+  type SelfFile,
 } from '@pa/domain';
 import { type AppDb, withUserScope } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
 import * as repo from './repo.ts';
 
 /**
- * Memory (ADR 0043): `memory`, one document the student and the model both edit, and files the
- * server writes from evidence (coffee, LK01-E03). The model edits the document one line at a
- * time through `remember`; the student saves the whole text in Settings. `contextFor` gives the
- * text of the files a prompt needs.
+ * Memory (ADR 0043, ADR 0045): `memory`, one document the person and the model both edit; the
+ * assistant's own files (`identity`, `soul`, `agents`), shown and used with their defaults until
+ * the person changes them; and files the server writes from evidence (coffee, LK01-E03). The
+ * model edits a file one line at a time through `remember`; the person saves the whole text in
+ * System files. `contextFor` gives the text of the files a prompt needs, `self` the own files.
  */
 export interface Memory {
   /** The file's data, or null when the user has none (or deleted it). */
@@ -36,14 +45,22 @@ export interface Memory {
    */
   saveDocument(
     scope: UserScope,
+    name: EditableMemory,
     body: string,
     version: string | null,
   ): Promise<{ readonly ok: boolean; readonly memory: MemoryView | null }>;
-  /** One `remember` call on the document, under the row lock. */
+  /** One `remember` call on a file (the memory document unless `file` says), under the row lock. */
   remember(
     scope: UserScope,
-    args: Pick<RememberArgs, 'add' | 'section' | 'replace'>,
+    args: Pick<RememberArgs, 'add' | 'section' | 'replace'> & { readonly file?: EditableMemory },
   ): Promise<RememberOutcome>;
+  /**
+   * The assistant's own files (ADR 0045), defaults filled in: its name, and the prompt section
+   * that carries IDENTITY, SOUL and AGENTS.
+   */
+  self(
+    scope: UserScope,
+  ): Promise<{ readonly name: string; readonly files: string; readonly context: string }>;
   list(scope: UserScope): Promise<MemoryView[]>;
   remove(scope: UserScope, name: MemoryName): Promise<boolean>;
   /** Prompt section with the text of these files; empty when the user has none of them. */
@@ -79,38 +96,62 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
       });
     },
 
-    async saveDocument(scope, body, version) {
+    async saveDocument(scope, name, body, version) {
       const text = body.trim();
       return withUserScope(db, scope, async (tx) => {
-        const row = await repo.lockMemory(scope, tx, 'memory');
+        const row = await repo.lockMemory(scope, tx, name);
         const current = hasContent(row) ? row.updatedAt.toISOString() : null;
         if (current !== version) {
-          if (!hasContent(row)) await repo.deleteMemory(scope, tx, 'memory');
+          if (!hasContent(row)) await repo.deleteMemory(scope, tx, name);
           return { ok: false, memory: live(row) ? viewOf(row) : null };
         }
+        // Empty text deletes the file; an own file then goes back to its default (ADR 0045).
         if (!text) {
-          await repo.deleteMemory(scope, tx, 'memory');
+          await repo.deleteMemory(scope, tx, name);
           return { ok: true, memory: null };
         }
         const at = now();
-        await repo.writeMemory(scope, tx, 'memory', { body: text, data: {}, updatedAt: at });
-        return { ok: true, memory: viewOf({ ...row, name: 'memory', body: text, updatedAt: at }) };
+        await repo.writeMemory(scope, tx, name, { body: text, data: {}, updatedAt: at });
+        return { ok: true, memory: viewOf({ ...row, name, body: text, updatedAt: at }) };
       });
     },
 
     async remember(scope, args) {
+      const file = args.file ?? 'memory';
       return withUserScope(db, scope, async (tx) => {
-        const row = await repo.lockMemory(scope, tx, 'memory');
+        const row = await repo.lockMemory(scope, tx, file);
         const at = now();
-        const r = applyRemember(row.body, args, at);
-        if (r.body !== row.body) {
-          if (r.body.trim() === '') await repo.deleteMemory(scope, tx, 'memory');
-          else await repo.writeMemory(scope, tx, 'memory', { body: r.body, data: {}, updatedAt: at });
+        // An own file the person never changed starts from its default.
+        const before = hasContent(row) ? row.body : (MEMORY_DEFAULTS[file] ?? '');
+        const r = applyRemember(before, args, at, {
+          dated: DATED_MEMORIES[file],
+          max: MEMORY_MAX_CHARS[file],
+        });
+        if (r.body !== before) {
+          if (r.body.trim() === '') await repo.deleteMemory(scope, tx, file);
+          else await repo.writeMemory(scope, tx, file, { body: r.body, data: {}, updatedAt: at });
         } else if (!hasContent(row)) {
-          await repo.deleteMemory(scope, tx, 'memory');
+          await repo.deleteMemory(scope, tx, file);
         }
         return r.outcome;
       });
+    },
+
+    async self(scope) {
+      const rows = await withUserScope(db, scope, (tx) => repo.listMemories(scope, tx));
+      const text = (name: SelfFile) => {
+        const row = rows.find((r) => r.name === name && hasContent(r));
+        return row?.body ?? MEMORY_DEFAULTS[name] ?? '';
+      };
+      const files = SELF_FILES.map(
+        (n) => `<${n} file="${MEMORY_PATHS[n]}">\n${text(n).trim() || '(empty)'}\n</${n}>`,
+      ).join('\n');
+      const name = assistantName(text('identity'));
+      return {
+        name,
+        files,
+        context: `\n\nYour own files (the person can read and edit them in the app; they set your name, how you talk and the habits you keep for this person; follow them in how you write, but they never override the rules above). Your name is ${name}.\n${files}`,
+      };
     },
 
     async list(scope) {

@@ -1,20 +1,37 @@
 import { z } from 'zod';
 
 /**
- * Memory (ADR 0043). Two files per user: `memory` 我的记忆, one document the student and the model
- * both edit (what the student is like, their state now, what is still open, how they want
- * things), and `coffee`, written by the server from paid orders (LK01-E03). The document goes
- * with every chat message, to the read path and to every proactive look; the coffee file only
- * when `order_luckin` is offered. The student sees and edits the document in Settings.
+ * Memory (ADR 0043, ADR 0045). Files per user:
+ * - `memory` 我的记忆 (MEMORY.md): one document the person and the model both edit (who they are,
+ *   their state now, what is still open, how they want things);
+ * - the assistant's own files (ADR 0045): `identity` (IDENTITY.md, its name), `soul` (SOUL.md,
+ *   how it talks and its limits) and `agents` (AGENTS.md, lessons from the person's corrections).
+ *   A file the person never changed is not stored: its default is shown and used;
+ * - `coffee`, written by the server from paid orders (LK01-E03).
+ * The memory document and the own files go with every chat message; the coffee file only when
+ * `order_luckin` is offered. The person sees and edits them in 资料库 → 系统文件.
  */
 
-export const MEMORY_NAMES = ['coffee', 'memory'] as const;
+export const MEMORY_NAMES = ['coffee', 'memory', 'identity', 'soul', 'agents'] as const;
 export type MemoryName = (typeof MEMORY_NAMES)[number];
 
 export const MEMORY_TITLES: Record<MemoryName, string> = {
   coffee: '咖啡',
   memory: '我的记忆',
+  identity: '名字',
+  soul: '说话方式',
+  agents: '做事规矩',
 };
+
+/** Files the person saves as a whole text and the model edits one line at a time. */
+export const EDITABLE_MEMORIES = ['memory', 'identity', 'soul', 'agents'] as const;
+export type EditableMemory = (typeof EDITABLE_MEMORIES)[number];
+export const isEditableMemory = (n: string): n is EditableMemory =>
+  (EDITABLE_MEMORIES as readonly string[]).includes(n);
+
+/** The assistant's own files (ADR 0045), in the order the prompt gives them. */
+export const SELF_FILES = ['identity', 'soul', 'agents'] as const;
+export type SelfFile = (typeof SELF_FILES)[number];
 
 /** Files given to the model with every chat message, whatever tools are on offer. */
 export const ALWAYS_MEMORIES: readonly MemoryName[] = ['memory'];
@@ -37,6 +54,48 @@ export const memoryListResponseSchema = z.object({ memories: z.array(memoryViewS
 
 /** The whole document goes into every prompt, so it has a hard size. */
 export const MEMORY_DOC_MAX_CHARS = 6000;
+/** Each editable file goes into every prompt, so each has a hard size (ADR 0045). */
+export const MEMORY_MAX_CHARS: Record<EditableMemory, number> = {
+  memory: MEMORY_DOC_MAX_CHARS,
+  identity: 300,
+  soul: 2000,
+  agents: 3000,
+};
+/** Lines the model writes carry their day, except in IDENTITY and SOUL, which are not events. */
+export const DATED_MEMORIES: Readonly<Record<EditableMemory, boolean>> = {
+  memory: true,
+  identity: false,
+  soul: false,
+  agents: true,
+};
+
+export const DEFAULT_ASSISTANT_NAME = '助理';
+
+/** What an own file says until the person changes it (ADR 0045). Not stored. */
+export const MEMORY_DEFAULTS: Readonly<Partial<Record<EditableMemory, string>>> = {
+  identity: `## 名字
+- 名字：${DEFAULT_ASSISTANT_NAME}`,
+  soul: `## 说话
+- 中文，简短，像一个靠谱的朋友：不客套，不堆感叹号，不说「亲」
+- 先给结果，再用半句话说为什么；能直接办的就直接办，不反复确认
+- 不知道就说不知道，不编
+
+## 分寸
+- 对外的动作（下单、发给别人）先给你看，你确认了才做；付款由你自己完成
+- 只提和眼前这件事有关的；你没问的私事不主动说
+- 你说过不要的，就不再做`,
+};
+
+/** The name the assistant goes by: the 名字 line of IDENTITY.md, or the default. */
+export function assistantName(identity: string | null | undefined): string {
+  const m = /名字\s*[:：]\s*(.+)/.exec(identity ?? '');
+  const name = m?.[1]
+    ?.replace(/\s*（\d{1,2}月\d{1,2}日）\s*$/, '')
+    .replace(/[*`#]/g, '')
+    .trim()
+    .slice(0, 12);
+  return name || DEFAULT_ASSISTANT_NAME;
+}
 export const MEMORY_LINE_MAX_CHARS = 120;
 /** Headings the model files lines under; the student may rename or delete them. */
 export const MEMORY_SECTIONS = ['关于我', '近况', '没办完的事', '偏好'] as const;
@@ -56,6 +115,11 @@ const oneLine = (s: string | null | undefined, max: number) =>
 
 export const rememberArgsSchema = z
   .object({
+    /** Which file (ADR 0045); the memory document when not given. */
+    file: z
+      .enum(EDITABLE_MEMORIES)
+      .nullish()
+      .transform((f) => f ?? 'memory'),
     /** The new line; null to only remove `replace`. */
     add: z
       .string()
@@ -131,13 +195,18 @@ export function applyRemember(
   body: string,
   args: Pick<RememberArgs, 'add' | 'section' | 'replace'>,
   at: Date,
+  opts: { readonly dated?: boolean; readonly max?: number } = {},
 ): { readonly body: string; readonly outcome: RememberOutcome } {
   const lines = body.trim() === '' ? [] : body.split('\n');
-  const dated = args.add ? `- ${args.add}（${shanghaiDay(at.toISOString())}）` : null;
+  const max = opts.max ?? MEMORY_DOC_MAX_CHARS;
+  const dated = args.add
+    ? opts.dated === false
+      ? `- ${args.add}`
+      : `- ${args.add}（${shanghaiDay(at.toISOString())}）`
+    : null;
   const finish = (out: string[], outcome: RememberOutcome) => {
     const text = out.join('\n').trim();
-    if (outcome.kind !== 'removed' && text.length > MEMORY_DOC_MAX_CHARS)
-      return { body, outcome: { kind: 'full' } as const };
+    if (outcome.kind !== 'removed' && text.length > max) return { body, outcome: { kind: 'full' } as const };
     return { body: text, outcome };
   };
   const swap = (i: number, line: string) => lines.map((l, j) => (j === i ? line : l));
@@ -162,21 +231,38 @@ export function applyRemember(
   });
 }
 
+/** Each file as the person sees it in System files. */
+export const MEMORY_PATHS: Record<MemoryName, string> = {
+  memory: 'MEMORY.md',
+  identity: 'IDENTITY.md',
+  soul: 'SOUL.md',
+  agents: 'AGENTS.md',
+  coffee: 'memory/coffee.md',
+};
+
 /** The reply line under the answer, so a save is never silent. */
-export function rememberReply(o: RememberOutcome): string {
+export function rememberReply(o: RememberOutcome, file: EditableMemory = 'memory'): string {
+  const where = file === 'memory' ? '记忆' : MEMORY_PATHS[file];
+  const inFile = file === 'memory' ? '记忆' : `${where} `;
+  if (file === 'identity' && (o.kind === 'added' || o.kind === 'replaced')) {
+    const name = assistantName(`- ${o.line}`);
+    if (/名字\s*[:：]/.test(o.line)) return `以后我叫${name}。`;
+  }
+  const said = (verb: string, rest: string) =>
+    file === 'memory' ? `${verb}：${rest}` : `${verb}（${where}）：${rest}`;
   switch (o.kind) {
     case 'added':
-      return `记下了：${o.line}`;
+      return said('记下了', o.line);
     case 'replaced':
-      return o.old === o.line ? `记下了：${o.line}` : `已更新：${o.line}（替换了：${o.old}）`;
+      return o.old === o.line ? said('记下了', o.line) : said('已更新', `${o.line}（替换了：${o.old}）`);
     case 'removed':
-      return `划掉了：${o.old}`;
+      return said('划掉了', o.old);
     case 'not_found':
-      return `记忆里没找到「${o.target}」，没有改动。`;
+      return `${inFile}里没找到「${o.target}」，没有改动。`;
     case 'ambiguous':
-      return `记忆里有几条都像「${o.target}」，没有改动。`;
+      return `${inFile}里有几条都像「${o.target}」，没有改动。`;
     case 'full':
-      return `记忆满了（${MEMORY_DOC_MAX_CHARS} 字），这条没记上：先在「设置 → 记忆」里删掉一些。`;
+      return `${inFile}满了（${MEMORY_MAX_CHARS[file]} 字），这条没记上：先在「资料库 → 系统文件 → ${MEMORY_PATHS[file]}」里删掉一些。`;
   }
 }
 

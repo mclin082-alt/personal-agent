@@ -1,4 +1,4 @@
-import { type MemoryName, type MemoryView, memoryListResponseSchema } from '@pa/domain';
+import { type EditableMemory, type MemoryName, type MemoryView, memoryListResponseSchema } from '@pa/domain';
 
 /** Memory (ADR 0043, LK01-E03): list and delete. */
 export async function fetchMemories(): Promise<MemoryView[]> {
@@ -13,11 +13,16 @@ export async function deleteMemory(name: MemoryName): Promise<void> {
 }
 
 /**
- * The memory document (ADR 0043): save the whole text; empty text deletes it. `version` is the
- * updatedAt it was loaded at. 'changed': the assistant changed it since, nothing was saved.
+ * The memory document (ADR 0043) or one of the assistant's own files (ADR 0045): save the whole
+ * text; empty text deletes it (an own file goes back to its default). `version` is the updatedAt
+ * it was loaded at. 'changed': the assistant changed it since, nothing was saved.
  */
-export async function saveMemoryDocument(body: string, version: string | null): Promise<'saved' | 'changed'> {
-  const res = await fetch('/api/memories/memory', {
+export async function saveMemoryFile(
+  name: EditableMemory,
+  body: string,
+  version: string | null,
+): Promise<'saved' | 'changed'> {
+  const res = await fetch(`/api/memories/${name}`, {
     method: 'PUT',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },

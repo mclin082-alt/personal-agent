@@ -4,8 +4,8 @@ import { fetchMe, logout, startDemo } from './api/auth.ts';
 import { reportProactiveOpened } from './api/proactive.ts';
 import { reportOpened, turnOff } from './api/reminders.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
+import { loadAssistantName, useAssistantName } from './assistant.ts';
 import {
-  ASSISTANT_NAME,
   Avatar,
   BackIcon,
   CalendarIcon,
@@ -155,6 +155,11 @@ function Home({
   onAccountChanged: () => void;
 }) {
   const [tab, setTab] = useState<Tab>('chat');
+  const assistant = useAssistantName();
+  // ADR 0045: the name it goes by comes from IDENTITY.md.
+  useEffect(() => {
+    void loadAssistantName();
+  }, []);
   const [settings, setSettings] = useState(false);
   const [signUp, setSignUp] = useState(false);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
@@ -259,12 +264,12 @@ function Home({
           <button
             type="button"
             className="chat-face"
-            aria-label={`${ASSISTANT_NAME}：定时任务和今天做了什么`}
+            aria-label={`${assistant}：定时任务和今天做了什么`}
             aria-expanded={panel}
             onClick={() => setPanel((v) => !v)}
           >
             <Avatar size={56} />
-            <span className="chat-face-name">{ASSISTANT_NAME}</span>
+            <span className="chat-face-name">{assistant}</span>
           </button>
         )}
       </header>
@@ -375,7 +380,7 @@ function Home({
         <button
           type="button"
           className="rail-avatar"
-          aria-label={ASSISTANT_NAME}
+          aria-label={assistant}
           onClick={() => {
             setTab('chat');
             setPanel(true);
