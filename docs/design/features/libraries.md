@@ -12,7 +12,7 @@
 | --- | --- |
 | Chat | A reply and a **document card**: kind, date, title, first lines, Word / PDF / Markdown. Tap opens the reader |
 | Reader | Full screen: title, the document, downloads, delete |
-| Libraries tab | Every document, newest first. Empty state explains how to ask and offers a prompt |
+| 资料库 → 文档 | Muse's card wall (ADR 0044): a preview on top, the title and 「文本 · N 分钟前」 under it, newest first; 新建文档 opens Chat with 「帮我写一份」; the side search filters by title and first lines. Empty state explains how to ask and offers a prompt |
 
 ## How it works
 
@@ -37,7 +37,7 @@
 | Writer, prompt, sources | `app/server/src/modules/understanding/document.ts` |
 | Storage, routes, Word and PDF export | `app/server/src/modules/artifacts/` |
 | Markdown parser | `packages/domain/src/artifacts.ts` |
-| Libraries page, reader, card | `app/web/src/pages/LibrariesPage.tsx`, `Artifacts.tsx`, `Markdown.tsx` |
+| Library page (documents, system files), reader, card | `app/web/src/pages/LibrariesPage.tsx`, `SystemFiles.tsx`, `Artifacts.tsx`, `Markdown.tsx` |
 
 ## Open questions
 

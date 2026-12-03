@@ -1,10 +1,8 @@
 import type { DashboardResponse, TaskView, UsageResponse } from '@pa/domain';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { cancelTask, completeTask, createTask, editTask, taskErrorText } from '../api/tasks.ts';
-import { BackIcon } from '../Icons.tsx';
 import { CalendarPage } from './CalendarPage.tsx';
 import type { Ghost } from './DayView.tsx';
-import { GoalsSection } from './GoalsSection.tsx';
 import { type Draft, TaskForm } from './TaskForm.tsx';
 import { TaskRow } from './TaskRow.tsx';
 
@@ -36,22 +34,18 @@ export function TasksPage({
   usage,
   version,
   onChanged,
-  startInChat,
   focusTaskId = null,
 }: {
   dashboard: DashboardResponse | null;
   usage: UsageResponse | null;
   version: number;
   onChanged: () => void;
-  /** Open chat with this text in the field (a goal category). */
-  startInChat: (text: string) => void;
   /** A task opened from a reminder (B20): its form opens. */
   focusTaskId?: string | null;
 }) {
   const wide = useWide();
   const [form, setForm] = useState<Form | null>(null);
   const [panel, setPanel] = useState<Panel>('open');
-  const [goals, setGoals] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const act = useCallback(
@@ -105,9 +99,6 @@ export function TasksPage({
       onState={setPanel}
       onOpen={(t) => setForm({ kind: 'task', task: t })}
       act={act}
-      goals={goals}
-      onGoals={setGoals}
-      goalsView={<GoalsSection version={version} onChanged={onChanged} startInChat={startInChat} />}
     />
   );
 
@@ -141,7 +132,7 @@ export function TasksPage({
   );
 }
 
-/** 已过期 (red), 今天, 接下来: tasks only (events live in the calendar). The 目标 row on top. */
+/** 已过期 (red), 今天, 接下来: tasks only (events live in the calendar). Goals have their own tab (ADR 0044). */
 function TodoPanel({
   data,
   usage,
@@ -150,9 +141,6 @@ function TodoPanel({
   onState,
   onOpen,
   act,
-  goals,
-  onGoals,
-  goalsView,
 }: {
   data: DashboardResponse | null;
   usage: UsageResponse | null;
@@ -161,9 +149,6 @@ function TodoPanel({
   onState: (s: Panel) => void;
   onOpen: (t: TaskView) => void;
   act: (fn: () => Promise<unknown>) => Promise<boolean>;
-  goals: boolean;
-  onGoals: (on: boolean) => void;
-  goalsView: ReactNode;
 }) {
   const now = data ? new Date(data.now) : new Date();
   const only = (l: readonly TaskView[] | undefined) => (l ?? []).filter((t) => !t.startAt);
@@ -188,52 +173,35 @@ function TodoPanel({
         </button>
       )}
       <div className="cv-panel-head">
-        {goals ? (
-          <button type="button" className="icon-btn" aria-label="返回待办" onClick={() => onGoals(false)}>
-            <BackIcon />
-          </button>
-        ) : null}
-        <b>{goals ? '目标' : '待办'}</b>
-        {!goals && (
-          <span className="muted small">
-            {count('overdue') > 0 && <span className="cv-red">过期 {count('overdue')} · </span>}今天{' '}
-            {count('today')} · 接下来 {count('upcoming')}
-          </span>
-        )}
+        <b>待办</b>
+        <span className="muted small">
+          {count('overdue') > 0 && <span className="cv-red">过期 {count('overdue')} · </span>}今天{' '}
+          {count('today')} · 接下来 {count('upcoming')}
+        </span>
       </div>
       {state !== 'folded' && (
         <div className="cv-panel-body">
-          {goals ? (
-            goalsView
-          ) : (
-            <>
-              <button type="button" className="cv-goals-row" onClick={() => onGoals(true)}>
-                <span>目标</span>
-                <span className="muted">›</span>
-              </button>
-              {!data && <p className="muted small">加载中…</p>}
-              {data &&
-                sections.map((s) =>
-                  s.items.length === 0 ? null : (
-                    <div key={s.key} className="cv-panel-section">
-                      <h3 className={`cv-panel-title${s.tone}`}>{s.label}</h3>
-                      <ul className="list">
-                        {s.items.map((t) => (
-                          <TaskRow key={t.id} task={t} now={now} act={act} onOpen={onOpen} />
-                        ))}
-                      </ul>
-                    </div>
-                  ),
-                )}
-              {data && sections.every((s) => s.items.length === 0) && (
-                <p className="muted small">没有待办。点 + 添加，或在「对话」里发通知。</p>
-              )}
-              {usage && (
-                <p className="muted small">
-                  今日自动识别 {usage.day.used}/{usage.day.limit} · 本周 {usage.week.used}/{usage.week.limit}
-                </p>
-              )}
-            </>
+          {!data && <p className="muted small">加载中…</p>}
+          {data &&
+            sections.map((s) =>
+              s.items.length === 0 ? null : (
+                <div key={s.key} className="cv-panel-section">
+                  <h3 className={`cv-panel-title${s.tone}`}>{s.label}</h3>
+                  <ul className="list">
+                    {s.items.map((t) => (
+                      <TaskRow key={t.id} task={t} now={now} act={act} onOpen={onOpen} />
+                    ))}
+                  </ul>
+                </div>
+              ),
+            )}
+          {data && sections.every((s) => s.items.length === 0) && (
+            <p className="muted small">没有待办。点 + 添加，或在「对话」里发通知。</p>
+          )}
+          {usage && (
+            <p className="muted small">
+              今日自动识别 {usage.day.used}/{usage.day.limit} · 本周 {usage.week.used}/{usage.week.limit}
+            </p>
           )}
         </div>
       )}

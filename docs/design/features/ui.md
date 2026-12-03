@@ -2,28 +2,39 @@
 
 > Language: English.
 
-中文摘要：底部四个图标标签：对话、待办、灵感、资料库；右上角齿轮是设置。「待办」页就是日历（日 / 周 / 月），任务挂在日历下面（手机）或右边（平板、电脑）。只显示已经做好的东西，没有「即将推出」。界面文字全部中文。
+中文摘要：版式照 Muse（ADR 0044）：暗色；平板和电脑是左侧图标竖栏（助理头像在顶、菜单在底），手机是底栏；六个标签：对话、搜索、待办、灵感、目标、资料库。聊天顶上是助理头像，点开右边栏看定时任务和「今天」它做了什么。资料库分「文档」和「系统文件」，「我的记忆」就是系统文件里的 MEMORY.md。「待办」页就是日历（日 / 周 / 月），任务挂在日历下面（手机）或右边（平板、电脑）。只显示已经做好的东西，没有「即将推出」。界面文字全部中文。
 
-**Status:** on the host, except the calendar-first 待办 tab (N17, built 2026-11-16, not on the host yet; [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md)). Target screens: [calendar-mockups](calendar-mockups/README.md); Apple's forms: [research](../../research/apple-calendar/README.md).
+**Status:** Muse's layout (ADR 0044): built 2026-12-03, not on the host yet. Before it: on the host, except the calendar-first 待办 tab (N17, built 2026-11-16, not on the host yet; [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md)). Target screens: [calendar-mockups](calendar-mockups/README.md); Apple's forms: [research](../../research/apple-calendar/README.md).
 
 ## What the student sees
 
 ```
- ┌────────────────────────────── ⚙ ┐
- │                                  │
- │   page                           │
- │                                  │
- ├──────────────────────────────────┤
- │  对话    待办    灵感    资料库    │   icon tabs
- └──────────────────────────────────┘
+ phone                                  iPad / computer (700px and wider)
+ ┌ ☰ ──────── (◕‿◕) ──────────────┐     ┌──────┬──────────────────────────────┐
+ │             助理                 │     │(◕‿◕) │            (◕‿◕)             │
+ │   page                           │     │      │             助理              │
+ │                                  │     │  💬  │   page                       │
+ ├──────────────────────────────────┤     │  🔍  │                              │
+ │ 对话 搜索 待办 灵感 目标 资料库     │     │  📅  │                              │
+ └──────────────────────────────────┘     │  💡  │                              │
+                                          │  ☑  │                              │
+                                          │  ▦  │                              │
+                                          │  ☰  │                              │
+                                          └──────┴──────────────────────────────┘
 ```
+
+Dark for everyone (Muse's palette). The assistant has a face (our own drawing) and the name 「助理」 until it has an IDENTITY file.
 
 | Tab | What it holds |
 | --- | --- |
-| 对话 Chat | The one conversation; replies that wrote items show the saved days ([chat](chat.md)). No badge |
+| 对话 Chat | The one conversation ([chat](chat.md)). The face and name at the top open the profile panel (below). No badge |
+| 搜索 Search | One box over items, documents, goals and the lines of MEMORY.md; tapping a hit opens it. Not the conversation |
 | 待办 Tasks | The calendar is the page; tasks hang below or beside it (below) ([items](items.md)) |
-| 灵感 Ideas | Example prompts that work today; tapping one opens Chat with the text filled in |
-| 资料库 Libraries | Documents ([libraries](libraries.md)) |
+| 灵感 Ideas | Muse's rows: a dot, a title in the assistant's voice (「我可以……」), one line, ··· with 试试 and 不感兴趣. Grouped (出行, 日程, 健康与习惯). Each is a thing that works today; tapping opens Chat with the text filled in |
+| 目标 Goals | 正在跟 (green dot): per goal a check box (达成) and one status line; 新建目标 by category ([goals](goals.md)) |
+| 资料库 Library | A side list (search, 文件 → 文档, 系统文件 at the bottom). 文档: a card wall ([libraries](libraries.md)). 系统文件: a table 名称 · 类型 · 最后修改 · 大小 of the assistant's files: `MEMORY.md` (the memory document, edited here, [memory](../agent/memory.md)) and `memory/coffee.md` after a paid order |
+
+**The profile panel** (Muse's right panel): the face, the name, 在线; 「N 个定时任务」: the proactive looks of a listed person (早上 / 中午 / 晚上回看 with the time, 聊完回看) and the next three items with a reminder; 「今天」: today's proactive looks with what came of them and the reason, items written from chat, documents written, a memory change, each with its time. Docked on the right from 1200px; over the page below that.
 
 ## The 待办 tab: the calendar is the page
 
@@ -61,14 +72,15 @@ The tab keeps its name (owner, 2026-11-16: no new names).
 
 **Version and update (2026-11-16):** when the host has a newer version than the open page, a blue bar 「有新版本 · 更新」 sits at the top; 更新 reloads into the new version. Settings shows the version at the bottom. How it works: [deployment](../platform/deployment.md).
 
-**Settings (⚙):** 记忆 ([memory](../agent/memory.md)) · 提醒 ([notifications](notifications.md)) · Connectors: WeChat for listed students, Luckin for listed students · 帮助 (contact line) · 账号 (sign out).
+**Settings (☰, top left on a phone, bottom of the rail on a wide screen):** 提醒 ([notifications](notifications.md)) · Connectors: WeChat for listed students, Luckin for listed students · 主动找你 for listed students · 帮助 (contact line) · 账号 (sign out). Memory is in 资料库 → 系统文件.
 
 ## Rules
 
 - **Nothing unbuilt is shown**: no "Coming soon", no placeholder cards (owner, 2026-11-12).
 - **Labels are Chinese** (B18 step 1). Each icon has an `aria-label`.
 - **The header stays fixed** at the top while the chat scrolls.
-- Visual: white background, rounded cards, light blue gradient, our own inline SVG icons.
+- Visual: Muse's dark look (near-black page, dark grey cards, white text, blue for the person's messages and primary buttons), our own inline SVG icons and avatar.
+- Not shown, because nothing is behind them: Muse's Spaces, images, videos, podcasts, the chat list and new chat, Invite.
 - Phone first; a wider layout for tablet and computer.
 - Example text from Ideas or Goals is cleared once used.
 
@@ -76,7 +88,10 @@ The tab keeps its name (owner, 2026-11-16: no new names).
 
 | Part | File |
 | --- | --- |
-| Tabs, header, settings toggle | `app/web/src/App.tsx`, `Icons.tsx` |
+| Rail, tabs, header, settings toggle, avatar | `app/web/src/App.tsx`, `Icons.tsx` |
+| Profile panel | `app/web/src/pages/AgentPanel.tsx` |
+| Search, Ideas, Goals | `app/web/src/pages/SearchPage.tsx`, `SamplePages.tsx`, `GoalsSection.tsx` |
+| Library, system files | `app/web/src/pages/LibrariesPage.tsx`, `SystemFiles.tsx` |
 | 待办 tab: shell and panel, calendar views, form | `app/web/src/pages/TasksPage.tsx`, `CalendarPage.tsx`, `DayView.tsx`, `WeekView.tsx`, `calendar-utils.ts`, `TaskForm.tsx`, `TaskRow.tsx` |
 | Screen check at four widths | `scripts/screen-check/n17-shoot.cjs` |
 | Pages | `app/web/src/pages/` |

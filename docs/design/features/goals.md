@@ -11,7 +11,7 @@
 1. 「每周跑步三次」 → the assistant may ask 1 or 2 questions (which days, what time).
 2. A **plan card**: the goal, end date, up to 5 actions (e.g. 「周一三五 07:30 跑步」). [确认] [忽略].
 3. After confirming, every occurrence is an item in Calendar and Tasks, on its own day.
-4. **Tasks → 目标** (top of the Tasks page): this week's ticks / planned, the latest done, the next step. 「＋ 新目标」 opens the categories, each with one full example.
+4. **The 目标 tab** (ADR 0044, Muse's Goals page): 正在跟, per goal a check box (达成, after a confirm) and one status line: this week's ticks / planned, the next step, the end date; tapping the title shows the plan. 新建目标 lists the categories, each opening chat with one full example.
 5. 目标达成 or 放弃目标 ends the goal; its open items still ahead are cancelled.
 
 ## How it works

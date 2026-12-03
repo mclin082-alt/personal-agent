@@ -4,12 +4,26 @@ import { fetchMe, logout, startDemo } from './api/auth.ts';
 import { reportProactiveOpened } from './api/proactive.ts';
 import { reportOpened, turnOff } from './api/reminders.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
-import { BackIcon, ChatIcon, IdeasIcon, LibrariesIcon, MenuIcon, TasksIcon } from './Icons.tsx';
+import {
+  ASSISTANT_NAME,
+  Avatar,
+  BackIcon,
+  CalendarIcon,
+  ChatIcon,
+  IdeasIcon,
+  LibrariesIcon,
+  MenuIcon,
+  SearchIcon,
+  TasksIcon,
+} from './Icons.tsx';
+import { AgentPanel } from './pages/AgentPanel.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
 import { ChatPage } from './pages/ChatPage.tsx';
-import { LibrariesPage } from './pages/LibrariesPage.tsx';
+import { GoalsSection } from './pages/GoalsSection.tsx';
+import { LibrariesPage, type LibraryView } from './pages/LibrariesPage.tsx';
 import { ResetPage } from './pages/ResetPage.tsx';
 import { IdeasPage } from './pages/SamplePages.tsx';
+import { SearchPage } from './pages/SearchPage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { TasksPage } from './pages/TasksPage.tsx';
 import { updateNow, useUpdateAvailable } from './version.ts';
@@ -105,7 +119,8 @@ export function App() {
   );
 }
 
-type Tab = 'chat' | 'tasks' | 'ideas' | 'libraries';
+/** The rail (ADR 0044, Muse's order): chat, search, the calendar, ideas, goals, library. */
+type Tab = 'chat' | 'search' | 'tasks' | 'ideas' | 'goals' | 'libraries';
 
 /**
  * What a tapped notification asks to open: `/?task=<id>&r=<reminder id>`, `/?open=reminders`, or
@@ -145,6 +160,8 @@ function Home({
   const [version, setVersion] = useState(0);
   const [chatDraft, setChatDraft] = useState<{ text: string; at: number } | null>(null);
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
+  const [panel, setPanel] = useState(false);
+  const [library, setLibrary] = useState<{ view: LibraryView; at: number }>({ view: 'documents', at: 0 });
   // B20: a tapped reminder opens its task. Cold start: the address; app already open: a message
   // from the service worker (push-sw.js).
   useEffect(() => {
@@ -197,8 +214,10 @@ function Home({
   // N17 (ADR 0039): items are written at once, so the Chat tab has no "cards waiting" badge.
   const tabs: { key: Tab; label: string; icon: ReactNode; badge?: number }[] = [
     { key: 'chat', label: '对话', icon: <ChatIcon /> },
-    { key: 'tasks', label: '待办', icon: <TasksIcon /> },
+    { key: 'search', label: '搜索', icon: <SearchIcon /> },
+    { key: 'tasks', label: '待办', icon: <CalendarIcon /> },
     { key: 'ideas', label: '灵感', icon: <IdeasIcon /> },
+    { key: 'goals', label: '目标', icon: <TasksIcon /> },
     { key: 'libraries', label: '资料库', icon: <LibrariesIcon /> },
   ];
 
@@ -236,9 +255,26 @@ function Home({
   return (
     <>
       <header className="header">
-        <button type="button" className="icon-btn" aria-label="Settings" onClick={() => setSettings(true)}>
+        <button
+          type="button"
+          className="icon-btn header-menu"
+          aria-label="Settings"
+          onClick={() => setSettings(true)}
+        >
           <MenuIcon />
         </button>
+        {tab === 'chat' && (
+          <button
+            type="button"
+            className="chat-face"
+            aria-label={`${ASSISTANT_NAME}：定时任务和今天做了什么`}
+            aria-expanded={panel}
+            onClick={() => setPanel((v) => !v)}
+          >
+            <Avatar size={56} />
+            <span className="chat-face-name">{ASSISTANT_NAME}</span>
+          </button>
+        )}
       </header>
       {me.demo && (
         <div className="demo-bar small" role="status">
@@ -263,6 +299,26 @@ function Home({
             version={version}
             onChanged={reload}
             focusTaskId={focusTaskId}
+          />
+        )}
+        {tab === 'search' && (
+          <SearchPage
+            version={version}
+            onOpenTask={(id) => {
+              setFocusTaskId(id);
+              setTab('tasks');
+            }}
+            onOpenGoals={() => setTab('goals')}
+            onOpenMemory={() => {
+              setLibrary({ view: 'system', at: Date.now() });
+              setTab('libraries');
+            }}
+          />
+        )}
+        {tab === 'goals' && (
+          <GoalsSection
+            version={version}
+            onChanged={reload}
             startInChat={(text) => {
               setChatDraft({ text, at: Date.now() });
               setTab('chat');
@@ -279,6 +335,8 @@ function Home({
         )}
         {tab === 'libraries' && (
           <LibrariesPage
+            key={library.at}
+            start={library.view}
             version={version}
             onTry={(text) => {
               setChatDraft({ text, at: Date.now() });
@@ -297,24 +355,48 @@ function Home({
           />
         )}
       </div>
-      <div className="tabbar" role="tablist">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            aria-label={t.label}
-            aria-selected={tab === t.key}
-            onClick={() => {
-              setTab(t.key);
-              reload();
-            }}
-          >
-            {t.icon}
-            {t.badge ? <span className="tab-badge">{t.badge}</span> : null}
-          </button>
-        ))}
-      </div>
+      {tab === 'chat' && panel && (
+        <AgentPanel dashboard={dashboard} version={version} onClose={() => setPanel(false)} />
+      )}
+      <nav className="rail" aria-label="导航">
+        <button
+          type="button"
+          className="rail-avatar"
+          aria-label={ASSISTANT_NAME}
+          onClick={() => {
+            setTab('chat');
+            setPanel(true);
+          }}
+        >
+          <Avatar size={60} />
+        </button>
+        <div className="tabbar" role="tablist">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-label={t.label}
+              aria-selected={tab === t.key}
+              onClick={() => {
+                setTab(t.key);
+                reload();
+              }}
+            >
+              {t.icon}
+              {t.badge ? <span className="tab-badge">{t.badge}</span> : null}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="icon-btn rail-menu"
+          aria-label="设置"
+          onClick={() => setSettings(true)}
+        >
+          <MenuIcon />
+        </button>
+      </nav>
     </>
   );
 }

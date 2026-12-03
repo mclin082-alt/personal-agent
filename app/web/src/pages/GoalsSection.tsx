@@ -9,6 +9,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { dropGoal, fetchGoals, fetchGoalTasks, finishGoal } from '../api/goals.ts';
 import { taskErrorText } from '../api/tasks.ts';
+import { ChevronIcon } from '../Icons.tsx';
 import { formatWhen } from './TaskForm.tsx';
 import { TaskRow } from './TaskRow.tsx';
 
@@ -48,10 +49,9 @@ const CATEGORY_ORDER: readonly GoalCategory[] = [
 const endText = (d: string) => `${Number(d.slice(5, 7))}月${Number(d.slice(8))}日`;
 
 /**
- * Goals, at the top of the Tasks page (B05: Goals and Tasks felt like one thing, so the Goals tab
- * is gone). Goals answer "why and how far", the task list below "what now". Layout from Muse
- * (ADR 0024): goals being tracked, then "＋ 新目标" opens the categories. A goal is created in chat;
- * its tasks live in the calendar and the task list like any other.
+ * The Goals tab (ADR 0044, Muse's Goals page): 正在跟, one row per goal with a check box and a
+ * status line, then 新建目标 by category. A goal is created in chat; its tasks live in the
+ * calendar and the task list like any other.
  */
 export function GoalsSection({
   version,
@@ -65,7 +65,6 @@ export function GoalsSection({
   const [goals, setGoals] = useState<GoalView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
-  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -97,48 +96,44 @@ export function GoalsSection({
   const closed = goals?.filter((g) => g.status === 'done' || g.status === 'dropped') ?? [];
 
   return (
-    <div className="section goals-section">
-      <div className="goals-head">
-        <h3 className="section-title">目标</h3>
-        <button
-          type="button"
-          className="link"
-          onClick={() => setCreating((v) => !v)}
-          aria-expanded={creating}
-        >
-          {creating ? '收起' : '＋ 新目标'}
-        </button>
-      </div>
+    <section className="m-page goals-page">
+      <h1 className="m-title">目标</h1>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       {goals !== null && active.length > 0 && (
-        <ul className="goal-list">
-          {active.map((g) => (
-            <GoalItem key={g.id} goal={g} act={act} version={version} />
-          ))}
-        </ul>
+        <>
+          <h2 className="m-tracking">
+            <span className="m-live" aria-hidden="true" />
+            正在跟
+          </h2>
+          <ul className="list-plain goal-list">
+            {active.map((g) => (
+              <GoalItem key={g.id} goal={g} act={act} version={version} />
+            ))}
+          </ul>
+        </>
       )}
-      {goals !== null && active.length === 0 && !creating && (
-        <p className="muted small">
-          想坚持一件事（健身、考证、早起）？点「＋ 新目标」，我会拆成每天 / 每周要做的事，放进日历。
-        </p>
+      {goals !== null && active.length === 0 && (
+        <p className="muted small">还没有在跟的目标。从下面选一类，我会拆成每天 / 每周要做的事，放进日历。</p>
       )}
 
-      {creating && (
-        <div className="goal-cats">
-          {CATEGORY_ORDER.map((c) => (
-            <button key={c} type="button" className="goal-cat" onClick={() => startInChat(STARTER[c])}>
-              <span aria-hidden="true">{GOAL_CATEGORY_ICON[c]}</span> {GOAL_CATEGORY_LABEL[c]}
-              <span className="goal-plus" aria-hidden="true">
-                ＋
+      <h2 className="m-subtitle">新建目标</h2>
+      <ul className="list-plain m-rows">
+        {CATEGORY_ORDER.map((c) => (
+          <li key={c}>
+            <button type="button" className="m-row" onClick={() => startInChat(STARTER[c])}>
+              <span className="m-row-icon" aria-hidden="true">
+                {GOAL_CATEGORY_ICON[c]}
               </span>
+              <span className="m-row-label">{GOAL_CATEGORY_LABEL[c]}</span>
+              <ChevronIcon />
             </button>
-          ))}
-        </div>
-      )}
+          </li>
+        ))}
+      </ul>
 
       {closed.length > 0 && (
         <div>
@@ -151,15 +146,16 @@ export function GoalsSection({
             已结束的目标（{closed.length}）
           </button>
           {showClosed && (
-            <ul className="goal-list">
+            <ul className="list-plain goal-list">
               {closed.map((g) => (
                 <li key={g.id} className="goal closed">
-                  <span className="goal-title">
-                    {GOAL_CATEGORY_ICON[g.plan.category]} {g.plan.title}
-                  </span>
-                  <span className="muted small">
-                    {g.status === 'done' ? '已完成' : '已放弃'} · 共打勾 {g.progress.done} /{' '}
-                    {g.progress.total}
+                  <span className="goal-check done" aria-hidden="true" />
+                  <span className="goal-text">
+                    <span className="goal-title">{g.plan.title}</span>
+                    <span className="goal-status">
+                      {g.status === 'done' ? '已完成' : '已放弃'} · 共打勾 {g.progress.done} /{' '}
+                      {g.progress.total}
+                    </span>
                   </span>
                 </li>
               ))}
@@ -167,7 +163,7 @@ export function GoalsSection({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -183,7 +179,6 @@ function GoalItem({
   const [open, setOpen] = useState(false);
   const [tasks, setTasks] = useState<TaskView[] | null>(null);
   const { progress: p, plan } = goal;
-  const pct = p.weekTotal === 0 ? 0 : Math.round((p.weekDone / p.weekTotal) * 100);
   const now = new Date();
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload the list when tasks change
@@ -202,18 +197,19 @@ function GoalItem({
 
   return (
     <li className="goal">
-      <button type="button" className="goal-main" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <span className="goal-title">
-          {GOAL_CATEGORY_ICON[plan.category]} {plan.title}
-        </span>
-        <span className="goal-bar" aria-hidden="true">
-          <i style={{ width: `${pct}%` }} />
-        </span>
-        <span className="muted small">
-          本周 {p.weekDone} / {p.weekTotal}
-          {goal.lastDone ? ` · 最近完成：${goal.lastDone.title}` : ''}
-        </span>
-        <span className="muted small">
+      <button
+        type="button"
+        className="goal-check"
+        aria-label={`目标达成：${plan.title}`}
+        onClick={() => {
+          if (window.confirm(`「${plan.title}」达成了吗？还没到时间的打卡会从日历里取消。`))
+            void act(() => finishGoal(goal.id));
+        }}
+      />
+      <button type="button" className="goal-text" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className="goal-title">{plan.title}</span>
+        <span className="goal-status">
+          本周完成 {p.weekDone} / {p.weekTotal} ·{' '}
           {goal.next ? `下一步：${goal.next.title}，${formatWhen(goal.next)}` : '没有待做的了'} · 到{' '}
           {endText(plan.endDate)}
         </span>

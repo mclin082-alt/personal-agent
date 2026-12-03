@@ -2,13 +2,13 @@
 
 > Language: English.
 
-中文摘要：记忆是每人一份「我的记忆」文档（ADR 0043）：学生在「设置 → 记忆」里看到全文，可以直接改、保存、清空；模型通过 `remember` 往里加一行（归到 近况 / 没办完的事 / 偏好 / 关于我 小标题下，带日期），或按原文改 / 删一行，不能整份重写，每次改动在回复里说一句。所有学生都有。另有「咖啡」文件，真实付款后由服务器写。同一份文档有三个读者：每条聊天（整份带上）、读路径（开口时补背景，事项背景只给 `PROACTIVE_USER_IDS`）、主动循环（不开口时）。Muse 的写入规矩和「不吓到人」的取用规矩写在提示词里。
+中文摘要：记忆是每人一份「我的记忆」文档（ADR 0043）：学生在「资料库 → 系统文件 → MEMORY.md」里看到全文（ADR 0044，之前在设置里），可以直接改、保存、清空；模型通过 `remember` 往里加一行（归到 近况 / 没办完的事 / 偏好 / 关于我 小标题下，带日期），或按原文改 / 删一行，不能整份重写，每次改动在回复里说一句。所有学生都有。另有「咖啡」文件，真实付款后由服务器写。同一份文档有三个读者：每条聊天（整份带上）、读路径（开口时补背景，事项背景只给 `PROACTIVE_USER_IDS`）、主动循环（不开口时）。Muse 的写入规矩和「不吓到人」的取用规矩写在提示词里。
 
 **Status:** The memory document: built 2026-12-03, not on the host yet ([ADR 0043](../../decisions/0043-memory-one-document.md), [delivery](../../delivery/memory-one-document.md)); it replaces 关于我 (on the host since 2026-11-13) and the three judgment files of ADR 0041 (on the host since 2026-12-03). Coffee on the host since 2026-11-09. The read path: on the host since 2026-12-03 ([delivery](../../delivery/read-path-v1.md)).
 
 ## What the student sees
 
-Settings → 记忆 shows 「我的记忆」, the whole document in one text box (up to 6,000 characters): edit, save, clear. A save made after the assistant changed the document is refused and the newer text is shown. In chat, every change the assistant makes is said in its reply: 「记下了：…」「已更新：…（替换了：…）」「划掉了：…」. The coffee file is listed under it, delete-only.
+资料库 → 系统文件 lists it as `MEMORY.md` with its size and when it last changed (ADR 0044); opening it shows the whole document in one text box (up to 6,000 characters): edit, save, clear. A save made after the assistant changed the document is refused and the newer text is shown. In chat, every change the assistant makes is said in its reply: 「记下了：…」「已更新：…（替换了：…）」「划掉了：…」. The coffee file is listed as `memory/coffee.md`, read and delete only.
 
 ## How it works
 
@@ -60,7 +60,7 @@ The student often asks without context: 「导员回了吗」「今晚还去吗�
 | Which files go into a prompt; `remember` and its rules (`REMEMBER_PROMPT_ADDITION`, `MEMORY_USE_RULES`) | `app/server/src/modules/understanding/service.ts`, `tools.ts` |
 | Migration from the four files | `app/server/db/migrations/0020_memory_one_document.sql` |
 | Read path: which items, their line; answer rules | `packages/domain/src/background.ts`; `BACKGROUND_RULES` in `app/server/src/modules/understanding/tools.ts` |
-| Settings page | `app/web/src/pages/SettingsPage.tsx` |
+| System files (the editor) | `app/web/src/pages/SystemFiles.tsx` |
 
 ## Open questions
 

@@ -86,3 +86,64 @@ export const SendIcon = () => (
     <path d="M12 19V5M6 11l6-6 6 6" />
   </Svg>
 );
+export const SearchIcon = () => (
+  <Svg>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5" />
+  </Svg>
+);
+export const DocIcon = () => (
+  <Svg>
+    <rect x="5" y="3" width="14" height="18" rx="3" />
+    <path d="M9 8h6M9 12h6M9 16h3" />
+  </Svg>
+);
+export const FolderIcon = () => (
+  <Svg>
+    <path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h3.6l2 2H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5Z" />
+  </Svg>
+);
+export const MoreIcon = () => (
+  <Svg>
+    <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="2.6" />
+  </Svg>
+);
+export const ChevronIcon = () => (
+  <Svg>
+    <path d="m9 5 7 7-7 7" />
+  </Svg>
+);
+export const CloseIcon = () => (
+  <Svg>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Svg>
+);
+
+/** The assistant's name until it has an IDENTITY file of its own (ADR 0044). */
+export const ASSISTANT_NAME = '助理';
+
+/**
+ * The assistant's face (ADR 0044): our own drawing, a soft blue orb with two eyes. Muse puts its
+ * avatar at the top of the rail, over the chat and on its profile; so do we.
+ */
+export function Avatar({ size = 40 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true" className="avatar">
+      <defs>
+        <radialGradient id="av-g" cx="38%" cy="30%" r="75%">
+          <stop offset="0" stopColor="#cfe6ff" />
+          <stop offset="0.55" stopColor="#6aa8ff" />
+          <stop offset="1" stopColor="#3466d6" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="30" fill="url(#av-g)" />
+      <ellipse cx="24.5" cy="31" rx="3.2" ry="4.2" fill="#10213f" />
+      <ellipse cx="39.5" cy="31" rx="3.2" ry="4.2" fill="#10213f" />
+      <circle cx="25.6" cy="29.4" r="1.1" fill="#fff" />
+      <circle cx="40.6" cy="29.4" r="1.1" fill="#fff" />
+      <path d="M28 40.5q4 3 8 0" stroke="#10213f" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <ellipse cx="18.5" cy="38.5" rx="3.4" ry="2" fill="#ff9db5" opacity="0.55" />
+      <ellipse cx="45.5" cy="38.5" rx="3.4" ry="2" fill="#ff9db5" opacity="0.55" />
+    </svg>
+  );
+}

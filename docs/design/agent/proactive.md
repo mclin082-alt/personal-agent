@@ -23,7 +23,7 @@ Three parts, of very different difficulty:
 - **In chat**: a message they did not ask for, marked 「主动来找你」, with 「有用 · 没用」 under it. Its body is a finished result (a plan for tomorrow in order, a drafted message, a checklist), never a bare 「别忘了…」.
 - **On the phone**: the same message as a notification, if notifications are on. Tapping it opens the chat.
 - **Settings → 主动找你** (only for students on the list): on / off, which looks (早 · 中 · 晚), 「聊完之后回看」 on / off, a pause until tomorrow, a free-text line of what they want and do not want, 「现在回看一次」 to test, and **the last 15 decisions**: time, which look, 发了 / 没发 / 拦下, and the reason in one line.
-- **Memory**: in chat, 「我这周感冒在家休息」 gives the reply line 「记下了（近况）：…」. Settings → 记忆 shows the three files and each can be deleted.
+- **Memory**: in chat, 「我这周感冒在家休息」 gives the reply line 「记下了（近况）：…」. 资料库 → 系统文件 → MEMORY.md shows the memory document (ADR 0043, 0044). Today's looks and their outcome also show in the chat's profile panel (ADR 0044).
 
 ## How it works
 

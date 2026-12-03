@@ -1,14 +1,87 @@
 import type { ArtifactSummary } from '@pa/domain';
 import { useCallback, useEffect, useState } from 'react';
 import { fetchArtifacts } from '../api/artifacts.ts';
-import { ArtifactCard } from './Artifacts.tsx';
+import { DocIcon, FolderIcon, PlusIcon, SearchIcon } from '../Icons.tsx';
+import { ArtifactReader } from './Artifacts.tsx';
+import { ago, SystemFiles } from './SystemFiles.tsx';
 
+const NEW_TEXT = '帮我写一份';
 const TRY_TEXT = '帮我调研一下今年英语六级怎么备考，整理成一份报告';
 
-/** Libraries: documents the assistant wrote, newest first; each opens in a reader with downloads. */
-export function LibrariesPage({ version, onTry }: { version: number; onTry: (text: string) => void }) {
+export type LibraryView = 'documents' | 'system';
+
+/**
+ * Library (ADR 0044, Muse's Library): a side list (search, 文件 → 文档, and 系统文件 at the
+ * bottom) and the chosen view. Documents are a wall of cards, a preview on top and the name
+ * under it; 系统文件 are the assistant's own files. Muse's Spaces, images, videos and podcasts
+ * are not here: we have none of them, and nothing unbuilt is shown.
+ */
+export function LibrariesPage({
+  version,
+  onTry,
+  start = 'documents',
+}: {
+  version: number;
+  onTry: (text: string) => void;
+  start?: LibraryView;
+}) {
+  const [view, setView] = useState<LibraryView>(start);
+  const [query, setQuery] = useState('');
+  useEffect(() => setView(start), [start]);
+  return (
+    <section className="lib">
+      <nav className="lib-side" aria-label="资料库">
+        <label className="lib-search">
+          <SearchIcon />
+          <input
+            type="search"
+            placeholder="搜索"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setView('documents');
+            }}
+          />
+        </label>
+        <p className="lib-side-title">文件</p>
+        <button
+          type="button"
+          className="lib-side-item"
+          aria-current={view === 'documents'}
+          onClick={() => setView('documents')}
+        >
+          <DocIcon />
+          文档
+        </button>
+        <button
+          type="button"
+          className="lib-side-item lib-side-system"
+          aria-current={view === 'system'}
+          onClick={() => setView('system')}
+        >
+          <FolderIcon />
+          系统文件
+        </button>
+      </nav>
+      <div className="lib-main">
+        {view === 'documents' ? <Documents version={version} onTry={onTry} query={query} /> : <SystemFiles />}
+      </div>
+    </section>
+  );
+}
+
+function Documents({
+  version,
+  onTry,
+  query,
+}: {
+  version: number;
+  onTry: (t: string) => void;
+  query: string;
+}) {
   const [items, setItems] = useState<ArtifactSummary[] | null>(null);
   const [error, setError] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(() => {
     fetchArtifacts()
       .then((a) => {
@@ -19,15 +92,22 @@ export function LibrariesPage({ version, onTry }: { version: number; onTry: (tex
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload when the app's data version changes
   useEffect(load, [load, version]);
+  const q = query.trim();
+  const shown = (items ?? []).filter((a) => !q || a.title.includes(q) || a.excerpt.includes(q));
 
   return (
-    <section>
-      <h2 className="page-title">资料库</h2>
-      <p className="muted small">助理写好的报告和文档都在这里，可以在线看，也可以下载 Word 或 PDF。</p>
+    <div className="m-page wide">
+      <div className="m-head">
+        <h1 className="m-title">文档</h1>
+        <button type="button" className="m-primary" onClick={() => onTry(NEW_TEXT)}>
+          <PlusIcon />
+          新建文档
+        </button>
+      </div>
       {error && <p className="error">加载失败，请稍后再试。</p>}
       {items && items.length === 0 && (
         <div className="empty-library">
-          <p>还没有文档。在聊天里说「帮我写一份…」或「帮我调研一下…」，写好的报告会出现在这里。</p>
+          <p>还没有文档。在聊天里说「帮我写一份…」或「帮我调研一下…」，写好的会出现在这里。</p>
           <button type="button" className="try-card" onClick={() => onTry(TRY_TEXT)}>
             <span className="try-label">试试</span>
             <span className="try-text">{TRY_TEXT}</span>
@@ -35,14 +115,42 @@ export function LibrariesPage({ version, onTry }: { version: number; onTry: (tex
         </div>
       )}
       {items && items.length > 0 && (
-        <ul className="list-plain">
-          {items.map((a) => (
-            <li key={a.id}>
-              <ArtifactCard a={a} onDeleted={load} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <h2 className="m-subtitle">{q ? `搜索「${q}」` : '最近'}</h2>
+          {shown.length === 0 && <p className="muted small">没有找到。</p>}
+          <ul className="list-plain doc-grid">
+            {shown.map((a) => (
+              <li key={a.id}>
+                <button type="button" className="doc-card" onClick={() => setOpen(a.id)}>
+                  <span className="doc-preview">
+                    <span className="doc-preview-title">{a.title}</span>
+                    <span className="doc-preview-text">{a.excerpt}</span>
+                  </span>
+                  <span className="doc-foot">
+                    <span className="doc-foot-icon">
+                      <DocIcon />
+                    </span>
+                    <span className="doc-foot-text">
+                      <span className="doc-name">{a.title}</span>
+                      <span className="doc-meta">文本 · {ago(a.updatedAt)}</span>
+                    </span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-    </section>
+      {open && (
+        <ArtifactReader
+          id={open}
+          onClose={() => setOpen(null)}
+          onDeleted={() => {
+            setOpen(null);
+            load();
+          }}
+        />
+      )}
+    </div>
   );
 }

@@ -91,9 +91,14 @@ const ITEMS = [
       await step('panel-full', () => page.locator('.cv-handle').click());
       await step('panel-folded', () => page.locator('.cv-handle').click());
       await step('panel-open-again', () => page.locator('.cv-handle').click());
-      await step('goals', () => page.locator('.cv-goals-row').click());
-      await page.getByRole('button', { name: '返回待办' }).click().catch(() => {});
     }
+    // ADR 0044: Muse's tabs and the assistant's panel.
+    for (const [tab, shot] of [['目标', 'goals'], ['灵感', 'ideas'], ['搜索', 'search'], ['资料库', 'library']])
+      await step(shot, () => page.locator('.tabbar').getByRole('tab', { name: tab }).click());
+    await step('system-files', () => page.locator('.lib-side-system').click());
+    await step('chat-panel', async () => { await page.getByRole('tab', { name: '对话' }).click(); await page.locator('.chat-face').click(); });
+    await page.locator('.agent-close').click().catch(() => {});
+    await page.locator('.tabbar').getByRole('tab', { name: '待办' }).click();
     const view = (v) => page.locator('.cv-head .segmented').getByRole('tab', { name: v, exact: true }).click();
     await step('day', () => view('日'));
     if (width >= 700) await step('week', () => view('周'));
