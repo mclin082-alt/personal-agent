@@ -6,6 +6,8 @@
 
 **Status:** "About me" and coffee on the host (since 2026-11-13 and 2026-11-09). The read path: built 2026-12-02, not on the host yet ([delivery](../../delivery/read-path-v1.md)). The three judgment files and `remember`: built 2026-12-02, not on the host yet ([ADR 0041](../../decisions/0041-proactive-loop-judgment-first.md)). This replaces the proposed change of 2026-11-16 (a `preferences` file written by `remember`): its two open questions are decided: saved without asking and said in the reply; three files, for what judgment needs.
 
+**Proposed change (2026-12-03):** [ADR 0043](../../decisions/0043-memory-one-document.md): 关于我 and the three judgment files become one document the student and the model both edit. Not accepted yet; the rest of this page describes what is built.
+
 ## What the student sees
 
 Settings → 记忆 lists the memory files. 「关于我」 is a text box (up to 1,000 characters) the student fills in, such as 「大三，计算机专业」. Every file can be deleted.
