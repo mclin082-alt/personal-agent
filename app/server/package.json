@@ -15,6 +15,7 @@
     "test": "vitest run",
     "replay:chat": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 vitest run test/chat-regression-real.test.ts --silent=false --reporter=verbose",
     "admin": "tsx --env-file-if-exists=../../.env src/scripts/admin.ts",
+    "seed:demo": "tsx --env-file-if-exists=../../.env src/scripts/seed-demo.ts",
     "model:check": "tsx --env-file-if-exists=../../.env eval/check-model.ts",
     "eval": "tsx --env-file-if-exists=../../.env eval/run-eval.ts",
     "replay:proactive": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 vitest run test/proactive-real.test.ts --silent=false --reporter=verbose",

@@ -80,6 +80,8 @@ export const meResponseSchema = z.object({
   guest: z.boolean(),
   /** Messages a guest can still send; null for an account. */
   guestMessagesLeft: z.number().int().nonnegative().nullable(),
+  /** The shared Today demo account (ADR 0042): the web app shows the demo banner and starters. */
+  demo: z.boolean(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
@@ -100,6 +102,8 @@ export const authErrorCodes = [
   'guest_off',
   /** This needs an account, not a guest trial (notifications, WeChat; ADR 0038). */
   'account_required',
+  /** The demo account has not been seeded on this host (ADR 0042). */
+  'demo_off',
 ] as const;
 export type AuthErrorCode = (typeof authErrorCodes)[number];
 

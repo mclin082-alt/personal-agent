@@ -29,3 +29,7 @@ export {
   purgeOldGuests,
 } from './service.ts';
 export { createIdentitySystemRepo, type IdentitySystemRepo, type SignupCodeInfo } from './system-repo.ts';
+// For the demo seed CLI (scripts/seed-demo.ts): the marker to find the account by, and a way to
+// set its (random, never shown) password.
+export { hashPassword } from './crypto.ts';
+export { DEMO_LOGIN_IDENTIFIER } from './service.ts';

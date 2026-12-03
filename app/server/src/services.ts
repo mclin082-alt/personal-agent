@@ -166,7 +166,7 @@ export function createServices(deps: ServiceDeps): Services {
   const storage = deps.storage ?? createLocalStorage(config.STORAGE_DIR);
   const limits = { daily: config.LLM_DAILY_LIMIT, weekly: config.LLM_WEEKLY_LIMIT };
   const identitySystemRepo = createIdentitySystemRepo(deps.systemDb);
-  const guestMessages = config.GUEST_MESSAGE_LIMIT ?? 3;
+  const guestMessages = config.GUEST_MESSAGE_LIMIT ?? 20;
   const identity = createIdentity({
     appDb: deps.appDb,
     systemRepo: identitySystemRepo,
@@ -176,7 +176,7 @@ export function createServices(deps: ServiceDeps): Services {
       guestMessages > 0
         ? {
             messageLimit: guestMessages,
-            perIpDaily: config.GUEST_PER_IP_DAILY ?? 5,
+            perIpDaily: config.GUEST_PER_IP_DAILY ?? 50,
             dailyCap: config.GUEST_DAILY_CAP ?? 300,
           }
         : null,
@@ -350,7 +350,7 @@ export function createServices(deps: ServiceDeps): Services {
     limits,
     appDb: deps.appDb,
     now,
-    purgeGuests: () => purgeOldGuests(identitySystemRepo, storage, config.GUEST_TTL_DAYS ?? 7, now()),
+    purgeGuests: () => purgeOldGuests(identitySystemRepo, storage, config.GUEST_TTL_DAYS ?? 21, now()),
   };
 }
 

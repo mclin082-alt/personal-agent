@@ -1,6 +1,6 @@
 import type { DashboardResponse, MeResponse, UsageResponse } from '@pa/domain';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { fetchMe, logout } from './api/auth.ts';
+import { fetchMe, logout, startDemo } from './api/auth.ts';
 import { reportProactiveOpened } from './api/proactive.ts';
 import { reportOpened, turnOff } from './api/reminders.ts';
 import { fetchDashboard, fetchUsage } from './api/tasks.ts';
@@ -37,7 +37,17 @@ export function App() {
       .then((me) => setSession(me ? { kind: 'user', me } : { kind: 'anonymous' }))
       .catch(() => setSession({ kind: 'error' }));
   }, []);
-  useEffect(refresh, [refresh]);
+  // The /today page (ADR 0042): sign the visitor into the shared demo account first, then
+  // load /me as usual. If the demo is not seeded on this host, the normal sign-in page shows.
+  useEffect(() => {
+    if (window.location.pathname === '/today') {
+      void startDemo()
+        .catch(() => undefined)
+        .then(refresh);
+    } else {
+      refresh();
+    }
+  }, [refresh]);
   // A reset link opened in an already-open tab only changes the fragment.
   useEffect(() => {
     const onHash = () => setResetToken(resetTokenFromHash());
@@ -230,6 +240,11 @@ function Home({
           <MenuIcon />
         </button>
       </header>
+      {me.demo && (
+        <div className="demo-bar small" role="status">
+          <span>这是给 Today 团队的 demo（演示数据）</span>
+        </div>
+      )}
       {me.guest && (
         <div className="guest-bar small" role="status">
           <span>
@@ -273,6 +288,7 @@ function Home({
         )}
         {tab === 'chat' && (
           <ChatPage
+            demo={me.demo}
             onChanged={reload}
             draft={chatDraft}
             onDraftUsed={() => setChatDraft(null)}

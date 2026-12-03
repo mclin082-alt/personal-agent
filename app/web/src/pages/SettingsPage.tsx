@@ -138,7 +138,7 @@ export function SettingsPage({
         <MemoryFiles />
       </ul>
 
-      {!me.guest && (
+      {!me.guest && !me.demo && (
         <>
           <h3 className="group-title">连接</h3>
           <ul className="list-plain settings-group">
@@ -147,7 +147,7 @@ export function SettingsPage({
         </>
       )}
 
-      {!me.guest && <ProactiveCard />}
+      {!me.guest && !me.demo && <ProactiveCard />}
 
       {me.guest ? (
         <>
@@ -164,7 +164,7 @@ export function SettingsPage({
             </li>
           </ul>
         </>
-      ) : (
+      ) : me.demo ? null : (
         <RemindersCard />
       )}
 

@@ -33,10 +33,10 @@ services:
       # Sign-up (ADR 0038): open = no code, try GUEST_MESSAGE_LIMIT messages first, at most SIGNUP_CAP
       # accounts. Set REGISTRATION_MODE=invite to go back to codes (the trial is then off too).
       REGISTRATION_MODE: ${REGISTRATION_MODE:-open}
-      GUEST_MESSAGE_LIMIT: ${GUEST_MESSAGE_LIMIT:-3}
-      GUEST_PER_IP_DAILY: ${GUEST_PER_IP_DAILY:-5}
+      GUEST_MESSAGE_LIMIT: ${GUEST_MESSAGE_LIMIT:-20}
+      GUEST_PER_IP_DAILY: ${GUEST_PER_IP_DAILY:-50}
       GUEST_DAILY_CAP: ${GUEST_DAILY_CAP:-300}
-      GUEST_TTL_DAYS: ${GUEST_TTL_DAYS:-7}
+      GUEST_TTL_DAYS: ${GUEST_TTL_DAYS:-21}
       SIGNUP_CAP: ${SIGNUP_CAP:-200}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
       MODEL_BASE_URL: ${MODEL_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}

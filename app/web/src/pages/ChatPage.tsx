@@ -37,13 +37,19 @@ import { formatWhen, TaskForm } from './TaskForm.tsx';
 
 const PENDING = new Set(['received', 'processing']);
 
+/** Starter questions for the demo account (ADR 0042): no context given; the app fills it in. */
+const DEMO_STARTERS = ['我去三星堆的事怎么样了', '还差什么没弄', '我那天几点出门'];
+
 export function ChatPage({
+  demo,
   onChanged,
   draft,
   onDraftUsed,
   openReminders,
   onGuestLimit,
 }: {
+  /** The shared demo account (ADR 0042): the empty chat offers the starter questions. */
+  demo?: boolean;
   onChanged: () => void;
   /** Settings → 提醒, for the one-time prompt after the first confirmed task with a time. */
   openReminders?: () => void;
@@ -136,12 +142,24 @@ export function ChatPage({
   return (
     <section className="chat-page">
       <div className="conversation" aria-live="polite">
-        {messages.length === 0 && (
-          <p className="muted">
-            把收到的通知粘贴到这里，我会整理成任务。也可以直接说：明天下午 2 点到 2 点半 coffee
-            chat、这个月想增重 1 公斤、今天有什么事、帮我写一份六级备考调研报告。
-          </p>
-        )}
+        {messages.length === 0 &&
+          (demo ? (
+            <div className="demo-starters">
+              <p className="muted">这个账号的事我都记着。点一句试试，一句都不用交代背景：</p>
+              <div className="chips">
+                {DEMO_STARTERS.map((q) => (
+                  <button key={q} type="button" className="chip" onClick={() => void submit(q)}>
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="muted">
+              把收到的通知粘贴到这里，我会整理成任务。也可以直接说：明天下午 2 点到 2 点半 coffee
+              chat、这个月想增重 1 公斤、今天有什么事、帮我写一份六级备考调研报告。
+            </p>
+          ))}
         {messages.map((m, i) => {
           // A Luckin card belongs to the reply that follows the student's request (LK01).
           const prev = messages[i - 1];

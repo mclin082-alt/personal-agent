@@ -25,13 +25,13 @@ const configSchema = z.object({
    * Guest trial (ADR 0038), only with REGISTRATION_MODE=open: messages a visitor can send before
    * signing up. 0 = off.
    */
-  GUEST_MESSAGE_LIMIT: z.coerce.number().int().nonnegative().default(3),
+  GUEST_MESSAGE_LIMIT: z.coerce.number().int().nonnegative().default(20),
   /** New guests per client IP per day (ADR 0038). */
-  GUEST_PER_IP_DAILY: z.coerce.number().int().positive().default(5),
+  GUEST_PER_IP_DAILY: z.coerce.number().int().positive().default(50),
   /** New users (guests and accounts) per day for the whole site (ADR 0038). */
   GUEST_DAILY_CAP: z.coerce.number().int().positive().default(300),
   /** Guests who never sign up are deleted after this many days (ADR 0038). */
-  GUEST_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  GUEST_TTL_DAYS: z.coerce.number().int().positive().default(21),
   /** REGISTRATION_MODE=open: at most this many accounts in total (ADR 0038). */
   SIGNUP_CAP: z.coerce.number().int().positive().default(200),
   /** Secure flag on the session cookie. Browsers accept Secure cookies on http://localhost. */

@@ -38,6 +38,16 @@ export interface GuestTrialOptions {
   readonly dailyCap: number;
 }
 
+/**
+ * The Today demo account (ADR 0042): one shared account, seeded by `pnpm seed:demo`, that the
+ * /today page signs visitors into so they can feel the read path in the first minute. The
+ * reserved login name is the marker: `me` reports it as `demo`, and because the row has a login
+ * name it is an account, not a guest — the guest purge (ADR 0038) never touches it, and its
+ * trial-message count is not the all-time guest counter. Its password is random, set by the
+ * seed script and never shown; the only way in is POST /auth/demo.
+ */
+export const DEMO_LOGIN_IDENTIFIER = 'today-demo@demo.invalid';
+
 /** Whether the scope is a guest, and how many trial messages are left (null for an account). */
 export interface GuestState {
   readonly guest: boolean;
@@ -77,6 +87,12 @@ export interface Identity {
     clientIp: string,
     currentToken?: string,
   ): Promise<Result<IssuedSession | null>>;
+  /**
+   * A session for the demo account (ADR 0042), for the /today page. `demo_off` when the account
+   * has not been seeded on this host. `null` when `currentToken` is already the demo account's
+   * session (nothing new is created).
+   */
+  startDemo(currentToken?: string): Promise<Result<IssuedSession | null>>;
   /** Trial size when the guest trial is on, else null (shown before login). */
   readonly guestMessageLimit: number | null;
   /** Invite mode: the sign-up form needs a code. Open mode: it does not (ADR 0038). */
@@ -141,6 +157,16 @@ export function createIdentity(opts: IdentityOptions): Identity {
         dataNoticeVersion,
       );
       if (r.kind !== 'ok') return fail('guest_off');
+      return { ok: true, value: { token: session.token, expiresAt: session.record.expiresAt } };
+    },
+
+    async startDemo(currentToken) {
+      const user = await opts.systemRepo.findLoginUser(DEMO_LOGIN_IDENTIFIER);
+      if (!user) return fail('demo_off');
+      const current = currentToken ? await authenticate(currentToken) : null;
+      if (current?.userId === user.id) return { ok: true, value: null };
+      const session = newSession();
+      await opts.systemRepo.createSession(user.id, session.record);
       return { ok: true, value: { token: session.token, expiresAt: session.record.expiresAt } };
     },
 
@@ -218,6 +244,7 @@ export function createIdentity(opts: IdentityOptions): Identity {
         identifierVerified: p.identifierVerifiedAt !== null,
         guest: g.guest,
         guestMessagesLeft: g.messagesLeft,
+        demo: p.loginIdentifier === DEMO_LOGIN_IDENTIFIER,
       };
     },
 

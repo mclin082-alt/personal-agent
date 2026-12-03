@@ -17,6 +17,7 @@
     "db:migrate": "pnpm --filter @pa/server db:migrate",
     "db:generate": "pnpm --filter @pa/server db:generate",
     "admin": "pnpm --filter @pa/server admin",
+    "seed:demo": "pnpm --filter @pa/server seed:demo",
     "dev:api": "pnpm --filter @pa/server dev:api",
     "dev:worker": "pnpm --filter @pa/server dev:worker",
     "dev:web": "pnpm --filter @pa/web dev",

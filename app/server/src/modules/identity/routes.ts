@@ -23,6 +23,7 @@ const STATUS: Record<AuthErrorCode, number> = {
   unauthenticated: 401,
   guest_limit: 403,
   guest_off: 403,
+  demo_off: 403,
   account_required: 403,
 };
 
@@ -113,6 +114,14 @@ export function registerIdentityRoutes(app: FastifyInstance, deps: IdentityRoute
       req.ip,
       req.cookies[SESSION_COOKIE],
     );
+    if (!result.ok) return sendError(reply, result.error);
+    if (result.value) setSessionCookie(reply, result.value);
+    return reply.code(result.value ? 201 : 200).send({ ok: true });
+  });
+
+  // Today demo (ADR 0042): the /today page signs the visitor into the shared demo account.
+  app.post('/auth/demo', async (req, reply) => {
+    const result = await identity.startDemo(req.cookies[SESSION_COOKIE]);
     if (!result.ok) return sendError(reply, result.error);
     if (result.value) setSessionCookie(reply, result.value);
     return reply.code(result.value ? 201 : 200).send({ ok: true });

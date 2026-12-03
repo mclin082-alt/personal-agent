@@ -33,6 +33,8 @@ export const SYSTEM_DB_ALLOWLIST: Readonly<Record<string, string>> = {
   [`${SERVER_SRC}/modules/identity/system-repo.ts`]:
     'pre-session paths: login lookup, invite registration, session lookup, password reset; admin CLI',
   [`${SERVER_SRC}/scripts/admin.ts`]: 'admin CLI: invite codes, reset links, usage report',
+  [`${SERVER_SRC}/scripts/seed-demo.ts`]:
+    'demo seed CLI: creates the Today demo account before a session can exist (ADR 0042)',
   [`${SERVER_SRC}/main-worker.ts`]: 'wiring: creates the pa_system pool for the budget breaker',
   [`${SERVER_SRC}/services.ts`]:
     'wiring: hands the handle to the identity repo, the budget breaker and the channels and reminders system repos only',

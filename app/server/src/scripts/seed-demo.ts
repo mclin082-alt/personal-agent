@@ -1,0 +1,125 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { DATA_NOTICE_VERSION, JUDGMENT_MEMORIES, type JudgmentMemoryName } from '@pa/domain';
+import { eq } from 'drizzle-orm';
+import { messages } from '../db/schema.ts';
+import {
+  createIdentitySystemRepo,
+  DEMO_LOGIN_IDENTIFIER,
+  hashPassword,
+  scopeForTrustedJob,
+} from '../modules/identity/index.ts';
+import { createMemory } from '../modules/memory/index.ts';
+import { createTasks } from '../modules/tasks/index.ts';
+import { loadConfig } from '../platform/config.ts';
+import { createAppDatabase, withUserScope } from '../platform/db.ts';
+import { createSystemDatabase } from '../platform/db-system.ts';
+
+/**
+ * Today demo seed (ADR 0042). Creates the shared demo account if this host does not have it,
+ * then resets it to the seeded state: the conversation is cleared, every open item is
+ * cancelled, the three judgment files are rewritten, and the Sanxingdui plan item is back.
+ * Run it before a demo (and nightly while the demo link is out):
+ *
+ *   pnpm seed:demo
+ *
+ * The last line prints the account's user id: it must be in PROACTIVE_USER_IDS (deploy/.env)
+ * or the read path stays off for the demo and the starter questions answer from nothing.
+ * The account's password is random and never printed; the only way in is POST /auth/demo.
+ */
+
+const STATUS_LINES = ['正在计划这周末去三星堆玩一天，攻略做到一半'];
+const OPEN_LOOP_LINES = [
+  '去三星堆的高铁票还没订',
+  '三星堆博物馆的门票还没订',
+  '去三星堆的出发时间还没定',
+  '三星堆那天的午饭还没想好',
+];
+const PREFERENCE_LINES = ['高铁要靠窗', '别太早，起不来', '一天来回，别太晚回'];
+
+const SEED_LINES: Readonly<Record<JudgmentMemoryName, readonly string[]>> = {
+  status: STATUS_LINES,
+  open_loops: OPEN_LOOP_LINES,
+  preferences: PREFERENCE_LINES,
+};
+
+const PLAN_ITEM = {
+  type: 'attend',
+  title: '三星堆一日游（规划中）',
+  dueAt: null,
+  startAt: null,
+  location: '三星堆博物馆',
+  requirements:
+    '想看的展厅：陈列馆一层世纪逐梦、巍然王都，二层天地人神，还有修复馆。' +
+    '高铁候选：成都东到三星堆站，早上九点左右有一班，约 18 分钟；从家到成都东站约 40 分钟。' +
+    '博物馆 08:30 开馆，18:00 闭馆。高铁票和博物馆票都还没订，出发时间也没定。',
+} as const;
+
+const config = loadConfig();
+const system = createSystemDatabase(config.SYSTEM_DATABASE_URL, { max: 1 });
+const app = createAppDatabase(config.APP_DATABASE_URL, { max: 1 });
+try {
+  const repo = createIdentitySystemRepo(system.db);
+  let user = await repo.findLoginUser(DEMO_LOGIN_IDENTIFIER);
+  if (!user) {
+    // A real account with a random password (ADR 0042): not a guest, so the guest purge and
+    // the all-time guest message counter never apply to it.
+    const created = await repo.register(
+      {
+        loginIdentifier: DEMO_LOGIN_IDENTIFIER,
+        identifierKind: 'email',
+        passwordHash: await hashPassword(randomBytes(32).toString('base64url')),
+        displayName: 'Today 演示',
+        dataNoticeVersion: DATA_NOTICE_VERSION,
+      },
+      null,
+      {
+        idHash: createHash('sha256').update(randomBytes(32)).digest('hex'),
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+      new Date(),
+      { upgradeUserId: null, accountCap: null },
+    );
+    if (created.kind !== 'ok') throw new Error(`demo account was not created: ${created.kind}`);
+    user = await repo.findLoginUser(DEMO_LOGIN_IDENTIFIER);
+    if (!user) throw new Error('demo account missing right after creation');
+    console.log(`created the demo account (${DEMO_LOGIN_IDENTIFIER})`);
+  }
+  const scope = scopeForTrustedJob(user.id);
+
+  // 1. The conversation goes, so the next visitor starts from the empty chat (attachments and
+  // proposals follow their message by cascade; uploaded files stay on disk, unreachable).
+  await withUserScope(app.db, scope, async (tx) => {
+    await tx.delete(messages).where(eq(messages.userId, user.id));
+  });
+
+  // 2. Items a visitor made are cancelled; the seeded plan item is written again.
+  const tasks = createTasks({ appDb: app.db });
+  for (const t of await tasks.list(scope, true)) {
+    await tasks.apply(scope, t.id, 'cancel');
+  }
+  const plan = await tasks.saveNew(scope, {
+    fields: { ...PLAN_ITEM },
+    source: { kind: 'form' },
+    onDuplicate: 'refuse',
+  });
+  if (!plan.ok) throw new Error(`the plan item was not saved: ${plan.error}`);
+
+  // 3. The three judgment files, rewritten from empty (remember adds newest first, so the
+  // lines go in backwards to read in the order above).
+  const memory = createMemory({ appDb: app.db });
+  for (const name of JUDGMENT_MEMORIES) {
+    await memory.remove(scope, name);
+    for (const line of [...SEED_LINES[name]].reverse()) {
+      await memory.remember(scope, name, { add: line, drop: null });
+    }
+  }
+
+  console.log(
+    'demo account reset: conversation cleared, items cancelled, memories and the plan item restored',
+  );
+  console.log(`user id: ${user.id}`);
+  console.log('next: put this id in PROACTIVE_USER_IDS in deploy/.env, then update or restart the host');
+} finally {
+  await system.close();
+  await app.close();
+}

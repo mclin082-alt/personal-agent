@@ -8,6 +8,7 @@ import { normalizeInviteCode } from './crypto.ts';
 import {
   createIdentitySystemRepo,
   createInviteCodes,
+  DEMO_LOGIN_IDENTIFIER,
   createResetToken,
   createSignupCode,
   disableAllSignupCodes,
@@ -443,6 +444,41 @@ describe('identity (F01, F12; ADR 0013)', () => {
       const stored = await dbs.owner.db.execute<{ code_hash: string }>(sql`select code_hash from invites`);
       for (const row of stored.rows)
         for (const c of codes) expect(row.code_hash).not.toContain(c.replace(/-/g, ''));
+    });
+  });
+
+  describe('today demo (ADR 0042)', () => {
+    it('is off until the demo account exists, then signs a visitor in as demo', async () => {
+      const off = await post('/api/auth/demo', {});
+      expect(off.statusCode).toBe(403);
+      expect(off.json()).toEqual({ error: 'demo_off' });
+
+      await post('/api/auth/register', {
+        inviteCode: await inviteCode(dbs),
+        loginIdentifier: DEMO_LOGIN_IDENTIFIER,
+        password: PASSWORD,
+      });
+      const on = await post('/api/auth/demo', {});
+      expect(on.statusCode).toBe(201);
+      const profile = await me(sessionCookie(on.headers['set-cookie']));
+      expect(profile.json()).toMatchObject({
+        loginIdentifier: DEMO_LOGIN_IDENTIFIER,
+        guest: false,
+        demo: true,
+      });
+      // Already in the demo account: no new session is issued.
+      const again = await post('/api/auth/demo', {}, sessionCookie(on.headers['set-cookie']));
+      expect(again.statusCode).toBe(200);
+      expect(again.headers['set-cookie']).toBeUndefined();
+    });
+
+    it('does not mark other accounts as demo', async () => {
+      const res = await post('/api/auth/register', {
+        inviteCode: await inviteCode(dbs),
+        loginIdentifier: 'stu@x.cn',
+        password: PASSWORD,
+      });
+      expect((await me(sessionCookie(res.headers['set-cookie']))).json().demo).toBe(false);
     });
   });
 });

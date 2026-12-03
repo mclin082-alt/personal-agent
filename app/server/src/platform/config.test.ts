@@ -14,6 +14,9 @@ describe('loadConfig', () => {
     expect(c.LOG_LEVEL).toBe('info');
     expect(c.WORKER_STALE_AFTER_SECONDS).toBe(180);
     expect(c.REGISTRATION_MODE).toBe('invite');
+    expect(c.GUEST_MESSAGE_LIMIT).toBe(20);
+    expect(c.GUEST_PER_IP_DAILY).toBe(50);
+    expect(c.GUEST_TTL_DAYS).toBe(21);
     expect(c.COOKIE_SECURE).toBe(true);
     expect(c.SESSION_TTL_DAYS).toBe(30);
   });

@@ -1380,6 +1380,17 @@ button.switch.on::after {
 .guest-bar button {
   padding: 0.3rem 0.9rem;
 }
+
+/* Today demo (ADR 0042) */
+.demo-bar {
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+.demo-starters .chips {
+  margin-top: 0.5rem;
+}
 .card.trial h2 {
   margin: 0 0 0.25rem;
   font-size: 1.1rem;
