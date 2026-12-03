@@ -147,3 +147,47 @@ export function Avatar({ size = 40 }: { size?: number }) {
     </svg>
   );
 }
+export const FeedIcon = () => (
+  <Svg>
+    <rect x="4" y="3.5" width="16" height="17" rx="3" />
+    <path d="M8 8h8M8 12h8M8 16h5" />
+  </Svg>
+);
+export const ImageIcon = () => (
+  <Svg>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5" />
+  </Svg>
+);
+export const HeartIcon = ({ filled = false }: { filled?: boolean }) => (
+  <svg
+    viewBox="0 0 24 24"
+    width="24"
+    height="24"
+    fill={filled ? 'currentColor' : 'none'}
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10Z" />
+  </svg>
+);
+export const SunIcon = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" />
+  </Svg>
+);
+export const MoonIcon = () => (
+  <Svg>
+    <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" />
+  </Svg>
+);
+export const MonitorIcon = () => (
+  <Svg>
+    <rect x="3.5" y="4.5" width="17" height="12" rx="2" />
+    <path d="M9 20h6M12 16.5V20" />
+  </Svg>
+);

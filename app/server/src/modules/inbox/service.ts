@@ -61,6 +61,8 @@ export interface Inbox {
   ): Promise<{ message: MessageView; duplicate: boolean; redelivered?: boolean }>;
   /** An attachment and its bytes, only if it belongs to the scoped student. */
   readAttachment(scope: UserScope, attachmentId: string): Promise<StoredAttachment | null>;
+  /** The student's files, newest first, without their bytes (Library → 媒体, ADR 0044). */
+  listAttachments(scope: UserScope, limit?: number): Promise<repo.AttachmentRow[]>;
   /**
    * Stores a reply. It goes out through the channel the student used last: a reply to a WeChat
    * message is also queued for delivery to WeChat (architecture §8). `artifactId` attaches a Libraries document the reply presents.
@@ -230,6 +232,9 @@ export function createInbox(opts: {
     async conversation(scope, limit = 100) {
       return views(scope, await withUserScope(db, scope, (tx) => repo.latestMessages(scope, tx, limit)));
     },
+
+    listAttachments: (scope, limit = 200) =>
+      withUserScope(db, scope, (tx) => repo.listAttachments(scope, tx, limit)),
 
     async readAttachment(scope, attachmentId) {
       const row = await withUserScope(db, scope, (tx) => repo.getAttachment(scope, tx, attachmentId));

@@ -10,6 +10,7 @@ import {
   BackIcon,
   CalendarIcon,
   ChatIcon,
+  FeedIcon,
   IdeasIcon,
   LibrariesIcon,
   MenuIcon,
@@ -19,6 +20,7 @@ import {
 import { AgentPanel } from './pages/AgentPanel.tsx';
 import { AuthPage } from './pages/AuthPage.tsx';
 import { ChatPage } from './pages/ChatPage.tsx';
+import { FeedPage } from './pages/FeedPage.tsx';
 import { GoalsSection } from './pages/GoalsSection.tsx';
 import { LibrariesPage, type LibraryView } from './pages/LibrariesPage.tsx';
 import { ResetPage } from './pages/ResetPage.tsx';
@@ -119,8 +121,8 @@ export function App() {
   );
 }
 
-/** The rail (ADR 0044, Muse's order): chat, search, the calendar, ideas, goals, library. */
-type Tab = 'chat' | 'search' | 'tasks' | 'ideas' | 'goals' | 'libraries';
+/** The rail (ADR 0044, Muse's order): chat, search, feed, ideas, goals, then our calendar, library. */
+type Tab = 'chat' | 'search' | 'feed' | 'tasks' | 'ideas' | 'goals' | 'libraries';
 
 /**
  * What a tapped notification asks to open: `/?task=<id>&r=<reminder id>`, `/?open=reminders`, or
@@ -215,9 +217,10 @@ function Home({
   const tabs: { key: Tab; label: string; icon: ReactNode; badge?: number }[] = [
     { key: 'chat', label: '对话', icon: <ChatIcon /> },
     { key: 'search', label: '搜索', icon: <SearchIcon /> },
-    { key: 'tasks', label: '待办', icon: <CalendarIcon /> },
+    { key: 'feed', label: '动态', icon: <FeedIcon /> },
     { key: 'ideas', label: '灵感', icon: <IdeasIcon /> },
     { key: 'goals', label: '目标', icon: <TasksIcon /> },
+    { key: 'tasks', label: '待办', icon: <CalendarIcon /> },
     { key: 'libraries', label: '资料库', icon: <LibrariesIcon /> },
   ];
 
@@ -238,17 +241,6 @@ function Home({
           }}
         />
       </section>
-    );
-  }
-
-  if (settings) {
-    return (
-      <SettingsPage
-        me={me}
-        onBack={() => setSettings(false)}
-        onLogout={onLogout}
-        onSignUp={() => setSignUp(true)}
-      />
     );
   }
 
@@ -315,6 +307,15 @@ function Home({
             }}
           />
         )}
+        {tab === 'feed' && (
+          <FeedPage
+            version={version}
+            onDiscuss={(text) => {
+              setChatDraft({ text, at: Date.now() });
+              setTab('chat');
+            }}
+          />
+        )}
         {tab === 'goals' && (
           <GoalsSection
             version={version}
@@ -355,6 +356,18 @@ function Home({
           />
         )}
       </div>
+      {settings && (
+        <SettingsPage
+          me={me}
+          usage={usage}
+          onBack={() => setSettings(false)}
+          onLogout={onLogout}
+          onSignUp={() => {
+            setSettings(false);
+            setSignUp(true);
+          }}
+        />
+      )}
       {tab === 'chat' && panel && (
         <AgentPanel dashboard={dashboard} version={version} onClose={() => setPanel(false)} />
       )}

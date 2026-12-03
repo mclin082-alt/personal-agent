@@ -93,7 +93,7 @@ const ITEMS = [
       await step('panel-open-again', () => page.locator('.cv-handle').click());
     }
     // ADR 0044: Muse's tabs and the assistant's panel.
-    for (const [tab, shot] of [['目标', 'goals'], ['灵感', 'ideas'], ['搜索', 'search'], ['资料库', 'library']])
+    for (const [tab, shot] of [['动态', 'feed'], ['目标', 'goals'], ['灵感', 'ideas'], ['搜索', 'search'], ['资料库', 'library']])
       await step(shot, () => page.locator('.tabbar').getByRole('tab', { name: tab }).click());
     await step('system-files', () => page.locator('.lib-side-system').click());
     await step('chat-panel', async () => { await page.getByRole('tab', { name: '对话' }).click(); await page.locator('.chat-face').click(); });

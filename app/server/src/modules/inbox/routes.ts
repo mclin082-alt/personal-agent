@@ -58,6 +58,22 @@ export function registerInboxRoutes(app: FastifyInstance, deps: { inbox: Inbox; 
     return reply.code(result.duplicate ? 200 : 202).send(result);
   });
 
+  app.get('/attachments', auth, async (req, reply) => {
+    const rows = await inbox.listAttachments(scopeOf(req));
+    return reply.send({
+      attachments: rows.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        mime: r.mime,
+        size: r.size,
+        name: r.name,
+        pages: r.pages,
+        messageId: r.messageId,
+        createdAt: r.createdAt.toISOString(),
+      })),
+    });
+  });
+
   app.get('/attachments/:id', auth, async (req, reply) => {
     const params = idParams.safeParse(req.params);
     if (!params.success) return reply.code(400).send({ error: 'invalid_request' });

@@ -134,6 +134,16 @@ export async function attachmentsOf(
     .orderBy(attachments.messageId, attachments.position);
 }
 
+/** The student's files, newest first (Library → 媒体, ADR 0044). */
+export async function listAttachments(scope: UserScope, tx: Tx, limit: number): Promise<AttachmentRow[]> {
+  return tx
+    .select()
+    .from(attachments)
+    .where(eq(attachments.userId, scope.userId))
+    .orderBy(desc(attachments.createdAt), attachments.position)
+    .limit(limit);
+}
+
 export async function getAttachment(scope: UserScope, tx: Tx, id: string): Promise<AttachmentRow | null> {
   const rows = await tx
     .select()

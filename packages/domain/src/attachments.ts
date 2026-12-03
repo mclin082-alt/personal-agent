@@ -70,6 +70,14 @@ export const attachmentViewSchema = z.object({
 });
 export type AttachmentView = z.infer<typeof attachmentViewSchema>;
 
+/** GET /api/attachments: the student's files, newest first (Library → 媒体, ADR 0044). */
+export const attachmentListItemSchema = attachmentViewSchema.extend({
+  messageId: z.uuid(),
+  createdAt: z.iso.datetime(),
+});
+export type AttachmentListItem = z.infer<typeof attachmentListItemSchema>;
+export const attachmentListResponseSchema = z.object({ attachments: z.array(attachmentListItemSchema) });
+
 /** Keeps a display name short and free of path parts and control characters. */
 export function safeFileName(raw: string | undefined, kind: FileKind): string {
   const base = (raw ?? '').split(/[\\/]/).pop() ?? '';

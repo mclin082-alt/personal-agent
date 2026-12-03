@@ -90,6 +90,10 @@ describe('S3 uploads', () => {
     expect(own.headers['x-content-type-options']).toBe('nosniff');
     expect((await sharp(own.rawPayload).metadata()).exif).toBeUndefined();
     expect((await get(b, `/api/attachments/${att[0].id}`)).statusCode).toBe(404);
+    // The list (Library → 媒体, ADR 0044) holds the owner's file and nobody else's.
+    const listA = (await get(a, '/api/attachments')).json().attachments;
+    expect(listA).toEqual([expect.objectContaining({ id: att[0].id, kind: 'image', name: 'IMG_0001.png' })]);
+    expect((await get(b, '/api/attachments')).json().attachments).toEqual([]);
 
     vision.push(extraction({ title: '数据结构实验三', due_at: '2026-11-08T22:00:00+08:00' }));
     await stack.drain();

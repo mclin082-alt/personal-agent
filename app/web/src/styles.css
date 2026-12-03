@@ -4,6 +4,8 @@
   --fg: #f2f2f2;
   --muted: #9b9b9b;
   --card: #262626;
+  --hover: #2e2e2e;
+  --line-strong: #3a3a3a;
   --accent: #1d7cf2;
   --accent-soft: #1b3557;
   --red: #ff6369;
@@ -16,6 +18,43 @@
   --rail: 104px;
   color-scheme: dark;
   font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+/* Light mode (Settings → 通用 → 外观): chosen, or the system's when 跟随系统. */
+:root[data-theme="light"] {
+  --bg: #ffffff;
+  --fg: #111111;
+  --muted: #6b6b6b;
+  --card: #f2f2f2;
+  --hover: #e8e8e8;
+  --line-strong: #d4d4d4;
+  --accent-soft: #dbeafe;
+  --red: #e5484d;
+  --orange: #e8890c;
+  --purple: #8b5cf6;
+  --line: #e6e6e6;
+  --surface: #f7f7f7;
+  --glow: #ffffff;
+  --error: #b91c1c;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    --bg: #ffffff;
+    --fg: #111111;
+    --muted: #6b6b6b;
+    --card: #f2f2f2;
+    --hover: #e8e8e8;
+    --line-strong: #d4d4d4;
+    --accent-soft: #dbeafe;
+    --red: #e5484d;
+    --orange: #e8890c;
+    --purple: #8b5cf6;
+    --line: #e6e6e6;
+    --surface: #f7f7f7;
+    --glow: #ffffff;
+    --error: #b91c1c;
+    color-scheme: light;
+  }
 }
 body {
   margin: 0;
@@ -168,7 +207,7 @@ button:disabled {
 }
 .bubble.in {
   align-self: flex-end;
-  background: linear-gradient(180deg, #2b8cff, #1668e3);
+  background: var(--accent);
   color: #fff;
 }
 .bubble.out {
@@ -2459,14 +2498,14 @@ button.danger {
   margin-top: -8px;
   padding: 1px 10px;
   border-radius: 999px;
-  background: rgb(40 40 40 / 0.9);
+  background: var(--card);
   font-size: 0.8rem;
 }
 .page:has(.chat-face) .chat-page {
   padding-top: 36px;
 }
 .tabbar {
-  background: #202020;
+  background: var(--surface);
   border: 1px solid var(--line);
   box-shadow: 0 2px 16px rgb(0 0 0 / 0.5);
   width: min(440px, calc(100% - 24px));
@@ -2475,7 +2514,7 @@ button.danger {
   width: 52px;
 }
 .tabbar button[aria-selected="true"] {
-  background: #333;
+  background: var(--hover);
 }
 
 /* Tablet and computer: Muse's icon rail on the left edge, the face on top, the menu at the bottom. */
@@ -2543,7 +2582,7 @@ button.danger {
     content: none;
   }
   .rail .tabbar button[aria-selected="true"] {
-    background: #2e2e2e;
+    background: var(--hover);
   }
   .rail .tabbar svg {
     width: 30px;
@@ -2620,8 +2659,8 @@ button.danger {
   min-width: 130px;
   padding: 6px;
   border-radius: 14px;
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
+  background: var(--card);
+  border: 1px solid var(--line-strong);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
 }
 .m-menu button {
@@ -2631,7 +2670,7 @@ button.danger {
   border-radius: 8px;
 }
 .m-menu button:hover {
-  background: #353535;
+  background: var(--hover);
 }
 
 /* Ideas: a dot, a title and one line, ··· on the right. */
@@ -2654,7 +2693,7 @@ button.danger {
   width: 60px;
   height: 60px;
   border-radius: 50%;
-  background: #2c2c2c;
+  background: var(--card);
 }
 .idea-main {
   display: grid;
@@ -2723,7 +2762,7 @@ button.danger {
   background: none;
 }
 .goal-check.done {
-  background: #4a4a4a;
+  background: var(--muted);
 }
 .goal-text {
   display: grid;
@@ -2775,8 +2814,8 @@ button.danger {
   gap: 10px;
   padding: 0 16px;
   border-radius: 999px;
-  border: 1px solid #3a3a3a;
-  background: #262626;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
   color: var(--muted);
 }
 .search-box input,
@@ -2820,7 +2859,7 @@ button.danger {
   font-size: 1.05rem;
 }
 .lib-side-item[aria-current="true"] {
-  background: #2e2e2e;
+  background: var(--hover);
 }
 @media (min-width: 700px) {
   .page:has(.lib) {
@@ -2890,8 +2929,8 @@ button.danger {
   overflow: hidden;
   text-align: left;
   border-radius: 18px;
-  background: #222;
-  border: 1px solid #333;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
   color: var(--fg);
 }
 .doc-preview {
@@ -2971,11 +3010,11 @@ button.danger {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: #262626;
+  background: var(--card);
   color: var(--muted);
 }
 .sf-icon.folder {
-  background: #1d2a3d;
+  background: var(--accent-soft);
   color: #5aa2ff;
 }
 @media (max-width: 699px) {
@@ -3006,14 +3045,14 @@ button.danger {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
   font-size: 15px;
   line-height: 1.6;
-  background: #202020;
-  border-color: #333;
+  background: var(--surface);
+  border-color: var(--line-strong);
 }
 .sf-read {
   white-space: pre-wrap;
   padding: 16px;
   border-radius: 12px;
-  background: #202020;
+  background: var(--surface);
 }
 
 /* The assistant's panel (Muse's right panel in chat). */
@@ -3024,7 +3063,7 @@ button.danger {
   box-sizing: border-box;
   overflow-y: auto;
   padding: 40px 24px 40px;
-  background: #1c1c1c;
+  background: var(--surface);
   border-left: 1px solid var(--line);
   z-index: 30;
 }
@@ -3079,7 +3118,7 @@ button.danger {
 }
 .agent-icon.round {
   border-radius: 50%;
-  background: #2a2a2a;
+  background: var(--card);
   color: var(--fg);
 }
 .agent-text {
@@ -3094,5 +3133,250 @@ button.danger {
 @media (min-width: 1200px) {
   .page:has(.agent-panel) {
     padding-right: calc(420px + 32px);
+  }
+}
+
+/* Feed (Muse's Feed): posts with a head, the body, ♡ and 讨论. */
+.feed-list {
+  display: grid;
+  gap: 8px;
+}
+.post {
+  display: grid;
+  gap: 12px;
+  padding: 18px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.post-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.post-who {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.post-who b {
+  font-size: 1.1rem;
+}
+.post-body {
+  line-height: 1.6;
+}
+.post-doc {
+  display: grid;
+  padding: 0;
+  height: 220px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--line-strong);
+  text-align: left;
+  background: none;
+}
+.post-actions {
+  display: flex;
+  gap: 18px;
+}
+.post-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  background: none;
+  color: var(--fg);
+}
+.post-act.on {
+  color: #ff4d6d;
+}
+
+/* 媒体 → 图片. */
+.img-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+}
+.img-card {
+  width: 100%;
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  text-align: left;
+}
+.img-card img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--card);
+}
+.img-view {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 48px 16px;
+  background: rgb(0 0 0 / 0.85);
+}
+.img-view img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 8px;
+}
+.img-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  color: #fff;
+}
+
+/* Settings (Muse's Settings window): a list on the left, the section on the right. */
+.set-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg);
+}
+.set-modal {
+  height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 16px;
+}
+.set-nav,
+.set-body {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.set-nav-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.set-h {
+  flex: 1;
+  margin: 0;
+  font-size: 1.5rem;
+}
+.set-close {
+  color: var(--fg);
+}
+.set-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: none;
+  color: var(--fg);
+  font-size: 1.05rem;
+  text-align: left;
+}
+.set-nav-item[aria-current="true"] {
+  background: var(--hover);
+}
+.set-logout {
+  margin-top: 24px;
+}
+.set-body .settings-group {
+  border-radius: 18px;
+  background: var(--card);
+}
+.set-usage {
+  flex-direction: column;
+  align-items: stretch;
+}
+.set-usage-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.set-bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line-strong);
+  overflow: hidden;
+}
+.set-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.set-modes,
+.set-accents {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.set-modes {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--hover);
+}
+.set-modes button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+}
+.set-modes button[aria-pressed="true"] {
+  background: var(--line-strong);
+}
+.set-accents {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.set-accents button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+}
+.set-accents button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--fg);
+}
+@media (min-width: 700px) {
+  .set-backdrop {
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgb(0 0 0 / 0.55);
+  }
+  .set-modal {
+    width: min(1090px, 100%);
+    height: min(820px, 100%);
+    padding: 0;
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    overflow: hidden;
+    border-radius: 28px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+  }
+  .set-nav {
+    padding: 28px 22px;
+    border-right: 1px solid var(--line);
+    grid-template-rows: auto repeat(7, auto) 1fr;
+  }
+  .set-logout {
+    align-self: end;
+  }
+  .set-body {
+    padding: 28px 32px;
+    overflow-y: auto;
   }
 }
