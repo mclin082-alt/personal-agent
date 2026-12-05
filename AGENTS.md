@@ -62,6 +62,7 @@ Use it only when the owner asks (the project-state page above is the one standin
 
 The owner's operating system (read when asked, not by default):
 
+- Roadmap (North Star, year, month): https://jcn6q1v5652h.feishu.cn/wiki/DkLuwW0fwiA2VGkW2j7czhuknah . Read it, and the current month page under Planning + Execution, only when planning or reviewing the owner's month, week or day; plan down from it. Not for other tasks.
 - START HERE: https://jcn6q1v5652h.feishu.cn/wiki/BzMbwrOr8iCbdAkfbU4c5lMun9b
 - Planning + Execution: https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
 - Feedback & Competitors base: https://jcn6q1v5652h.feishu.cn/wiki/PQy7wnLroi7u1wkhMpjctcYAnTe
