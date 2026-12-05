@@ -6,6 +6,8 @@
 
 **Status:** Muse's layout (ADR 0044): built 2026-12-03, not on the host yet. Before it: on the host, except the calendar-first 待办 tab (N17, built 2026-11-16, not on the host yet; [ADR 0039](../../decisions/0039-write-first-and-show-the-day.md)). Target screens: [calendar-mockups](calendar-mockups/README.md); Apple's forms: [research](../../research/apple-calendar/README.md).
 
+Calendar redesign draft: [Calendar redesign](https://claude.ai/artifact/971AppgNRHGgqytEZ64Jnu) (claude.ai artifact, owner-only).
+
 ## What the student sees
 
 ```

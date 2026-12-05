@@ -6,6 +6,8 @@
 
 **Status:** on the host; accepted by the owner on the phone, 2026-11-09. Decision: [ADR 0024](../../decisions/0024-goals-and-calendar-events.md).
 
+Visual explainer: [Goals 功能图解](https://claude.ai/artifact/CLgZXGbk8KPn8zg7KVGqys) (claude.ai artifact, owner-only).
+
 ## What the student sees
 
 1. 「每周跑步三次」 → the assistant may ask 1 or 2 questions (which days, what time).
