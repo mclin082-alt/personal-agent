@@ -33,3 +33,5 @@ We own server upkeep: updates, backups, HTTPS, monitoring. In return: no sleepin
 ## Validation / Revisit
 
 S7a is done when the app is reachable over HTTPS from a phone, a test user completes the happy path, and one backup has been restored. Revisit if the owner prefers not to manage a server (then compare a platform with a persistent service, Postgres and disk, measured from a phone in China), if DR01 fails, or at the 2026-12-06 review.
+
+2026-12-05: the trial credit ends 2027-01-24. Host options and the filings were researched in [hosting after the trial credit](../research/hosting-renewal-2026-12.md); the owner deferred the choice to next week, or earlier if the credit runs low. This ADR stands until then.

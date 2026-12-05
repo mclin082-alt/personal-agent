@@ -16,6 +16,7 @@
 - [Reminder channels a web app can use](reminder-channels-2026-11.md): phone call (not open to individuals, ¥0.11 per minute), alarm (native App only), Apple Calendar by subscription link (one-way); nothing tested (2026-11-16).
 - [Apple Calendar and Reminders forms](apple-calendar/README.md): the rows of the event and reminder forms from the owner's screenshots, what we keep and leave out (2026-11-16).
 - [Today: how it writes to Apple Calendar and Reminders](today/2026-11-16-calendar-write/README.md): through the user's Mac, preview before every write, read-back after; the owner's test (2026-11-16).
+- [Hosting after the trial credit](hosting-renewal-2026-12.md): what the host must do (in Muse and agent terms), the three filings (ICP filing, ICP licence, generative-AI registration), host options and prices, decision deferred (2026-12-05; prices third-party).
 - [Model pricing for the pilot](model-pricing-2026-11-04.md): DeepSeek Flash price list as pasted by the owner, token measurements from N09 and the per-message cost estimate (2026-11-04; Bailian price not yet seen).
 
 ## 本目录负责
