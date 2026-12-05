@@ -4,7 +4,7 @@
 
 ## 0. Front door: the repo documents the owner should know (ADR 0037, 2026-11-13)
 
-> Language note: this section is in English; sections 1 to 7 below are historical and in Chinese. This list lives only here. Feishu pages are found through the wiki tree, not through an index (ADR 0037 §5); Feishu Personal Agent: https://jcn6q1v5652h.feishu.cn/wiki/JDLAwuWGUi0hb9kO6NMcxi7mnxh
+> Language note: this section is in English; sections 1 to 7 below are historical and in Chinese. This list lives only here. Feishu pages are found through the 地图 page of the main-work space, then the tree (ADR 0047): https://jcn6q1v5652h.feishu.cn/wiki/VfJQwlfxqiWlPSkbZ7gcXtS0noc
 
 Why and for whom lives in Feishu; what exactly, how and is it proven lives here. These are the ones to know; everything else is the agent's working set or a record.
 
@@ -105,6 +105,7 @@ Design documents state the current design only (ADR 0037 §6). Historical files 
 | Q20 | Try before sign-up (2026-11-14) | Open registration without a code (cap 200); a visitor taps 「开始试用」 and sends 3 messages as a guest; sign-up keeps them; notifications need an account | [ADR 0038](decisions/0038-guest-trial-before-sign-up.md) |
 | Q21 | Job hunting pages in Feishu (2026-11-30) | One question per page, current state only; the job hunting page is the owner's working page; decisions and history only in 决策记录; tracker is the owner's Base 目标公司与岗位; plus 通用材料, one page per company, PA 底子. Amends ADR 0037 §5 for this branch | [ADR 0040](decisions/0040-job-hunting-pages-one-question-current-state-only.md) |
 | Q22 | The proactive loop (2026-12-02) | The problem is judgment, not reminding: with nobody asking, appear only when one finished thing is worth it. Three looks a day plus one after a conversation; a prepare call and a skeptical gate call; hard gates in code; one decision row per look. The model may now write three memory files (近况, 没办完的事, 偏好) through `remember`. The engine first, travel as its first test | [ADR 0041](decisions/0041-proactive-loop-judgment-first.md) · [design](design/agent/proactive.md) |
+| Q23 | The main-work Feishu space (2026-12-05) | Top level: 地图 (read first by owner and agent), 求职, Personal Agent, Roadmap, archived projects, and one archive node for the old May–November system moved whole; project card on top of each project page; `feishu.py map / find / recent`. Amends ADR 0037 §3 and §5 | [ADR 0047](decisions/0047-main-work-wiki-live-vs-archive-one-door-per-project.md) |
 
 仍未决定：微信回复是否直接完成确认；对外开放前的合规主体；Stage 1 系统架构（含多微信连接承载）；ADR 0008（Repo / Lark 分工，Proposed）。Decided 2026-11-10: [ADR 0027](decisions/0027-feishu-and-repo-what-and-structure.md) (what Feishu and the repo each hold, and the structure of each; Accepted; [ADR 0026](decisions/0026-feishu-repo-one-writer-per-fact.md) rejected).
 

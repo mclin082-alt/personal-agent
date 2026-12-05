@@ -14,6 +14,11 @@ import urllib.request
 
 API = "https://open.feishu.cn/open-apis"
 WIKI = "https://jcn6q1v5652h.feishu.cn/wiki/"
+# The main-work space ("the road to freedom") and its fixed pages (ADR 0047).
+SPACE = "7632852360653442000"
+MAP_NODE = "VfJQwlfxqiWlPSkbZ7gcXtS0noc"  # 地图: read first
+ARCHIVE_NODE = "C0bGwRTdqiG7R8k5humcd9dAnVe"  # 旧体系存档: skipped unless --all
+CACHE_TTL = 1800
 _token = None
 
 
@@ -106,11 +111,69 @@ def children(tok):
         page = "&page_token=" + d["page_token"]
 
 
-def tree(tok, depth=3, indent=0):
-    for n in children(tok):
+def _kids(parent):
+    """Children of a node in the main-work space; parent "" means the space root."""
+    out, page = [], ""
+    while True:
+        q = f"/wiki/v2/spaces/{SPACE}/nodes?page_size=50" + (f"&parent_node_token={parent}" if parent else "")
+        d = api("GET", q + page)
+        out += d.get("items", [])
+        if not d.get("has_more"):
+            return out
+        page = "&page_token=" + d["page_token"]
+
+
+def tree(tok, depth=3, indent=0, include_archive=False):
+    kids = _kids("") if tok in ("", "root") else children(tok)
+    for n in kids:
+        archived = n["node_token"] == ARCHIVE_NODE
         print("  " * indent + n["title"], n["node_token"], sep="\t")
-        if depth > 1 and n.get("has_child"):
-            tree(n["node_token"], depth - 1, indent + 1)
+        if depth > 1 and n.get("has_child") and (include_archive or not archived):
+            tree(n["node_token"], depth - 1, indent + 1, include_archive)
+
+
+def walk(include_archive=False, fresh=False):
+    """Every node of the main-work space as a flat list with "_path" (parent titles).
+    Skips the archive unless include_archive. Cached in the temp dir for CACHE_TTL seconds."""
+    import tempfile
+
+    cache = os.path.join(tempfile.gettempdir(), f"feishu_walk_{SPACE}_{int(include_archive)}.json")
+    if not fresh and os.path.exists(cache) and time.time() - os.path.getmtime(cache) < CACHE_TTL:
+        with open(cache, encoding="utf-8") as f:
+            return json.load(f)
+    out = []
+
+    def go(parent, path):
+        for n in _kids(parent):
+            n["_path"] = path
+            out.append(n)
+            if n.get("has_child") and (include_archive or n["node_token"] != ARCHIVE_NODE):
+                go(n["node_token"], path + [n["title"]])
+
+    go("", [])
+    with open(cache, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False)
+    return out
+
+
+def _line(n):
+    when = time.strftime("%Y-%m-%d", time.localtime(int(n.get("obj_edit_time") or 0)))
+    where = " › ".join(n["_path"]) or "(top)"
+    return "\t".join([n["title"], where, when, WIKI + n["node_token"]])
+
+
+def find(words, include_archive=False, fresh=False):
+    words = [w.lower() for w in words]
+    for n in walk(include_archive, fresh):
+        if all(w in n["title"].lower() for w in words):
+            print(_line(n))
+
+
+def recent(days=7, include_archive=False, fresh=False):
+    since = time.time() - days * 86400
+    hits = [n for n in walk(include_archive, fresh) if int(n.get("obj_edit_time") or 0) >= since]
+    for n in sorted(hits, key=lambda n: -int(n.get("obj_edit_time") or 0)):
+        print(_line(n))
 
 
 def read(tok):
@@ -183,8 +246,11 @@ def retitle(tok, title):
     api("POST", f"/wiki/v2/spaces/{sp}/nodes/{tok}/update_title", {"title": title})
 
 
-USAGE = """usage:
-  feishu.py tree <node> [depth]            page tree (default depth 3)
+USAGE = """usage (flags: --all also walks the archive; --fresh skips the 30-minute cache):
+  feishu.py map                            read 地图, the main-work space's front page (read it first)
+  feishu.py tree [node|root] [depth]       page tree (default: space root, depth 3; archive not opened)
+  feishu.py find <word> [word...]          pages whose title holds every word: title, path, last edit, URL
+  feishu.py recent [days]                  pages edited in the last N days (default 7), newest first
   feishu.py list <node>                    child pages
   feishu.py read <node>                    plain text
   feishu.py blocks <node>                  block ids, types, text
@@ -204,9 +270,18 @@ def main(argv):
     if len(argv) < 2:
         print(USAGE)
         return
-    cmd, args = argv[1], argv[2:]
-    if cmd == "tree":
-        tree(args[0], int(args[1]) if len(args) > 1 else 3)
+    cmd = argv[1]
+    flags = {a for a in argv[2:] if a.startswith("--")}
+    args = [a for a in argv[2:] if not a.startswith("--")]
+    every, fresh = "--all" in flags, "--fresh" in flags
+    if cmd == "map":
+        print(read(MAP_NODE))
+    elif cmd == "tree":
+        tree(args[0] if args else "", int(args[1]) if len(args) > 1 else 3, include_archive=every)
+    elif cmd == "find":
+        find(args, every, fresh)
+    elif cmd == "recent":
+        recent(float(args[0]) if args else 7, every, fresh)
     elif cmd == "list":
         for n in children(args[0]):
             print(n["node_token"], n["obj_token"], n["title"], WIKI + n["node_token"], sep="\t")

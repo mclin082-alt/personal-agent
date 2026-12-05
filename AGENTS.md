@@ -22,7 +22,7 @@ Working rules for every coding agent on this project. This file holds only what 
 
 Personal Agent: a Chinese version of muse, for everyone in China.
 
-Project state (current bet, target, focus) lives in Feishu, Personal Agent → job hunting: the working page holds the current state, its child page 决策记录 holds decisions and history (ADR 0040). Read it when the task touches product direction. When the owner decides something that changes it, update that page in the same conversation, with the date, and say so. This is a standing ask for that one page, limited to decisions the owner actually made. If the page's last update is old, say so.
+Project state (current bet, target, focus) lives in Feishu, in the main-work space (the road to freedom) → 求职 (was job hunting): the working page holds the current state, its child page 决策记录 holds decisions and history (ADR 0040). Read it when the task touches product direction. When the owner decides something that changes it, update that page in the same conversation, with the date, and say so. This is a standing ask for that one page, limited to decisions the owner actually made. If the page's last update is old, say so.
 
 ## Daily file
 
@@ -59,6 +59,8 @@ One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:0
 ## Feishu
 
 Use it only when the owner asks (the project-state page above is the one standing exception). Credentials: env vars `FEISHU_APP_ID` / `FEISHU_APP_SECRET`; never print or commit them. Write only what the owner asked for and say what changed.
+
+In the main-work space, read 地图 first (`python3 .claude/skills/chendian/feishu.py map`): what is there and where. Find pages with `feishu.py find <words>` or `feishu.py recent [days]`; do not walk the whole tree. The old system (May to early November, about 1000 pages) is in 旧体系存档 and is skipped unless `--all`; to use an old page, move it into the live place whose question it answers (ADR 0047).
 
 The owner's operating system (read when asked, not by default):
 

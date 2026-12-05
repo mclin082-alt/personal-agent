@@ -2,9 +2,9 @@
 
 > Language: English.
 
-中文摘要：「主要工作」这个飞书空间（the road to freedom）现在有 1136 页，最近一个月还在用的大约 150 页，其余约 1000 页是 5 月到 11 月初旧体系（Direction / Sense / Learn / Build / Apply / 待整理）留下的，和正在用的页面并排放在顶层。主线（求职）散在三个分支里：job hunting 在 Personal Agent 下面，简历和「目标公司与岗位」表在 Apply 下面，Roadmap 在 Direction 下面。几个入口页（首页、Apply 项目卡、Personal Agent 根页）写的还是 11 月初甚至 10 月的状态。agent 没有搜索可用（wiki 搜索不接受应用 token），只能把 1136 页整棵树走一遍，约 1100 次请求、5 分钟。改法：顶层只放正在做的项目（每个项目一个入口页，页顶是项目卡）、Roadmap 和一个「旧体系存档」；旧的五个分支整枝搬进存档，不拆不删，用到哪页再搬回现在的位置。求职从 Personal Agent 下面提到顶层，简历和公司表并进来。原「首页」改名「地图」，人和 agent 都先读它：这里有什么、每个入口回答什么问题、怎么找；AGENTS.md 只记地图这一页的 id。agent 这边：飞书工具默认不进存档，加按标题找和最近改动两个命令（是我们脚本里的命令，不需要新的飞书权限）。范围只限 the road to freedom 这一个空间（owner，12-05）。这修改 ADR 0037 §3（没有 Archive）和 §5（没有入口页）。**状态：Proposed，等 owner 确认；按 START HERE「12/6 前不改系统结构」，12-06 复盘后动手。**
+中文摘要：「主要工作」这个飞书空间（the road to freedom）现在有 1136 页，最近一个月还在用的大约 150 页，其余约 1000 页是 5 月到 11 月初旧体系（Direction / Sense / Learn / Build / Apply / 待整理）留下的，和正在用的页面并排放在顶层。主线（求职）散在三个分支里：job hunting 在 Personal Agent 下面，简历和「目标公司与岗位」表在 Apply 下面，Roadmap 在 Direction 下面。几个入口页（首页、Apply 项目卡、Personal Agent 根页）写的还是 11 月初甚至 10 月的状态。agent 没有搜索可用（wiki 搜索不接受应用 token），只能把 1136 页整棵树走一遍，约 1100 次请求、5 分钟。改法：顶层只放正在做的项目（每个项目一个入口页，页顶是项目卡）、Roadmap 和一个「旧体系存档」；旧的五个分支整枝搬进存档，不拆不删，用到哪页再搬回现在的位置。求职从 Personal Agent 下面提到顶层，简历和公司表并进来。原「首页」改名「地图」，人和 agent 都先读它：这里有什么、每个入口回答什么问题、怎么找；AGENTS.md 只记地图这一页的 id。agent 这边：飞书工具默认不进存档，加按标题找和最近改动两个命令（是我们脚本里的命令，不需要新的飞书权限）。范围只限 the road to freedom 这一个空间（owner，12-05）。这修改 ADR 0037 §3（没有 Archive）和 §5（没有入口页）。**状态：已接受（owner，12-05：「动手」，当天做，不等 12-06），已在飞书做完。**
 
-Date: 2026-12-05. Status: **Proposed**. Amends [ADR 0037](0037-feishu-and-repo-split-by-question-and-one-front-door.md) §3 and §5, and widens [ADR 0040](0040-job-hunting-pages-one-question-current-state-only.md) to the whole space. Daily record: [2026-12-05](../delivery/daily/2026-12-05.md).
+Date: 2026-12-05. Status: **Accepted** 2026-12-05 (owner: 「就地图吧，现在就做…动手」). Built in Feishu the same day. Amends [ADR 0037](0037-feishu-and-repo-split-by-question-and-one-front-door.md) §3 and §5, and widens [ADR 0040](0040-job-hunting-pages-one-question-current-state-only.md) to the whole space. Daily record: [2026-12-05](../delivery/daily/2026-12-05.md).
 
 ## Context
 
@@ -112,8 +112,19 @@ The rest of Apply (interview notes, September JD pages, scripts) goes to the arc
 - One week after the move: did the owner or an agent need the archive? Which pages were pulled back? If none, the archive line holds.
 - If the live space grows past about 300 pages, revisit search (a user token for wiki search) before adding structure.
 
-## Open questions
+## Answers (owner, 2026-12-05)
 
-1. Name of the archive node: 旧体系存档（2026-05 至 11-05）, or another name?
-2. PA 底子 (what a PA is, how a China PA should work) answers a product question, so by question it belongs in Personal Agent › 01. ADR 0040 placed it in job hunting. Move it?
-3. The old Apply › Interview pages (39, September): archive with Apply, or bring them into 求职 now?
+1. Archive node: 旧体系存档（2026-05 至 11-05）.
+2. PA 底子 moved to Personal Agent › 01 PA product strategy: it answers a product question.
+3. Apply › Interview went to the archive with Apply; pulled back when needed.
+
+## Build record (2026-12-05)
+
+- Created 地图 and 旧体系存档 at the top. Moved the old 首页 (renamed 「…（旧版，到 2026-12-05）」), Direction, Sense, Learn, Build, Apply and 待整理与历史 into the archive, whole.
+- Moved job hunting to the top and renamed it 求职; under it, in order: 决策记录, 目标公司与岗位 (Base), 求职策略, 投递策略, 材料准备 (简历 = old Resume, 中国版 Muse PM 文档集, PM VS engineering), Today.
+- Moved Roadmap to the top; PA 底子 to 01; 产品拆解 to 02 Market; the empty Tech page to 90 Reference. Retitled 05 Growth / Marketing and SaaS, Going Global（存档）.
+- Top-level order: 地图, 求职, Personal Agent, Roadmap, SaaS, archive. (The move API has no position; a move appends, so the order was set by moving in sequence.)
+- Wrote the project cards on 求职 and Personal Agent (above the owner's text, which is unchanged and now sits under 随手记 on Personal Agent). Fixed one stale location line on 中国版 Muse PM 文档集.
+- `feishu.py`: `map`, `find`, `recent`, `tree root`, `--all`, `--fresh`. Live walk: 134 pages, about 20 seconds, then cached for 30 minutes.
+- Check (§7.6): from no context, `map` → `find 简历` → `find muse` reaches the job target, the resume and the Muse PM docs in three calls.
+- Every move is logged with its old parent (agent scratchpad), so it can be undone. Nothing was deleted.

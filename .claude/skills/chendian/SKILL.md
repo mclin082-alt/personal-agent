@@ -14,8 +14,8 @@ This skill counts as the owner asking for Feishu (AGENTS.md, "Feishu"). Write on
 1. **Ask first, then stop.** Ask exactly: "用你自己的话，这次你想明白了什么？一两句就行，说得乱也没关系。" Wait for the answer. Do not write anything before it. If the owner says to skip, leave the conclusion block empty, with the placeholder 「（待我自己写）」.
 
 2. **Find the page.** One question per page, current state only (ADR 0040).
-   - Look at the whole Personal Agent wiki, not one folder: `feishu.py tree JDLAwuWGUi0hb9kO6NMcxi7mnxh 2`. The owner moves pages around, so never rely on a remembered location.
-   - Rough map (check the tree, it changes): job hunting (`DZ9xwMXsniCLl3kAuMVcPVHjnPc`): who to apply to and how, 通用材料, 决策记录. 01 PA product strategy: what the product is and the bet. 02 Market → Product Landscape: other products (Muse, Toki, 理旦…). 03 Users. 04 Ideas. 05 Growth. 06 Business & Metrics: money and monetization.
+   - Read 地图 first (`feishu.py map`), then look for the page with `feishu.py find <words>` and `feishu.py tree root 2`. The owner moves pages around, so never rely on a remembered location.
+   - Rough map (地图 is the source; ADR 0047): 求职: who to apply to and how, 材料准备 (简历, 中国版 Muse PM 文档集), 决策记录, one page per company. Personal Agent: 01 PA product strategy (what the product is, the bet, PA 底子), 02 Market (other products: Muse, Toki, 理旦…; 产品拆解), 03 Users, 04 Ideas, 05 Growth, 06 Business & Metrics (money and monetization), 90 Reference. Roadmap. 旧体系存档: the old system, skipped unless `--all`; never write new content there.
    - Many titles end with a status in brackets: （Current）（Thinking）（Built）（Replaced）（Dropped）（Empty）. Keep that convention: give a new page a status if its siblings have one, and never write into a （Replaced） or （Dropped） page.
    - If a page already answers the same question, merge into it. Do not open a second page on the same question. Look for near-duplicates too (for example, a monetization note may already live under 06 Business & Metrics).
    - If there is no such page, create one under the right parent (`feishu.py new <parent_node> <title>`). If it is unclear where it goes, propose the place in one line and ask.
@@ -49,7 +49,10 @@ This skill counts as the owner asking for Feishu (AGENTS.md, "Feishu"). Write on
 `feishu.py` in this folder. It reads `FEISHU_APP_ID` / `FEISHU_APP_SECRET` from the environment. Never print, log or commit them.
 
 ```bash
-python3 .claude/skills/chendian/feishu.py tree <node_token> [depth]  # page tree with node tokens
+python3 .claude/skills/chendian/feishu.py map                        # read 地图, the main-work space's front page (first)
+python3 .claude/skills/chendian/feishu.py find <word> [word...]      # pages whose title holds every word: title, path, last edit, URL
+python3 .claude/skills/chendian/feishu.py recent [days]              # pages edited in the last N days
+python3 .claude/skills/chendian/feishu.py tree [node|root] [depth]   # page tree with node tokens (archive not opened; --all opens it)
 python3 .claude/skills/chendian/feishu.py list <node_token>          # child pages: node, doc id, title, URL
 python3 .claude/skills/chendian/feishu.py read <node_token>          # plain text of a page
 python3 .claude/skills/chendian/feishu.py blocks <node_token>        # block ids, types and text (for targeted edits)
