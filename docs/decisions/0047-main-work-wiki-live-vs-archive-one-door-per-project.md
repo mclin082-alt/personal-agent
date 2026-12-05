@@ -2,7 +2,7 @@
 
 > Language: English.
 
-中文摘要：「主要工作」这个飞书空间（the road to freedom）现在有 1136 页，最近一个月还在用的大约 150 页，其余约 1000 页是 5 月到 11 月初旧体系（Direction / Sense / Learn / Build / Apply / 待整理）留下的，和正在用的页面并排放在顶层。主线（求职）散在三个分支里：job hunting 在 Personal Agent 下面，简历和「目标公司与岗位」表在 Apply 下面，Roadmap 在 Direction 下面。几个入口页（首页、Apply 项目卡、Personal Agent 根页）写的还是 11 月初甚至 10 月的状态。agent 没有搜索可用（wiki 搜索不接受应用 token），只能把 1136 页整棵树走一遍，约 1100 次请求、5 分钟。改法：顶层只放正在做的项目（每个项目一个入口页，页顶是项目卡）、Roadmap 和一个「旧体系存档」；旧的五个分支整枝搬进存档，不拆不删，用到哪页再搬回现在的位置。求职从 Personal Agent 下面提到顶层，简历和公司表并进来。agent 这边：飞书工具默认不进存档，加按标题找和最近改动两个命令，AGENTS.md 写上顶层地图。这修改 ADR 0037 §3（没有 Archive）和 §5（没有入口页）。**状态：Proposed，等 owner 确认；按 START HERE「12/6 前不改系统结构」，12-06 复盘后动手。**
+中文摘要：「主要工作」这个飞书空间（the road to freedom）现在有 1136 页，最近一个月还在用的大约 150 页，其余约 1000 页是 5 月到 11 月初旧体系（Direction / Sense / Learn / Build / Apply / 待整理）留下的，和正在用的页面并排放在顶层。主线（求职）散在三个分支里：job hunting 在 Personal Agent 下面，简历和「目标公司与岗位」表在 Apply 下面，Roadmap 在 Direction 下面。几个入口页（首页、Apply 项目卡、Personal Agent 根页）写的还是 11 月初甚至 10 月的状态。agent 没有搜索可用（wiki 搜索不接受应用 token），只能把 1136 页整棵树走一遍，约 1100 次请求、5 分钟。改法：顶层只放正在做的项目（每个项目一个入口页，页顶是项目卡）、Roadmap 和一个「旧体系存档」；旧的五个分支整枝搬进存档，不拆不删，用到哪页再搬回现在的位置。求职从 Personal Agent 下面提到顶层，简历和公司表并进来。原「首页」改名「地图」，人和 agent 都先读它：这里有什么、每个入口回答什么问题、怎么找；AGENTS.md 只记地图这一页的 id。agent 这边：飞书工具默认不进存档，加按标题找和最近改动两个命令（是我们脚本里的命令，不需要新的飞书权限）。范围只限 the road to freedom 这一个空间（owner，12-05）。这修改 ADR 0037 §3（没有 Archive）和 §5（没有入口页）。**状态：Proposed，等 owner 确认；按 START HERE「12/6 前不改系统结构」，12-06 复盘后动手。**
 
 Date: 2026-12-05. Status: **Proposed**. Amends [ADR 0037](0037-feishu-and-repo-split-by-question-and-one-front-door.md) §3 and §5, and widens [ADR 0040](0040-job-hunting-pages-one-question-current-state-only.md) to the whole space. Daily record: [2026-12-05](../delivery/daily/2026-12-05.md).
 
@@ -26,7 +26,7 @@ The top level holds only:
 
 | Node | What it is |
 | --- | --- |
-| 首页 | One screen: what this space is for, the live entries below with one line each (their question), and how to find things. No current state. |
+| 地图 (was 首页) | One screen, read first by both the owner and the agent: what this space is for, the live entries below with one line each (their question) and a link, and how to find things. No current state. |
 | 求职 | The main line. Today's job hunting page, moved up. |
 | Personal Agent | The product project, sections 01–06 and 90 as in ADR 0037. |
 | Roadmap | Moved up from Direction (it is the top of the owner's planning, and AGENTS.md links it). |
@@ -68,12 +68,13 @@ The rest of Apply (interview notes, September JD pages, scripts) goes to the arc
 
 - One page answers one question; the title is that question or a short clear name. No dates in titles: the date goes in the `最后更新：YYYY-MM-DD` line at the top.
 - Status only on things that can be done, in brackets after the title (ADR 0037 §4).
-- No page lists other pages, except 首页 for the top level only (it changes only when a project starts or is archived).
+- No page lists other pages, except 地图 for the top level only (it changes only when a project starts or is archived).
 
 ### 6. Agent access
 
 - `feishu.py` (chendian skill): `tree` skips the archive node unless `--all`; new `find <words>` (title match over the live tree, cached in the scratchpad for the session) and `recent [days]` (pages edited in the last N days). The live tree is about 150 nodes, so a walk drops from five minutes to well under one.
-- AGENTS.md "Project" and the chendian skill carry the top-level map with node ids, six lines. The ids do not change when pages move.
+- **地图 is the agent's first read too.** AGENTS.md and the chendian skill hold one line: the 地图 page id, read it first (with `blocks`, which keeps the link targets). The top-level list lives only on 地图, so the owner can change it without touching the repo. Page ids do not change when pages move.
+- No new Feishu permission is needed: `find` and `recent` are commands in our script over the tree it already reads. Wiki search would need a user token and an OAuth login; not worth it at about 150 live pages.
 - No generated index page in Feishu and no copy of the tree in the repo (the titles include personal material; ADR 0020).
 
 ### 7. Build list (after the 12-06 review, at the owner's go)
@@ -81,9 +82,9 @@ The rest of Apply (interview notes, September JD pages, scripts) goes to the arc
 1. Create 旧体系存档 and move the six old branches into it (wiki node move API; page ids kept).
 2. Move job hunting to the top level as 求职; move Resume, the 目标公司与岗位 Base, 求职策略, 中国版 Muse PM 文档集 and PM VS engineering under it.
 3. Move Roadmap to the top level; move 产品拆解 and Tech's pages inside Personal Agent.
-4. Write the project cards (求职, Personal Agent, SaaS) and rewrite 首页; keep every line the owner wrote.
-5. `feishu.py`: `--all`, `find`, `recent`. AGENTS.md and the chendian skill: the map.
-6. Check: an agent with no context finds the current job target, the resume and the Muse PM docs in three calls or fewer; the owner finds them from 首页 in two clicks.
+4. Write the project cards (求职, Personal Agent, SaaS); rewrite 首页 and rename it 地图; keep every line the owner wrote.
+5. `feishu.py`: `--all`, `find`, `recent`. AGENTS.md and the chendian skill: read 地图 first.
+6. Check: an agent with no context finds the current job target, the resume and the Muse PM docs in three calls or fewer; the owner finds them from 地图 in two clicks.
 
 ## Alternatives
 
@@ -101,10 +102,10 @@ The rest of Apply (interview notes, September JD pages, scripts) goes to the arc
 
 ## Consequences
 
-- The owner opens 首页 and sees five live things and one archive.
-- The agent reads the map in AGENTS.md, opens the project card, and finds pages with `find`, without walking history.
+- The owner opens 地图 and sees five live things and one archive.
+- The agent reads 地图, opens the project card, and finds pages with `find`, without walking history.
 - ADR 0037 §3 and §5 are amended as above; the agent must keep project cards current and move pulled-back pages into live sections.
-- START HERE (in the owner's Planning space) should point to 求职 instead of the Apply card; that change is the owner's to approve.
+- **Scope: the road to freedom space only** (owner, 2026-12-05). Other spaces, Planning included, are not touched, even where they link here; links keep working because page ids do not change.
 
 ## Validation / Revisit
 
