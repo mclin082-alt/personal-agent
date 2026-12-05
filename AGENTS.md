@@ -60,11 +60,9 @@ One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:0
 
 Use it only when the owner asks (the project-state page above is the one standing exception). Credentials: env vars `FEISHU_APP_ID` / `FEISHU_APP_SECRET`; never print or commit them. Write only what the owner asked for and say what changed.
 
-In the main-work space, read 地图 first (`python3 .claude/skills/chendian/feishu.py map`): what is there and where. Find pages with `feishu.py find <words>` or `feishu.py recent [days]`; do not walk the whole tree. The old system (May to early November, about 1000 pages) is in 旧体系存档 and is skipped unless `--all`; to use an old page, move it into the live place whose question it answers (ADR 0047).
+Three maps, in order of use (tool: `python3 .claude/skills/chendian/feishu.py`; ADR 0047):
 
-The owner's operating system (read when asked, not by default):
-
-- Roadmap (North Star, year, month): https://jcn6q1v5652h.feishu.cn/wiki/DkLuwW0fwiA2VGkW2j7czhuknah . Read it, and the current month page under Planning + Execution, only when planning or reviewing the owner's month, week or day; plan down from it. Not for other tasks.
-- START HERE: https://jcn6q1v5652h.feishu.cn/wiki/BzMbwrOr8iCbdAkfbU4c5lMun9b
-- Planning + Execution: https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
+1. **地图** (main entry), the main-work space: where work content is (求职, Personal Agent, Roadmap). `feishu.py map`, then `find <words>` or `recent [days]`; do not walk the whole tree. The old system (May to early November, about 1000 pages) is in 旧体系存档, skipped unless `--all`; to use an old page, move it into the live place whose question it answers. https://jcn6q1v5652h.feishu.cn/wiki/VfJQwlfxqiWlPSkbZ7gcXtS0noc
+2. **调度室** (Planning + Execution), the time map: month, week and today's Daily. `feishu.py plan [date]` finds them by date; `find <words> --planning` searches it. Read it, with the Roadmap (https://jcn6q1v5652h.feishu.cn/wiki/DkLuwW0fwiA2VGkW2j7czhuknah), only when planning or reviewing the owner's month, week or day; plan down from the Roadmap. Write there only when the owner asks. https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
+3. **START HERE**, the rules of the owner's system (`feishu.py start`): read it when a task changes how the system works, or when the owner asks. https://jcn6q1v5652h.feishu.cn/wiki/BzMbwrOr8iCbdAkfbU4c5lMun9b
 - Feedback & Competitors base: https://jcn6q1v5652h.feishu.cn/wiki/PQy7wnLroi7u1wkhMpjctcYAnTe

@@ -4,8 +4,10 @@ Credentials come from FEISHU_APP_ID / FEISHU_APP_SECRET. Never print them.
 Run `python3 feishu.py` without arguments for usage.
 """
 
+import datetime
 import json
 import os
+import re
 import sys
 import time
 import urllib.parse
@@ -18,6 +20,9 @@ WIKI = "https://jcn6q1v5652h.feishu.cn/wiki/"
 SPACE = "7632852360653442000"
 MAP_NODE = "VfJQwlfxqiWlPSkbZ7gcXtS0noc"  # 地图: read first
 ARCHIVE_NODE = "C0bGwRTdqiG7R8k5humcd9dAnVe"  # 旧体系存档: skipped unless --all
+# The owner's Planning + Execution space: the time map (month, week, day pages).
+PLANNING_ROOT = "T5G9w679wiqFzPkTMoucpMsznHe"  # 调度室
+START_HERE = "BzMbwrOr8iCbdAkfbU4c5lMun9b"  # system rules
 CACHE_TTL = 1800
 _token = None
 
@@ -132,25 +137,28 @@ def tree(tok, depth=3, indent=0, include_archive=False):
             tree(n["node_token"], depth - 1, indent + 1, include_archive)
 
 
-def walk(include_archive=False, fresh=False):
-    """Every node of the main-work space as a flat list with "_path" (parent titles).
-    Skips the archive unless include_archive. Cached in the temp dir for CACHE_TTL seconds."""
+def walk(include_archive=False, fresh=False, planning=False):
+    """Every node of the main-work space (or, with planning, of the 调度室 tree) as a flat
+    list with "_path" (parent titles). Skips the archive unless include_archive.
+    Cached in the temp dir for CACHE_TTL seconds."""
     import tempfile
 
-    cache = os.path.join(tempfile.gettempdir(), f"feishu_walk_{SPACE}_{int(include_archive)}.json")
+    key = "planning" if planning else f"{SPACE}_{int(include_archive)}"
+    cache = os.path.join(tempfile.gettempdir(), f"feishu_walk_{key}.json")
     if not fresh and os.path.exists(cache) and time.time() - os.path.getmtime(cache) < CACHE_TTL:
         with open(cache, encoding="utf-8") as f:
             return json.load(f)
     out = []
 
     def go(parent, path):
-        for n in _kids(parent):
+        # The app is not a member of the Planning space, so walk it node by node.
+        for n in children(parent) if planning else _kids(parent):
             n["_path"] = path
             out.append(n)
             if n.get("has_child") and (include_archive or n["node_token"] != ARCHIVE_NODE):
                 go(n["node_token"], path + [n["title"]])
 
-    go("", [])
+    go(PLANNING_ROOT if planning else "", [])
     with open(cache, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False)
     return out
@@ -162,18 +170,65 @@ def _line(n):
     return "\t".join([n["title"], where, when, WIKI + n["node_token"]])
 
 
-def find(words, include_archive=False, fresh=False):
+def find(words, include_archive=False, fresh=False, planning=False):
     words = [w.lower() for w in words]
-    for n in walk(include_archive, fresh):
+    for n in walk(include_archive, fresh, planning):
         if all(w in n["title"].lower() for w in words):
             print(_line(n))
 
 
-def recent(days=7, include_archive=False, fresh=False):
+def recent(days=7, include_archive=False, fresh=False, planning=False):
     since = time.time() - days * 86400
-    hits = [n for n in walk(include_archive, fresh) if int(n.get("obj_edit_time") or 0) >= since]
+    hits = [n for n in walk(include_archive, fresh, planning) if int(n.get("obj_edit_time") or 0) >= since]
     for n in sorted(hits, key=lambda n: -int(n.get("obj_edit_time") or 0)):
         print(_line(n))
+
+
+_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+_WEEK = re.compile(
+    r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,\s*(\d{4}))?\s*[~\-–—]\s*(?:([A-Za-z]{3})[a-z]*\.?\s+)?(\d{1,2})(?:,\s*(\d{4}))?"
+)
+
+
+def _today():
+    """Today in Asia/Shanghai; the owner's day runs 04:00 to 04:00."""
+    return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8 - 4)).date()
+
+
+def _week_range(title, year):
+    m = _WEEK.search(title)
+    if not m or m.group(1).lower() not in _MONTHS:
+        return None
+    m1 = _MONTHS.index(m.group(1).lower()) + 1
+    m2 = _MONTHS.index(m.group(4).lower()) + 1 if m.group(4) and m.group(4).lower() in _MONTHS else m1
+    y2 = int(m.group(6) or m.group(3) or year)
+    y1 = int(m.group(3) or (y2 - 1 if m1 > m2 else y2))
+    try:
+        return datetime.date(y1, m1, int(m.group(2))), datetime.date(y2, m2, int(m.group(5)))
+    except ValueError:
+        return None
+
+
+def plan(day=None):
+    """Find the month page, the week page and that week's Daily page for a day, by rule:
+    a month page is a child of 调度室 named after the month; a week page sits under the
+    month it starts in; the Daily page is the week page's child whose title starts with Daily."""
+    day = day or _today()
+    months = [n for n in children(PLANNING_ROOT) if n["title"][:3].lower() in _MONTHS]
+    month = next((n for n in months if _MONTHS.index(n["title"][:3].lower()) + 1 == day.month), None)
+    print("今天", day.isoformat(), "(Asia/Shanghai, day starts 04:00)")
+    print("当月页", (month["title"] + "\t" + WIKI + month["node_token"]) if month else "没找到（调度室下没有这个月的页）")
+    prev = (day.replace(day=1) - datetime.timedelta(days=1)).month
+    for m in [n for n in months if _MONTHS.index(n["title"][:3].lower()) + 1 in (day.month, prev)]:
+        for w in children(m["node_token"]):
+            r = _week_range(w["title"], day.year)
+            if r and r[0] <= day <= r[1]:
+                print("本周页", w["title"], WIKI + w["node_token"], sep="\t")
+                for c in children(w["node_token"]) if w.get("has_child") else []:
+                    tag = "Daily" if c["title"].lower().startswith("daily") else "本周下"
+                    print(tag, c["title"], WIKI + c["node_token"], sep="\t")
+                return
+    print("本周页", "没找到（当月和上个月的页下面都没有包含今天的周页）")
 
 
 def read(tok):
@@ -247,9 +302,12 @@ def retitle(tok, title):
 
 
 USAGE = """usage (flags: --all also walks the archive; --fresh skips the 30-minute cache):
-  feishu.py map                            read 地图, the main-work space's front page (read it first)
+  feishu.py map                            read 地图: where work content is (the main entry; read it first)
+  feishu.py plan [YYYY-MM-DD]              调度室: this month's, this week's and today's Daily page, found by date
+  feishu.py start                          read START HERE: the rules of the owner's system
   feishu.py tree [node|root] [depth]       page tree (default: space root, depth 3; archive not opened)
   feishu.py find <word> [word...]          pages whose title holds every word: title, path, last edit, URL
+                                           (--planning searches the 调度室 tree instead)
   feishu.py recent [days]                  pages edited in the last N days (default 7), newest first
   feishu.py list <node>                    child pages
   feishu.py read <node>                    plain text
@@ -273,15 +331,19 @@ def main(argv):
     cmd = argv[1]
     flags = {a for a in argv[2:] if a.startswith("--")}
     args = [a for a in argv[2:] if not a.startswith("--")]
-    every, fresh = "--all" in flags, "--fresh" in flags
+    every, fresh, planning = "--all" in flags, "--fresh" in flags, "--planning" in flags
     if cmd == "map":
         print(read(MAP_NODE))
+    elif cmd == "start":
+        print(read(START_HERE))
+    elif cmd == "plan":
+        plan(datetime.date.fromisoformat(args[0]) if args else None)
     elif cmd == "tree":
         tree(args[0] if args else "", int(args[1]) if len(args) > 1 else 3, include_archive=every)
     elif cmd == "find":
-        find(args, every, fresh)
+        find(args, every, fresh, planning)
     elif cmd == "recent":
-        recent(float(args[0]) if args else 7, every, fresh)
+        recent(float(args[0]) if args else 7, every, fresh, planning)
     elif cmd == "list":
         for n in children(args[0]):
             print(n["node_token"], n["obj_token"], n["title"], WIKI + n["node_token"], sep="\t")

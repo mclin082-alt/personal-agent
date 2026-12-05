@@ -128,3 +128,19 @@ The rest of Apply (interview notes, September JD pages, scripts) goes to the arc
 - `feishu.py`: `map`, `find`, `recent`, `tree root`, `--all`, `--fresh`. Live walk: 134 pages, about 20 seconds, then cached for 30 minutes.
 - Check (§7.6): from no context, `map` → `find 简历` → `find muse` reaches the job target, the resume and the Muse PM docs in three calls.
 - Every move is logged with its old parent (agent scratchpad), so it can be undone. Nothing was deleted.
+
+## Amendment (owner, 2026-12-05 evening): three maps, with an order of use
+
+The owner: 地图, 调度室 (Planning + Execution) and START HERE are the core maps of Feishu; 地图 is the main one for agents, 调度室 second, START HERE least. The order decides how agents use them; each page keeps its own job.
+
+| Map | Question | Agent tool |
+| --- | --- | --- |
+| 地图 (main-work space) | Where is the work content? | `map`, `find`, `recent` |
+| 调度室 | Where is this month, this week, today? | `plan [date]`, `find --planning` |
+| START HERE | How does the system work? | `start` |
+
+- **No map holds current state.** The 调度室 top line now states a finding rule instead of hand-written links that went stale (it pointed to the week of Nov 16 and to a Daily link that had become another page): the month page is the 调度室 child named after the month; a week page sits under the month it starts in; the Daily is that week page's child named `Daily 调度室 | <week>`, one section per day. `feishu.py plan` applies the same rule.
+- **START HERE §3** no longer holds the cycle, main line and numbers; it points to the month page and to the project cards. The read order splits by question: content goes through 地图, time through 调度室. Its content-placement section points to 地图, and the repo is named private. A change-log line records this.
+- 地图 got one line naming the other two maps.
+- **Not done: the Planning root still holds 16 loose pages from June and before.** A node 「2026-06 及以前（旧计划与旧系统页）」 was created for them, but the move API refuses (`no source parent node permission`): the app is not a member of the Planning space. The owner either adds the app to that space or moves them by hand.
+- AGENTS.md lists the three maps in this order with their tools.
