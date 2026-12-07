@@ -72,5 +72,6 @@ The student often asks without context: 「导员回了吗」「今晚还去吗�
 
 ## Open questions
 
+- Proposed ([ADR 0048](../../decisions/0048-search-past-conversation-for-own-words.md)): a read-only `search_conversation` tool and the rule "asked for the person's own words, search the past conversation first" (Muse's note, section 7.4); decisions carry their date and reason.
 - The next steps of ADR 0043, in order: daily log, background upkeep, dreaming, people and groups, search.
 - Read path v2, chosen by what acceptance shows: goals, long projects and people in memory; a longer conversation window (today instead of 2 hours).
