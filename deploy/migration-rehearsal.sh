@@ -57,7 +57,10 @@ done
 for tag in $pending; do
   f="$migrations/$tag.sql"
   [ -f "$f" ] || { echo "FAIL: $f is missing"; exit 1; }
-  q -d "$scratch" --single-transaction -f "$f" >/dev/null || { echo "FAIL: migration $tag did not apply"; exit 1; }
+  # Before 0022 (memory layers), what it starts from: for its claim and USER.md checks.
+  [ "$tag" != 0022_memory_layers ] || s "create table rehearsal.before_0022 as select * from public.memories" >/dev/null
+  # On stdin: on the host psql runs inside the postgres container, which cannot see this file.
+  q -d "$scratch" --single-transaction -f - <"$f" >/dev/null || { echo "FAIL: migration $tag did not apply"; exit 1; }
   echo "applied: $tag"
 done
 
@@ -78,31 +81,34 @@ done
 
 if grep -qx '0022_memory_layers' <<<"$pending"; then
   lines="regexp_split_to_table(body, E'\\n') as line"
-  # A content line: not blank, not a heading; compared without trailing spaces (the move trims a
-  # section's last line). An empty 关于我 heading with nothing under it is not content.
+  # Memory before: the memory document, or before 0020 its four files (关于我, 近况, 没办完的事, 偏好).
+  docs="'memory', 'about', 'status', 'open_loops', 'preferences'"
+  # A content line: not blank, not a heading; compared without its list mark (0020 turns 「1. 」 into
+  # 「- 」) and without trailing spaces (a moved section's last line is trimmed). An empty heading is not content.
   content="btrim(line) <> '' and line !~ '^#{1,6}\\s'"
-  old="select user_id, rtrim(line) from (select user_id, $lines from rehearsal.memories where name = 'memory') a where $content"
-  new="select user_id, rtrim(line) from (select user_id, $lines from public.memories where name in ('memory', 'user')) b where $content"
-  # Every content line of the old MEMORY.md, exactly as many times, in MEMORY.md or USER.md now.
-  check "0022: every line of MEMORY.md kept once (MEMORY.md + USER.md)" "select count(*) from (
+  norm="btrim(regexp_replace(line, '^\\s*([-*•]|[0-9]+[.、])\\s*', ''))"
+  old="select user_id, $norm from (select user_id, $lines from rehearsal.memories where name in ($docs)) a where $content"
+  new="select user_id, $norm from (select user_id, $lines from public.memories where name in ('memory', 'user')) b where $content"
+  # Every content line of memory before, exactly as many times, in MEMORY.md or USER.md now.
+  check "memory: every line kept once (now in MEMORY.md + USER.md)" "select count(*) from (
     ($old except all $new) union all ($new except all $old)) d"
+  check "memory: everyone who had memory still has it" "select count(*) from (select distinct user_id from rehearsal.memories
+    where name in ($docs) and body ~ '(^|\\n)[ \\t]*[^#\\s]') r where not exists (
+      select 1 from public.memories m where m.user_id = r.user_id and m.name in ('memory', 'user'))"
+  check "memory: other files untouched (AGENTS, SOUL, IDENTITY, coffee…)" "select count(*) from rehearsal.memories r
+    left join public.memories m on m.user_id = r.user_id and m.name = r.name
+    where r.name not in ($docs) and (m.body is distinct from r.body)"
   check "0022: USER.md is the 关于我 section only" "select count(*) from public.memories
     where name = 'user' and btrim(split_part(body, E'\\n', 1)) !~ '^#{1,6}\\s+关于我$'"
   check "0022: no 关于我 heading left in MEMORY.md" "select count(*) from public.memories
     where name = 'memory' and body ~ '(^|\\n)#{1,6}\\s+关于我\\s*(\\n|$)'"
   check "0022: one claim per line of MEMORY.md and AGENTS.md" "select count(*) from (
     select coalesce(b.user_id, c.user_id) from
-      (select user_id, count(*) n from (select user_id, $lines from rehearsal.memories where name in ('memory', 'agents')) x
-        where btrim(line) <> '' and line !~ '^#{1,6}\\s' group by user_id) b
+      (select user_id, count(*) n from (select user_id, $lines from rehearsal.before_0022 where name in ('memory', 'agents')) x
+        where $content group by user_id) b
       full join (select user_id, count(*) n from public.memory_claims group by user_id) c on c.user_id = b.user_id
     where coalesce(b.n, 0) <> coalesce(c.n, 0)) d"
-  check "0022: other memory files untouched" "select count(*) from rehearsal.memories r
-    left join public.memories m on m.user_id = r.user_id and m.name = r.name
-    where r.name <> 'memory' and (m.body is distinct from r.body)"
-  check "0022: everyone with memory still has it" "select count(*) from rehearsal.memories r
-    where r.name = 'memory' and r.body ~ '(^|\\n)[ \\t]*[^#\\s]' and not exists (
-      select 1 from public.memories m where m.user_id = r.user_id and m.name in ('memory', 'user'))"
-  echo "counts:  $(s "select count(*) from rehearsal.memories where name = 'memory'") MEMORY.md before;" \
+  echo "counts:  $(s "select count(distinct user_id) from rehearsal.memories where name in ($docs)") people with memory before;" \
     "$(s "select count(*) from public.memories where name = 'memory'") MEMORY.md and" \
     "$(s "select count(*) from public.memories where name = 'user'") USER.md after;" \
     "$(s "select count(*) from public.memory_claims") claims"
