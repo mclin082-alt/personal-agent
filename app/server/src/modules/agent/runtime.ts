@@ -78,7 +78,14 @@ export interface RunEnd {
 
 /** The product side of a run: which tools this student gets, and what to tell them at the end. */
 export interface AgentHost {
-  toolset(scope: UserScope): Promise<{ readonly system: string; readonly tools: readonly AgentTool[] }>;
+  /**
+   * The system prompt and tools for this person. `input` is the run's first message (with its
+   * recent conversation), so memory can bring the pages of people it names (ADR 0048).
+   */
+  toolset(
+    scope: UserScope,
+    input?: string,
+  ): Promise<{ readonly system: string; readonly tools: readonly AgentTool[] }>;
   onEnd(scope: UserScope, run: RunInfo, end: RunEnd): Promise<void>;
 }
 
@@ -326,7 +333,7 @@ export function createAgent(opts: AgentOptions): Agent {
 
   return {
     async startForMessage(scope, input) {
-      const { system, tools } = await host.toolset(scope);
+      const { system, tools } = await host.toolset(scope, input.input);
       const run = await withUserScope(appDb, scope, async (tx) => {
         const row = await repo.insertRun(scope, tx, {
           trigger: 'message',

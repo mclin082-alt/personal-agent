@@ -11,6 +11,7 @@ import {
   createWechatClient,
   type WechatClient,
 } from './modules/channels/index.ts';
+import { createDreaming, type Dreaming } from './modules/dreaming/index.ts';
 import {
   createIdentity,
   createIdentitySystemRepo,
@@ -33,6 +34,7 @@ import { createTasks, type Tasks } from './modules/tasks/index.ts';
 import {
   createChatAgentHost,
   createDocumentWriter,
+  createRecall,
   createUnderstanding,
   type Understanding,
 } from './modules/understanding/index.ts';
@@ -138,6 +140,8 @@ export interface Services {
   readonly proactive: Proactive;
   /** The memory upkeep pass (ADR 0046); only for `PROACTIVE_USER_IDS`. */
   readonly upkeep: Upkeep;
+  /** Nightly dreaming (ADR 0048); only for `PROACTIVE_USER_IDS`. */
+  readonly dreaming: Dreaming;
   readonly limits: UsageLimits;
   readonly appDb: AppDb;
   readonly now: () => Date;
@@ -212,6 +216,8 @@ export function createServices(deps: ServiceDeps): Services {
           })
         : null;
   const memory = createMemory({ appDb: deps.appDb, ...timeOpt });
+  // search_memory (ADR 0048): the person's conversation, memory, pages and workspace.
+  const recall = createRecall({ inbox, memory, artifacts, tasks });
   const luckin = createLuckin({
     appDb: deps.appDb,
     memory,
@@ -277,6 +283,7 @@ export function createServices(deps: ServiceDeps): Services {
           documents,
           limits,
           backgroundUserIds: new Set(config.PROACTIVE_USER_IDS ?? []),
+          recall,
           log: deps.log,
         }),
         budget,
@@ -299,6 +306,7 @@ export function createServices(deps: ServiceDeps): Services {
     webSearchCostFen,
     luckin,
     memory,
+    recall,
     llm,
     visionLlm,
     budget,
@@ -338,6 +346,17 @@ export function createServices(deps: ServiceDeps): Services {
     log: deps.log,
     ...timeOpt,
   });
+  const dreaming = createDreaming({
+    appDb: deps.appDb,
+    inbox,
+    memory,
+    llm,
+    budget,
+    pricing,
+    userIds: new Set(config.PROACTIVE_USER_IDS ?? []),
+    log: deps.log,
+    ...timeOpt,
+  });
   const channels = createChannels({
     appDb: deps.appDb,
     inbox,
@@ -362,6 +381,7 @@ export function createServices(deps: ServiceDeps): Services {
     reminders,
     proactive,
     upkeep,
+    dreaming,
     limits,
     appDb: deps.appDb,
     now,

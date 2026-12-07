@@ -60,12 +60,13 @@ describe('the memory trail (ADR 0046)', () => {
     expect(shanghaiDayRange('2026-12-04').from.toISOString()).toBe('2026-12-03T16:00:00.000Z');
   });
 
-  it('keeps the usable upkeep changes, at most five, and only for MEMORY.md and AGENTS.md', () => {
+  it('keeps the usable upkeep changes, at most five, and never for IDENTITY or SOUL; a page needs its name', () => {
     const reply = upkeepReplySchema.parse({
       changes: [
         { add: '下周去成都出差', section: '近况', replace: null, why: '对话里说了，没记' },
         { file: 'identity', add: '名字：坏', section: null, replace: '名字：' },
         { add: null, replace: null },
+        { file: 'person', add: '室友', section: '关系', replace: null },
         ...Array.from({ length: 6 }, (_, i) => ({
           file: 'agents',
           add: `规矩${i}`,
@@ -78,6 +79,7 @@ describe('the memory trail (ADR 0046)', () => {
     expect(c).toHaveLength(5);
     expect(c[0]).toEqual({
       file: 'memory',
+      name: null,
       add: '下周去成都出差',
       section: '近况',
       replace: null,
@@ -85,5 +87,11 @@ describe('the memory trail (ADR 0046)', () => {
     });
     expect(c.map((x) => x.file as string)).not.toContain('identity');
     expect(upkeepChanges(upkeepReplySchema.parse({ note: '没什么' }))).toEqual([]);
+    const page = upkeepChanges(
+      upkeepReplySchema.parse({
+        changes: [{ file: 'person', name: '小王', add: '室友', section: '关系', replace: null }],
+      }),
+    );
+    expect(page[0]?.name).toBe('小王');
   });
 });

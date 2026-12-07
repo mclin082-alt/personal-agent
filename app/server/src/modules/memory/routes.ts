@@ -1,4 +1,14 @@
-import { EDITABLE_MEMORIES, isDay, MEMORY_MAX_CHARS, MEMORY_NAMES, memoryDocInputSchema } from '@pa/domain';
+import {
+  ALIGNMENT_MAX_CHARS,
+  EDITABLE_MEMORIES,
+  isDay,
+  MEMORY_MAX_CHARS,
+  MEMORY_NAMES,
+  memoryDocInputSchema,
+  PAGE_MAX_CHARS,
+  pageInputSchema,
+  parseLayerPath,
+} from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { type Identity, requireUser, scopeOf } from '../identity/index.ts';
@@ -38,6 +48,35 @@ export function registerMemoryRoutes(
     const p = z.object({ day: z.string().refine(isDay) }).safeParse(req.params);
     if (!p.success) return reply.code(404).send({ error: 'not_found' });
     return (await memory.removeLogDay(scopeOf(req), p.data.day))
+      ? reply.code(204).send()
+      : reply.code(404).send({ error: 'not_found' });
+  });
+
+  // ADR 0048: the files of the new layers (bank, people, groups, dreams). Pages and the synthesis
+  // are saved as a whole text; pages, nights and the synthesis can be deleted. Path in `?path=`.
+  app.get('/memory-files', auth, async (req, reply) =>
+    reply.send({ files: await memory.files(scopeOf(req)) }),
+  );
+
+  const pathQuery = z.object({ path: z.string().max(200) });
+  app.put('/memory-files', auth, async (req, reply) => {
+    const q = pathQuery.safeParse(req.query);
+    const where = q.success ? parseLayerPath(q.data.path) : null;
+    if (!where || where.kind === 'dream') return reply.code(404).send({ error: 'not_found' });
+    const b = pageInputSchema.safeParse(req.body);
+    const max = where.kind === 'alignment' ? ALIGNMENT_MAX_CHARS : PAGE_MAX_CHARS;
+    if (!b.success || b.data.body.trim().length > max) return reply.code(400).send({ error: 'invalid_body' });
+    const r = await memory.savePage(scopeOf(req), where.kind, where.name, b.data.body, b.data.version);
+    return r.ok
+      ? reply.send({ file: r.file })
+      : reply.code(409).send({ error: 'memory_changed', file: r.file });
+  });
+
+  app.delete('/memory-files', auth, async (req, reply) => {
+    const q = pathQuery.safeParse(req.query);
+    const where = q.success ? parseLayerPath(q.data.path) : null;
+    if (!where) return reply.code(404).send({ error: 'not_found' });
+    return (await memory.removePage(scopeOf(req), where.kind, where.name))
       ? reply.code(204).send()
       : reply.code(404).send({ error: 'not_found' });
   });

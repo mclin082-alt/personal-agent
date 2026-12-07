@@ -14,6 +14,10 @@ import {
   luckinPreviewReply,
   normalizeGoalPlan,
   rememberReply,
+  SEARCH_MEMORY_FAILED_REPLY,
+  searchAnswerSchema,
+  searchNothingReply,
+  searchResultText,
   shanghaiIso,
   shanghaiWindows,
   TOOL_MEMORIES,
@@ -61,6 +65,7 @@ import type { WebSearch } from '../websearch/index.ts';
 import { DOCUMENT_FAILED_REPLY, type DocumentWriter, documentReply } from './document.ts';
 import { buildModelInput, type ModelInput } from './input.ts';
 import { EXTRACTION_SYSTEM_PROMPT, extractionUserPrompt, parseJsonReply } from './prompt.ts';
+import type { Recall } from './recall.ts';
 import {
   BUDGET_REPLY,
   FAILED_REPLY,
@@ -75,6 +80,8 @@ import {
   itemNumberLine,
   parseToolsReplies,
   type RecentTurn,
+  SEARCH_ANSWER_SYSTEM_PROMPT,
+  searchAnswerUserPrompt,
   type ToolsOutcome,
   toolArgumentKeys,
   toolArgumentShape,
@@ -124,6 +131,8 @@ export interface UnderstandingOptions {
   readonly luckin: Luckin | null;
   /** Memory files; the ones matched to the offered tools are added to the prompt (LK01-E03). */
   readonly memory: Memory | null;
+  /** search_memory (ADR 0048); null means the tool is not offered. */
+  readonly recall?: Recall | null;
   /** null when no model key is configured. */
   readonly llm: LlmClient | null;
   /** Vision model for messages with images or scanned PDF pages. */
@@ -295,14 +304,21 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
   };
 
   /** Typed messages: the model may call a tool (docs/design/agent/tools.md). */
-  const chooseTool = async (scope: UserScope, llm: LlmClient, messageId: string, user: string) => {
+  const chooseTool = async (
+    scope: UserScope,
+    llm: LlmClient,
+    messageId: string,
+    user: string,
+    search = true,
+  ) => {
     const luckin = opts.luckin?.enabledFor(scope) ?? false;
     // ADR 0043: every student has the memory document and remember; the read path stays on the list.
     const remember = Boolean(opts.memory);
     const background = opts.rememberUserIds?.has(scope.userId) ?? false;
     // Memory files are matched to the tools on offer by fixed rules (TOOL_MEMORIES), not by search.
     const memoryNames = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
-    const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames) : '';
+    // The pages of people named in the message or the recent conversation come with it (ADR 0048).
+    const memoryContext = opts.memory ? await opts.memory.contextFor(scope, memoryNames, user) : '';
     const selfContext = opts.memory ? (await opts.memory.self(scope)).context : '';
     const guest = (await opts.isGuest?.(scope)) ?? false;
     const { tools, system } = chatToolsFor({
@@ -310,6 +326,7 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       webSearch: opts.webSearch !== null && !guest,
       documents: Boolean(opts.documents) && !guest,
       remember,
+      search: Boolean(opts.recall) && search,
       background,
       memoryContext,
       selfContext,
@@ -390,7 +407,21 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     type Chosen = ToolsOutcome | { kind: 'extracted'; extraction: Extraction };
     let chosen: Chosen[] | Limited | null;
     const context = await typedContext(scope, messageId, text, at);
-    const picked = await chooseTool(scope, llm, messageId, context.user);
+    let picked = await chooseTool(scope, llm, messageId, context.user);
+    // ADR 0048: a search that finds nothing is no answer. When it was the reply's only call, the
+    // model is asked once more without the tool, told the search came back empty, so a message
+    // that told something new is remembered instead ("增肌目标改一下…").
+    if (opts.recall && Array.isArray(picked) && picked.length === 1 && picked[0]?.kind === 'search_memory') {
+      const found = await opts.recall.search(scope, picked[0].args, messageId);
+      if (found.conversation.length === 0 && found.other.length === 0)
+        picked = await chooseTool(
+          scope,
+          llm,
+          messageId,
+          `${context.user}\n\n(You searched the past conversation and memory for 「${picked[0].args.keywords.join('、')}」 and found nothing. Do not search again: answer this message, or remember what it tells you.)`,
+          false,
+        );
+    }
     if (picked && 'kind' in picked && picked.kind === TASK_ARGS_UNUSABLE.kind) {
       const extraction = await extractTyped(scope, llm, messageId, text, at);
       chosen = extraction && !('limited' in extraction) ? [{ kind: 'extracted', extraction }] : extraction;
@@ -521,12 +552,35 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       case 'remember': {
         // ADR 0043: one line in the memory document, written by the server; the reply says what.
         if (!opts.memory) return 'answer';
-        return answer(
-          rememberReply(
-            await opts.memory.remember(scope, chosen.args, { kind: 'chat', note: text }),
-            chosen.args.file,
-          ),
+        const r = await opts.memory.remember(scope, chosen.args, { kind: 'chat', note: text });
+        return answer(rememberReply(r, r.file));
+      }
+      case 'search_memory': {
+        // ADR 0048: read only, the person's own data. A second call answers from the results,
+        // quoting their words with the day; it never answers from memory alone.
+        if (!opts.recall) return answer(SEARCH_MEMORY_FAILED_REPLY);
+        const found = await opts.recall.search(scope, chosen.args, messageId);
+        if (found.conversation.length === 0 && found.other.length === 0)
+          return answer(searchNothingReply(chosen.args.keywords));
+        const written = await callModel<{ answer: string }>(
+          scope,
+          llm,
+          messageId,
+          {
+            system: SEARCH_ANSWER_SYSTEM_PROMPT,
+            user: searchAnswerUserPrompt({
+              question: text,
+              timeIso: shanghaiIso(at),
+              results: searchResultText(found),
+            }),
+          },
+          (res) => {
+            const parsed = searchAnswerSchema.safeParse(parseJsonReply(res.text));
+            return parsed.success ? parsed.data : null;
+          },
         );
+        if (written && 'limited' in written) return limitedOutcome(scope, messageId, written);
+        return answer(written ? written.answer : SEARCH_MEMORY_FAILED_REPLY);
       }
       case 'propose_goal': {
         // Creates no task: saves the plan as a card the student confirms (ADR 0024).

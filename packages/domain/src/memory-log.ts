@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { EDITABLE_MEMORIES, MEMORY_LINE_MAX_CHARS, MEMORY_PATHS } from './memory.ts';
+import { MEMORY_LINE_MAX_CHARS, MEMORY_PATHS, type MemoryFile, memoryFilePath } from './memory.ts';
+import { isPageKind, pageName } from './memory-pages.ts';
 
 /**
  * The memory trail (ADR 0046): every change to the memory document and the assistant's own
@@ -43,8 +44,11 @@ export const isDay = (s: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 
 const hm = (iso: string) => new Date(Date.parse(iso) + OFFSET_MS).toISOString().slice(11, 16);
-const pathOf = (file: string) =>
-  file in MEMORY_PATHS ? MEMORY_PATHS[file as keyof typeof MEMORY_PATHS] : file;
+const pathOf = (file: string) => {
+  if (file in MEMORY_PATHS) return MEMORY_PATHS[file as keyof typeof MEMORY_PATHS];
+  const [kind] = file.split(':');
+  return kind && isPageKind(kind) ? memoryFilePath(file as MemoryFile) : file;
+};
 
 /** One line of the day file. */
 export function memoryLogLine(e: MemoryLogEntry): string {
@@ -86,12 +90,19 @@ const oneLine = (s: string | null | undefined, max: number) =>
 
 export const upkeepChangeSchema = z
   .object({
-    /** Only the memory document and AGENTS.md: the pass never renames or changes the voice. */
+    /**
+     * MEMORY.md, USER.md, AGENTS.md and the people and group pages (ADR 0048): the pass never
+     * renames the assistant or changes its voice.
+     */
     file: z
-      .enum(EDITABLE_MEMORIES)
+      .enum(['memory', 'user', 'agents', 'person', 'group'])
       .nullish()
-      .transform((f) => f ?? 'memory')
-      .refine((f) => f === 'memory' || f === 'agents'),
+      .transform((f) => f ?? 'memory'),
+    /** The person's or group's name, for a page. */
+    name: z
+      .string()
+      .nullish()
+      .transform((s) => pageName(s)),
     add: z
       .string()
       .nullish()
@@ -109,7 +120,8 @@ export const upkeepChangeSchema = z
       .nullish()
       .transform((s) => oneLine(s, MEMORY_LOG_NOTE_MAX_CHARS)),
   })
-  .refine((c) => c.add !== null || c.replace !== null);
+  .refine((c) => c.add !== null || c.replace !== null)
+  .refine((c) => (c.file !== 'person' && c.file !== 'group') || c.name !== null);
 export type UpkeepChange = z.infer<typeof upkeepChangeSchema>;
 
 export const upkeepReplySchema = z.object({

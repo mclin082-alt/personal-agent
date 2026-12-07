@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  ALWAYS_MEMORIES,
   BLOCK_REASON_TEXT,
   dueLook,
   formatShanghai,
@@ -206,7 +207,7 @@ export function createProactive(o: {
   /** Everything the two calls see: the same state, read once. */
   async function gather(scope: UserScope, trigger: ProactiveTrigger, at: Date): Promise<LookContext> {
     const settings = await inScope(scope, (tx) => repo.getSettings(scope, tx));
-    const memory = await o.memory.contextFor(scope, ['memory']);
+    const memory = await o.memory.contextFor(scope, ALWAYS_MEMORIES);
     const self = (await o.memory.self(scope)).files;
     const items = itemsInView(await o.tasks.list(scope, true), at).map((t) => itemBriefLine(t, at));
     const window = (trigger === 'after_conversation' ? 3 : 24) * HOUR;

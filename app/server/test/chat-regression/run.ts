@@ -16,7 +16,7 @@ export interface TurnResult {
  * student, understood as the worker would, and checked against what the student sees (the
  * replies and their day views, and the calendar). A turn with `tap: 'undo'` presses 「撤销」
  * under the reply to the previous message instead of sending one. The clock starts at the
- * case's time and moves one minute per turn.
+ * case's time and moves one minute per turn, or the turn's `afterMinutes`.
  */
 export async function playCase(
   dbs: TestDatabases,
@@ -51,7 +51,8 @@ export async function playCase(
   const out: TurnResult[] = [];
   let lastStudentMessage: string | null = null;
   try {
-    for (const turn of c.turns) {
+    for (const [i, turn] of c.turns.entries()) {
+      if (i > 0 && turn.afterMinutes) clock = new Date(clock.getTime() + (turn.afterMinutes - 1) * 60_000);
       const before = (await conversation()).length;
       if (turn.tap === 'undo') {
         await app.inject({

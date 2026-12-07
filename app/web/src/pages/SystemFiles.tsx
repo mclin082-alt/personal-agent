@@ -4,6 +4,7 @@ import {
   MEMORY_DEFAULTS,
   MEMORY_MAX_CHARS,
   MEMORY_PATHS,
+  type MemoryFileView,
   type MemoryLogDay,
   type MemoryName,
   type MemoryView,
@@ -15,9 +16,12 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   deleteMemory,
   deleteMemoryLogDay,
+  deleteMemoryPage,
   fetchMemories,
+  fetchMemoryFiles,
   fetchMemoryLog,
   saveMemoryFile,
+  saveMemoryPage,
 } from '../api/memory.ts';
 import { fetchProactive, putProactiveSettings } from '../api/proactive.ts';
 import { loadAssistantName } from '../assistant.ts';
@@ -30,10 +34,13 @@ import { BackIcon, DocIcon, FolderIcon } from '../Icons.tsx';
  * them; MEMORY.md is the memory document (ADR 0043); PROACTIVE_PREFERENCES.md is the free-text
  * line of 主动找你 (ADR 0041), for people on the list; memory/coffee.md once there is a paid order;
  * memory/YYYY-MM-DD.md, the trail of every change that day and where it came from (ADR 0046).
+ * ADR 0048: USER.md (who the person is), memory/people and memory/groups (one page each, with an
+ * index), memory/bank (every line as a claim, read only), dreams/ (the nightly reflections and the
+ * synthesis).
  */
 
-/** `log:2026-12-04` is a day of the trail. */
-type EntryKey = MemoryName | 'proactive' | `log:${string}`;
+/** `log:2026-12-04` is a day of the trail; `file:<path>` a file of the other layers (ADR 0048). */
+type EntryKey = MemoryName | 'proactive' | `log:${string}` | `file:${string}`;
 
 /** A file as listed: where it is, its text (or its default), and how it is saved. */
 interface Entry {
@@ -43,6 +50,8 @@ interface Entry {
   /** null: never saved (a default, or still empty). */
   readonly updatedAt: string | null;
   readonly isDefault: boolean;
+  /** A file of the other layers, with what the person may do with it. */
+  readonly layer?: MemoryFileView;
 }
 
 /** Muse's 「28m」「23h」「Fri」「Nov 20」, in Chinese. */
@@ -64,15 +73,19 @@ export function sizeText(text: string): string {
 }
 
 const PLACEHOLDERS: Partial<Record<MemoryName | 'proactive', string>> = {
-  memory: `例：
+  user: `例：
 ## 关于我
 - 在成都，做产品，周一到周五白天上班
-
+- 每天早上称体重`,
+  memory: `例：
 ## 近况
 - 这周在准备面试（12月3日）
 
 ## 没办完的事
 - 在等对方回复面试时间
+
+## 决定
+- 增肌先只做到 120 斤，因为看着 130 没动力（12月7日）
 
 ## 偏好
 - 晚上 10 点后别打扰`,
@@ -87,6 +100,7 @@ const HINTS: Record<MemoryName | 'proactive', string> = {
   identity: '它叫什么。改「名字：」后面的字，界面上和对话里都会换成新名字。清空保存就回到默认。',
   soul: '它说话的样子和分寸，每次回复都照这个来。你也可以在对话里说「说话别那么正式」，它会自己改一行。清空保存就回到默认。',
   agents: '你纠正过它的做事方式，它会在这里记一条规矩，下次照做。这里可以改、删。',
+  user: '关于你本人：做什么、在哪、日常习惯。助理每次聊天都会读这一份，你说过的会自己记进来；这里可以随时改、删。',
   memory:
     '助理每次聊天都会读这一份。你说过的事它会自己记进来，也会在对话里告诉你；这里可以随时改、删。不要写密码或身份证号。',
   proactive: '它不等你开口来找你时，按这段话来。和「设置 → 权限 → 主动找你」里是同一段。',
@@ -95,6 +109,9 @@ const HINTS: Record<MemoryName | 'proactive', string> = {
 const LOG_HINT =
   '这一天记忆的每一次改动：改了哪份文件、改了什么、为什么（你当时说的话，或后台整理的理由）。只能查看或删除。';
 const isLog = (key: EntryKey): key is `log:${string}` => key.startsWith('log:');
+const isLayer = (key: EntryKey): key is `file:${string}` => key.startsWith('file:');
+/** The synthesis may be longer than a page (ALIGNMENT_MAX_CHARS). */
+const layerMax = (path: string) => (path.startsWith('dreams/') ? 2500 : 1500);
 
 const maxOf = (key: MemoryName | 'proactive') =>
   key === 'proactive' ? PROACTIVE_PREFERENCES_MAX_CHARS : isEditableMemory(key) ? MEMORY_MAX_CHARS[key] : 0;
@@ -108,7 +125,7 @@ function FileEditor({
   entry,
   onSave,
 }: {
-  entry: Entry & { readonly key: MemoryName | 'proactive' };
+  entry: Entry;
   onSave: (text: string) => Promise<'saved' | 'changed'>;
 }) {
   const saved = entry.body;
@@ -116,17 +133,19 @@ function FileEditor({
   const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'changed'>('idle');
   useEffect(() => setText(saved), [saved]);
   const dirty = text.trim() !== saved.trim();
-  const max = maxOf(entry.key);
+  const key = entry.key;
+  const fixed = isLayer(key) || isLog(key) ? null : key;
+  const max = fixed ? maxOf(fixed) : layerMax(entry.path);
   return (
     <div className="sf-editor">
-      <p className="muted small">{HINTS[entry.key]}</p>
+      <p className="muted small">{fixed ? HINTS[fixed] : (entry.layer?.hint ?? '')}</p>
       <textarea
         aria-label={entry.path}
-        name={entry.key}
-        rows={entry.key === 'identity' ? 6 : 20}
+        name={key}
+        rows={key === 'identity' ? 6 : 20}
         maxLength={max}
         value={text}
-        placeholder={PLACEHOLDERS[entry.key]}
+        placeholder={fixed ? PLACEHOLDERS[fixed] : undefined}
         onChange={(e) => {
           setText(e.target.value);
           setState('idle');
@@ -171,16 +190,19 @@ export function SystemFiles() {
   const [files, setFiles] = useState<MemoryView[] | null>(null);
   const [proactive, setProactive] = useState<ProactiveState | null>(null);
   const [trail, setTrail] = useState<MemoryLogDay[]>([]);
+  const [layers, setLayers] = useState<MemoryFileView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
   const [open, setOpen] = useState<Entry['key'] | null>(null);
   const load = useCallback(async () => {
-    const [f, p, t] = await Promise.all([
+    const [f, p, t, l] = await Promise.all([
       fetchMemories().catch(() => null),
       fetchProactive().catch(() => null),
       fetchMemoryLog().catch(() => []),
+      fetchMemoryFiles().catch(() => []),
     ]);
     setTrail(t);
+    setLayers(l);
     if (f) {
       setFiles(f);
       setError(null);
@@ -206,7 +228,9 @@ export function SystemFiles() {
   };
   // Every file the assistant reads is listed, even before anything is written.
   const shown: Entry[] = [
-    ...(['agents', 'identity', 'memory', 'soul', 'coffee'] as const).flatMap((n) => fileEntry(n) ?? []),
+    ...(['agents', 'identity', 'memory', 'soul', 'user', 'coffee'] as const).flatMap(
+      (n) => fileEntry(n) ?? [],
+    ),
     ...(proactive?.enabled
       ? [
           {
@@ -225,10 +249,24 @@ export function SystemFiles() {
       updatedAt: d.entries.at(-1)?.at ?? null,
       isDefault: false,
     })),
+    ...layers.map((l) => ({
+      path: l.path,
+      key: `file:${l.path}` as const,
+      body: l.body,
+      updatedAt: l.updatedAt,
+      isDefault: false,
+      layer: l,
+    })),
   ];
 
   const save = async (entry: Entry, text: string): Promise<'saved' | 'changed'> => {
     if (isLog(entry.key)) throw new Error('read only');
+    if (entry.layer) {
+      if (!entry.layer.editable) throw new Error('read only');
+      const r = await saveMemoryPage(entry.path, text, entry.updatedAt);
+      await load();
+      return r;
+    }
     if (entry.key === 'proactive') {
       if (!proactive) throw new Error('proactive');
       setProactive(await putProactiveSettings({ ...proactive.settings, preferences: text.trim() }));
@@ -262,7 +300,44 @@ export function SystemFiles() {
                   : '还是空的'}
           </span>
         </div>
-        {entry.key === 'coffee' || isLog(entry.key) ? (
+        {entry.layer?.editable ? (
+          <>
+            <FileEditor entry={entry} onSave={(text) => save(entry, text)} />
+            {entry.layer.deletable && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={async () => {
+                  if (!window.confirm(`删除「${entry.path}」？`)) return;
+                  await deleteMemoryPage(entry.path).catch(() => setError('删除失败，请稍后再试。'));
+                  setOpen(null);
+                  await load();
+                }}
+              >
+                删除这一页
+              </button>
+            )}
+          </>
+        ) : entry.layer ? (
+          <div className="sf-editor">
+            <p className="muted small">{entry.layer.hint}</p>
+            <pre className="sf-read">{entry.body}</pre>
+            {entry.layer.deletable && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={async () => {
+                  if (!window.confirm(`删除「${entry.path}」？`)) return;
+                  await deleteMemoryPage(entry.path).catch(() => setError('删除失败，请稍后再试。'));
+                  setOpen(null);
+                  await load();
+                }}
+              >
+                删除
+              </button>
+            )}
+          </div>
+        ) : entry.key === 'coffee' || isLog(entry.key) ? (
           <div className="sf-editor">
             <p className="muted small">{isLog(entry.key) ? LOG_HINT : HINTS.coffee}</p>
             <pre className="sf-read">{entry.body}</pre>
@@ -289,7 +364,7 @@ export function SystemFiles() {
             </button>
           </div>
         ) : (
-          <FileEditor entry={{ ...entry, key: entry.key }} onSave={(text) => save(entry, text)} />
+          <FileEditor entry={entry} onSave={(text) => save(entry, text)} />
         )}
         {error && <p className="error small">{error}</p>}
       </div>
@@ -321,7 +396,12 @@ export function SystemFiles() {
       <h1 className="m-title">
         {folder ? (
           <>
-            <button type="button" className="icon-btn" aria-label="返回上一层" onClick={() => setFolder('')}>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="返回上一层"
+              onClick={() => setFolder(folder.split('/').slice(0, -1).join('/'))}
+            >
               <BackIcon />
             </button>
             {folder}

@@ -40,6 +40,10 @@ export interface Turn {
   readonly say: string;
   /** What an ideal model answers, for the scripted run; absent for a tap. */
   readonly scripted?: Step;
+  /** Further calls of the same turn, for the scripted run (search_memory, then its answer). */
+  readonly scriptedMore?: readonly Step[];
+  /** Minutes since the previous turn; one when absent. */
+  readonly afterMinutes?: number;
   /** A tap instead of a message: 「撤销」 under the reply to the previous message. */
   readonly tap?: 'undo';
   /** Problems with what the student sees after this turn; empty = fine. */
@@ -383,6 +387,33 @@ export const CASES: readonly RegressionCase[] = [
           const meeting = find(s, /组会/);
           if (first?.changedLater.length !== 1 || first.changedLater[0] !== meeting?.id)
             p.push('the earlier reply does not strike through exactly the changed item');
+          return p;
+        },
+      },
+    ],
+  },
+  {
+    name: 'asked for their own words days later: it searches the conversation and quotes it with the day',
+    source:
+      "Muse's note, section 7.4 (2026-12-07): Muse answered 「visible progress」 from its paraphrase instead of the original conversation; ADR 0048",
+    at: '2026-12-04T21:00:00+08:00',
+    turns: [
+      {
+        say: '增肌的检查节奏就这样定：一个月一次大检查，一周一次小检查',
+        scripted: '好的，按这个节奏来。',
+      },
+      {
+        say: '我当时检查节奏原话是怎么说的？',
+        afterMinutes: 3 * 24 * 60,
+        scripted: toolCall('search_memory', { keywords: ['大检查', '小检查'], after: null, before: null }),
+        scriptedMore: [
+          { answer: '12月4日你说：「增肌的检查节奏就这样定：一个月一次大检查，一周一次小检查」' },
+        ],
+        check: (s) => {
+          const p: string[] = [];
+          if (!s.lastReply.includes('一个月一次大检查')) p.push(`the words are not quoted: ${s.lastReply}`);
+          if (!/12\s*月\s*4\s*日|12-04|12\/4/.test(s.lastReply))
+            p.push(`the day is not given: ${s.lastReply}`);
           return p;
         },
       },

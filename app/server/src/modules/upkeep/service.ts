@@ -1,7 +1,11 @@
 import {
   formatShanghai,
+  INDEX_LINES_IN_PROMPT,
   type MessageView,
   memoryLogLine,
+  pageIndexBody,
+  pagePath,
+  pagesNamedIn,
   shanghaiDate,
   shanghaiIso,
   upkeepChanges,
@@ -68,7 +72,7 @@ const turnLine = (m: MessageView) =>
 export function createUpkeep(o: {
   readonly appDb: AppDb;
   readonly inbox: Pick<Inbox, 'conversation'>;
-  readonly memory: Pick<Memory, 'list' | 'log' | 'lastUpkeep' | 'upkeepDone' | 'remember'>;
+  readonly memory: Pick<Memory, 'list' | 'log' | 'lastUpkeep' | 'upkeepDone' | 'remember' | 'pages'>;
   readonly llm: LlmClient | null;
   readonly budget: BudgetGuard;
   readonly pricing: ModelPricing;
@@ -142,12 +146,21 @@ export function createUpkeep(o: {
     const files = await o.memory.list(scope);
     const body = (name: string) => files.find((f) => f.name === name)?.body ?? '';
     const today = (await o.memory.log(scope, 1)).find((d) => d.day === shanghaiDate(at));
+    const conversation = turns.slice(-TURNS).map(turnLine);
+    const pages = await o.memory.pages(scope);
+    const named = pagesNamedIn(pages, conversation.join('\n'));
     const user = upkeepUserText({
       nowIso: shanghaiIso(at),
+      user: body('user'),
       memory: body('memory'),
+      pages: [
+        pageIndexBody('person', pages, INDEX_LINES_IN_PROMPT),
+        pageIndexBody('group', pages, INDEX_LINES_IN_PROMPT),
+        ...named.map((p) => `### ${pagePath(p.kind, p.name)}\n${p.body}`),
+      ].join('\n\n'),
       agents: body('agents'),
       trail: (today?.entries ?? []).map(memoryLogLine),
-      conversation: turns.slice(-TURNS).map(turnLine),
+      conversation,
     });
     const reply = await call(scope, o.llm, user);
     if (!reply) return done({ kind: 'skipped', reason: 'unusable' }, '这次没整理出结果。');
@@ -156,7 +169,7 @@ export function createUpkeep(o: {
     for (const c of upkeepChanges(reply)) {
       const r = await o.memory.remember(
         scope,
-        { file: c.file, add: c.add, section: c.section, replace: c.replace },
+        { file: c.file, name: c.name, add: c.add, section: c.section, replace: c.replace },
         { kind: 'upkeep', note: c.why },
       );
       if (r.kind === 'added' || r.kind === 'replaced' || r.kind === 'removed') changed++;

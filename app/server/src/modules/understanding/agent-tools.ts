@@ -4,6 +4,8 @@ import {
   goalProposalReply,
   luckinPreviewReply,
   normalizeGoalPlan,
+  rememberReply,
+  searchResultText,
   shanghaiIso,
   shanghaiWindows,
   TOOL_MEMORIES,
@@ -24,6 +26,7 @@ import type { Tasks } from '../tasks/index.ts';
 import type { Weather } from '../weather/index.ts';
 import type { WebSearch } from '../websearch/index.ts';
 import { DOCUMENT_FAILED_REPLY, type DocumentWriter, documentReply, mergeSources } from './document.ts';
+import type { Recall } from './recall.ts';
 import { AGENT_STOPPED_REPLY, BUDGET_REPLY, FAILED_REPLY, limitReply } from './replies.ts';
 import {
   BACKGROUND_RULES,
@@ -31,6 +34,10 @@ import {
   LUCKIN_TOOL,
   MEMORY_USE_RULES,
   parseToolsReply,
+  REMEMBER_PROMPT_ADDITION,
+  REMEMBER_TOOL,
+  SEARCH_MEMORY_RULES,
+  SEARCH_MEMORY_TOOL,
   type ToolsOutcome,
   WEB_SEARCH_TOOL,
   WRITE_DOCUMENT_TOOL,
@@ -81,6 +88,12 @@ const AGENT_BACKGROUND_ADDITION = `
 Background for this student (an exception to the rule that facts about tasks come only from tool results: the items given with the message are such facts):
 ${BACKGROUND_RULES}`;
 
+const AGENT_MEMORY_ADDITION = `
+
+Memory tools:
+${REMEMBER_PROMPT_ADDITION.replace(/^\s*Memory:\n/, '')}
+${SEARCH_MEMORY_RULES} search_memory returns the results to you: answer from them, quoting the student's words exactly in 「」 with the day; a memory line, page or review is your own summary, say so.`;
+
 const AGENT_LUCKIN_ADDITION = `
 
 Extra tool for this student:
@@ -102,6 +115,8 @@ export interface ChatAgentHostOptions {
   readonly limits: UsageLimits;
   /** Read path v1: students who get their open items as background. */
   readonly backgroundUserIds?: ReadonlySet<string>;
+  /** search_memory (ADR 0048); null means it is not offered. */
+  readonly recall?: Recall | null;
   readonly log: Pick<Logger, 'info' | 'warn' | 'error'>;
 }
 
@@ -141,7 +156,14 @@ function searchResultsText(results: readonly WebSearchResult[]): string {
 
 export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
   const definition = (name: string) => {
-    const d = [...CHAT_TOOLS, WEB_SEARCH_TOOL, LUCKIN_TOOL, WRITE_DOCUMENT_TOOL].find((t) => t.name === name);
+    const d = [
+      ...CHAT_TOOLS,
+      WEB_SEARCH_TOOL,
+      LUCKIN_TOOL,
+      WRITE_DOCUMENT_TOOL,
+      REMEMBER_TOOL,
+      SEARCH_MEMORY_TOOL,
+    ].find((t) => t.name === name);
     if (!d) throw new Error(`no tool definition: ${name}`);
     return d;
   };
@@ -171,6 +193,35 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
       return error(w.error === 'city_unknown' ? 'City not found.' : 'Weather is not available right now.');
     },
   };
+
+  // ADR 0043, ADR 0048: one line of memory, said to the student as soon as it is saved.
+  const remember = (memory: Memory): AgentTool => ({
+    definition: definition('remember'),
+    risk: 'propose',
+    async run(ctx, raw) {
+      const p = parsed('remember', raw);
+      if (!p) return error(BAD_ARGS);
+      const words = ctx.messageId ? ((await o.inbox.get(ctx.scope, ctx.messageId))?.text ?? null) : null;
+      const r = await memory.remember(ctx.scope, p.args, { kind: 'chat', note: words });
+      const line = rememberReply(r, r.file);
+      const done = r.kind === 'added' || r.kind === 'replaced' || r.kind === 'removed';
+      if (done) await o.inbox.reply(ctx.scope, line, null);
+      return done ? ok(`Saved; the student was told: ${line}`) : error(line);
+    },
+  });
+
+  const searchMemory = (recall: Recall): AgentTool => ({
+    definition: definition('search_memory'),
+    risk: 'read',
+    async run(ctx, raw) {
+      const p = parsed('search_memory', raw);
+      if (!p) return error(BAD_ARGS);
+      const found = await recall.search(ctx.scope, p.args, ctx.messageId);
+      if (found.conversation.length === 0 && found.other.length === 0)
+        return ok('Nothing found in the past conversation or memory. Say so plainly; do not guess.');
+      return ok(searchResultText(found));
+    },
+  });
 
   const webSearch = (search: WebSearch): AgentTool => ({
     definition: definition('web_search'),
@@ -286,7 +337,7 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
   });
 
   return {
-    async toolset(scope: UserScope) {
+    async toolset(scope: UserScope, input = '') {
       const tools = [writeItems, proposeGoal, findMyTasks, getWeather];
       let system = AGENT_SYSTEM_PROMPT;
       if (o.webSearch) {
@@ -302,13 +353,18 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
         tools.push(orderLuckin(luckin));
         system += AGENT_LUCKIN_ADDITION;
       }
+      if (o.memory) {
+        tools.push(remember(o.memory));
+        if (o.recall) tools.push(searchMemory(o.recall));
+        system += AGENT_MEMORY_ADDITION;
+      }
       // Read path v1: the background rules may name items from the message's background.
       const background = o.backgroundUserIds?.has(scope.userId) ?? false;
       if (background) system += AGENT_BACKGROUND_ADDITION;
       // Memory files are matched to the tools on offer by fixed rules, as in the one-call chat.
       if (o.memory) {
         const names = [...ALWAYS_MEMORIES, ...(luckin ? (TOOL_MEMORIES.order_luckin ?? []) : [])];
-        const context = await o.memory.contextFor(scope, names);
+        const context = await o.memory.contextFor(scope, names, input);
         if (context) system += MEMORY_USE_RULES + context;
         // ADR 0045: its own files (name, voice, lessons), after every rule.
         system += (await o.memory.self(scope)).context;

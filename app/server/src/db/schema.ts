@@ -465,6 +465,63 @@ export const memoryLog = pgTable(
 );
 
 /**
+ * ADR 0048: pages of the identity and synthesis layers. `person` and `group`: one page per person
+ * or group in the user's life (memory/people/<name>.md); `dream`: the night's reflection, name =
+ * the day (dreams/YYYY-MM-DD.md); `alignment`: the synthesis of who they are and how to act for
+ * them (dreams/alignment/ALIGNMENT_SYNTHESIS.md), name = 'ALIGNMENT_SYNTHESIS'.
+ */
+export const memoryPages = pgTable(
+  'memory_pages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['person', 'group', 'dream', 'alignment'] }).notNull(),
+    name: text('name').notNull(),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('memory_pages_user_kind_name_idx').on(t.userId, t.kind, t.name)],
+);
+
+/**
+ * ADR 0048: the index layer. One claim per memory line, kept by the server in the same
+ * transaction as the change (the model never writes it): where it is, what kind, how sure, the
+ * person's words, when first and last seen, and what superseded it.
+ */
+export const memoryClaims = pgTable(
+  'memory_claims',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** memory, user, agents, person, group or dream. */
+    file: text('file').notNull(),
+    /** The page's name for person, group and dream; null otherwise. */
+    page: text('page'),
+    section: text('section'),
+    text: text('text').notNull(),
+    kind: text('kind', { enum: ['world', 'experience', 'opinions', 'reflections'] }).notNull(),
+    confidence: text('confidence', { enum: ['high', 'medium', 'low'] }).notNull(),
+    source: text('source', { enum: ['chat', 'you', 'upkeep', 'dream'] }).notNull(),
+    /** The person's words (chat) or the reason (upkeep, dream); at most 120 characters. */
+    quote: text('quote'),
+    status: text('status', { enum: ['active', 'superseded', 'removed'] }).notNull(),
+    supersededBy: uuid('superseded_by'),
+    times: integer('times').notNull().default(1),
+    firstAt: timestamp('first_at', { withTimezone: true }).notNull().defaultNow(),
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('memory_claims_user_status_idx').on(t.userId, t.status, t.lastAt),
+    index('memory_claims_user_file_idx').on(t.userId, t.file, t.page),
+  ],
+);
+
+/**
  * Agent runs (ADR 0028). A run is the unit of agent work: one trigger, many steps. Its state is
  * these rows, not a process, so a worker can die and another can continue.
  */

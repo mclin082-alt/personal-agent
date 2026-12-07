@@ -19,7 +19,8 @@
     "model:check": "tsx --env-file-if-exists=../../.env eval/check-model.ts",
     "eval": "tsx --env-file-if-exists=../../.env eval/run-eval.ts",
     "replay:proactive": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 vitest run test/proactive-real.test.ts --silent=false --reporter=verbose",
-    "replay:background": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 vitest run test/background-real.test.ts --silent=false --reporter=verbose"
+    "replay:background": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 vitest run test/background-real.test.ts --silent=false --reporter=verbose",
+    "replay:memory": "NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1 vitest run test/memory-layers-real.test.ts --silent=false --reporter=verbose"
   },
   "dependencies": {
     "@fastify/cookie": "11.1.3",

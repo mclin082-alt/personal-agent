@@ -1,8 +1,10 @@
 import {
   type EditableMemory,
+  type MemoryFileView,
   type MemoryLogDay,
   type MemoryName,
   type MemoryView,
+  memoryFilesResponseSchema,
   memoryListResponseSchema,
   memoryLogResponseSchema,
 } from '@pa/domain';
@@ -50,4 +52,36 @@ export async function fetchMemoryLog(): Promise<MemoryLogDay[]> {
 export async function deleteMemoryLogDay(day: string): Promise<void> {
   const res = await fetch(`/api/memory-log/${day}`, { method: 'DELETE', credentials: 'same-origin' });
   if (!res.ok && res.status !== 404) throw new Error('memory-log');
+}
+
+/** ADR 0048: the files of the other layers (bank, people, groups, dreams). */
+export async function fetchMemoryFiles(): Promise<MemoryFileView[]> {
+  const res = await fetch('/api/memory-files', { credentials: 'same-origin' });
+  if (!res.ok) throw new Error('memory-files');
+  return memoryFilesResponseSchema.parse(await res.json()).files;
+}
+
+/** A page or the synthesis, saved as a whole text. 'changed': it changed since it was loaded. */
+export async function saveMemoryPage(
+  path: string,
+  body: string,
+  version: string | null,
+): Promise<'saved' | 'changed'> {
+  const res = await fetch(`/api/memory-files?path=${encodeURIComponent(path)}`, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body, version }),
+  });
+  if (res.status === 409) return 'changed';
+  if (!res.ok) throw new Error('memory-files');
+  return 'saved';
+}
+
+export async function deleteMemoryPage(path: string): Promise<void> {
+  const res = await fetch(`/api/memory-files?path=${encodeURIComponent(path)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+  });
+  if (!res.ok && res.status !== 404) throw new Error('memory-files');
 }

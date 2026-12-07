@@ -1,10 +1,15 @@
 import { createHash } from 'node:crypto';
 import {
   type AttachmentView,
+  type ConversationHit,
+  type ConversationTurn,
   type ItemReport,
   itemReportSchema,
+  keywordScore,
   type MessageView,
   normalizeMessageText,
+  rankHits,
+  snippet,
 } from '@pa/domain';
 import { type AppDb, withUserScope } from '../../platform/db.ts';
 import type { JobSender } from '../../platform/jobs.ts';
@@ -84,6 +89,18 @@ export interface Inbox {
   messageAttachments(scope: UserScope, messageId: string): Promise<StoredAttachment[]>;
   reprocess(scope: UserScope, messageId: string): Promise<boolean>;
   conversation(scope: UserScope, limit?: number): Promise<MessageView[]>;
+  /**
+   * ADR 0048: the person's own messages holding the keywords (search_memory), best first, each
+   * with the turn before and after it. Proactive messages are left out.
+   */
+  search(
+    scope: UserScope,
+    keywords: readonly string[],
+    range: { readonly from: Date | null; readonly to: Date | null },
+    limit: number,
+    /** The message being answered, which is not its own source. */
+    excludeId?: string | null,
+  ): Promise<ConversationHit[]>;
   // For understanding:
   get(scope: UserScope, messageId: string): Promise<repo.MessageRow | null>;
   claim(scope: UserScope, messageId: string): Promise<boolean>;
@@ -231,6 +248,35 @@ export function createInbox(opts: {
 
     async conversation(scope, limit = 100) {
       return views(scope, await withUserScope(db, scope, (tx) => repo.latestMessages(scope, tx, limit)));
+    },
+
+    async search(scope, keywords, range, limit, excludeId = null) {
+      return withUserScope(db, scope, async (tx) => {
+        const turn = (m: repo.MessageRow): ConversationTurn => ({
+          at: m.createdAt.toISOString(),
+          from: m.direction === 'in' ? 'student' : 'assistant',
+          text: snippet(m.text, keywords),
+        });
+        const found = rankHits(
+          (await repo.searchMessages(scope, tx, keywords, range, 200, excludeId)).map((m) => ({
+            m,
+            at: m.createdAt.toISOString(),
+            score: keywordScore(m.text, keywords),
+          })),
+        ).slice(0, limit);
+        const out: ConversationHit[] = [];
+        for (const { m, score } of found) {
+          const before = await repo.neighbour(scope, tx, m.seq, 'before');
+          const after = await repo.neighbour(scope, tx, m.seq, 'after');
+          out.push({
+            hit: turn(m),
+            before: before?.text ? turn(before) : null,
+            after: after?.text ? turn(after) : null,
+            score,
+          });
+        }
+        return out;
+      });
     },
 
     listAttachments: (scope, limit = 200) =>

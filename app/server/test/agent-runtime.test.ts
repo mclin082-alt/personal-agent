@@ -169,6 +169,8 @@ describe('agent runtime', () => {
         'get_weather',
         'web_search',
         'write_document',
+        'remember',
+        'search_memory',
       ]),
     );
 

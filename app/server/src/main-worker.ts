@@ -1,6 +1,6 @@
 import { registerAgentJobs } from './modules/agent/index.ts';
 import { registerChannelJobs, startChannelManager } from './modules/channels/index.ts';
-
+import { registerDreamingJobs } from './modules/dreaming/index.ts';
 import { registerProactiveJobs } from './modules/proactive/index.ts';
 import { registerReminderJobs } from './modules/reminders/index.ts';
 import { registerGuestPurgeJob, registerSystemJobs } from './modules/system/index.ts';
@@ -43,6 +43,8 @@ await registerProactiveJobs(jobs, services.proactive);
 if (!config.PROACTIVE_USER_IDS.length) log.info('PROACTIVE_USER_IDS empty: the proactive loop is off');
 // Memory upkeep (ADR 0046): every 10 minutes, the same list.
 await registerUpkeepJobs(jobs, services.upkeep);
+// Dreaming (ADR 0048): nightly at 03:40 Asia/Shanghai, the same list.
+await registerDreamingJobs(jobs, services.dreaming);
 const channelManager = config.CHANNEL_CREDENTIAL_KEY
   ? startChannelManager({ channels: services.channels, systemRepo: services.channelsSystemRepo, log })
   : null;

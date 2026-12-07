@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPageKind, PAGE_KINDS, PAGE_MAX_CHARS, type PageKind, pageName, pagePath } from './memory-pages.ts';
 
 /**
  * Memory (ADR 0043, ADR 0045). Files per user:
@@ -12,19 +13,20 @@ import { z } from 'zod';
  * `order_luckin` is offered. The person sees and edits them in 资料库 → 系统文件.
  */
 
-export const MEMORY_NAMES = ['coffee', 'memory', 'identity', 'soul', 'agents'] as const;
+export const MEMORY_NAMES = ['coffee', 'memory', 'user', 'identity', 'soul', 'agents'] as const;
 export type MemoryName = (typeof MEMORY_NAMES)[number];
 
 export const MEMORY_TITLES: Record<MemoryName, string> = {
   coffee: '咖啡',
   memory: '我的记忆',
+  user: '关于你',
   identity: '名字',
   soul: '说话方式',
   agents: '做事规矩',
 };
 
 /** Files the person saves as a whole text and the model edits one line at a time. */
-export const EDITABLE_MEMORIES = ['memory', 'identity', 'soul', 'agents'] as const;
+export const EDITABLE_MEMORIES = ['memory', 'user', 'identity', 'soul', 'agents'] as const;
 export type EditableMemory = (typeof EDITABLE_MEMORIES)[number];
 export const isEditableMemory = (n: string): n is EditableMemory =>
   (EDITABLE_MEMORIES as readonly string[]).includes(n);
@@ -33,8 +35,12 @@ export const isEditableMemory = (n: string): n is EditableMemory =>
 export const SELF_FILES = ['identity', 'soul', 'agents'] as const;
 export type SelfFile = (typeof SELF_FILES)[number];
 
-/** Files given to the model with every chat message, whatever tools are on offer. */
-export const ALWAYS_MEMORIES: readonly MemoryName[] = ['memory'];
+/**
+ * Files given to the model with every chat message, whatever tools are on offer: USER.md (who the
+ * person is, ADR 0048) and the memory document. With them go the people and groups indexes, the
+ * pages of those named, and the synthesis (memory-layers.ts).
+ */
+export const ALWAYS_MEMORIES: readonly MemoryName[] = ['user', 'memory'];
 
 /** Which extra memory files a chat tool needs as context. Fixed rules, no search. */
 export const TOOL_MEMORIES: Readonly<Record<string, readonly MemoryName[]>> = {
@@ -57,6 +63,7 @@ export const MEMORY_DOC_MAX_CHARS = 6000;
 /** Each editable file goes into every prompt, so each has a hard size (ADR 0045). */
 export const MEMORY_MAX_CHARS: Record<EditableMemory, number> = {
   memory: MEMORY_DOC_MAX_CHARS,
+  user: 2000,
   identity: 300,
   soul: 2000,
   agents: 3000,
@@ -64,6 +71,7 @@ export const MEMORY_MAX_CHARS: Record<EditableMemory, number> = {
 /** Lines the model writes carry their day, except in IDENTITY and SOUL, which are not events. */
 export const DATED_MEMORIES: Readonly<Record<EditableMemory, boolean>> = {
   memory: true,
+  user: true,
   identity: false,
   soul: false,
   agents: true,
@@ -115,11 +123,24 @@ const oneLine = (s: string | null | undefined, max: number) =>
 
 export const rememberArgsSchema = z
   .object({
-    /** Which file (ADR 0045); the memory document when not given. */
+    /**
+     * Which file (ADR 0045, ADR 0048); the memory document when not given. `person` and `group`
+     * are pages, one per person or group, named by `name`.
+     */
     file: z
-      .enum(EDITABLE_MEMORIES)
+      .enum([...EDITABLE_MEMORIES, ...PAGE_KINDS])
       .nullish()
       .transform((f) => f ?? 'memory'),
+    /** The person's or group's name, for file person or group. */
+    name: z
+      .string()
+      .nullish()
+      .transform((s) => pageName(s)),
+    /** The line is the assistant's inference, not what the person said (ADR 0048). */
+    inferred: z
+      .boolean()
+      .nullish()
+      .transform((b) => b === true),
     /** The new line; null to only remove `replace`. */
     add: z
       .string()
@@ -136,7 +157,8 @@ export const rememberArgsSchema = z
       .nullish()
       .transform((s) => oneLine(s, 200)),
   })
-  .refine((a) => a.add !== null || a.replace !== null, { message: 'add or replace is required' });
+  .refine((a) => a.add !== null || a.replace !== null, { message: 'add or replace is required' })
+  .refine((a) => !isPageKind(a.file) || a.name !== null, { message: 'name is required for a page' });
 export type RememberArgs = z.infer<typeof rememberArgsSchema>;
 
 export type RememberOutcome =
@@ -234,6 +256,7 @@ export function applyRemember(
 /** Each file as the person sees it in System files. */
 export const MEMORY_PATHS: Record<MemoryName, string> = {
   memory: 'MEMORY.md',
+  user: 'USER.md',
   identity: 'IDENTITY.md',
   soul: 'SOUL.md',
   agents: 'AGENTS.md',
@@ -241,8 +264,8 @@ export const MEMORY_PATHS: Record<MemoryName, string> = {
 };
 
 /** The reply line under the answer, so a save is never silent. */
-export function rememberReply(o: RememberOutcome, file: EditableMemory = 'memory'): string {
-  const where = file === 'memory' ? '记忆' : MEMORY_PATHS[file];
+export function rememberReply(o: RememberOutcome, file: MemoryFile = 'memory'): string {
+  const where = file === 'memory' ? '记忆' : memoryFilePath(file);
   const inFile = file === 'memory' ? '记忆' : `${where} `;
   if (file === 'identity' && (o.kind === 'added' || o.kind === 'replaced')) {
     const name = assistantName(`- ${o.line}`);
@@ -262,7 +285,7 @@ export function rememberReply(o: RememberOutcome, file: EditableMemory = 'memory
     case 'ambiguous':
       return `${inFile}里有几条都像「${o.target}」，没有改动。`;
     case 'full':
-      return `${inFile}满了（${MEMORY_MAX_CHARS[file]} 字），这条没记上：先在「资料库 → 系统文件 → ${MEMORY_PATHS[file]}」里删掉一些。`;
+      return `${inFile}满了（${maxCharsOf(file)} 字），这条没记上：先在「资料库 → 系统文件 → ${memoryFilePath(file)}」里删掉一些。`;
   }
 }
 
@@ -324,3 +347,20 @@ export function coffeeMemoryBody(memory: CoffeeMemory): string {
     ...others.map((d) => `- 也点过：${line(d)}`),
   ].join('\n');
 }
+
+// --- files a line can go to (ADR 0048) ----------------------------------------------------------
+
+/** A file `remember` writes: an editable file, or a person's or group's page. */
+export type MemoryFile = EditableMemory | `${PageKind}:${string}`;
+
+export function memoryFilePath(f: MemoryFile): string {
+  const i = f.indexOf(':');
+  return i < 0 ? MEMORY_PATHS[f as EditableMemory] : pagePath(f.slice(0, i) as PageKind, f.slice(i + 1));
+}
+
+export function maxCharsOf(f: MemoryFile): number {
+  return f.includes(':') ? PAGE_MAX_CHARS : MEMORY_MAX_CHARS[f as EditableMemory];
+}
+
+/** The plain fact of a line (no list mark, no date): how claims name a line. */
+export const memoryFactOf = factOf;

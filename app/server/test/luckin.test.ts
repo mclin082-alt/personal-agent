@@ -136,6 +136,7 @@ describe('luckin ordering', () => {
       'write_document',
       'order_luckin',
       'remember',
+      'search_memory',
     ]);
     expect(names).toContainEqual([
       'write_items',
@@ -144,6 +145,7 @@ describe('luckin ordering', () => {
       'get_weather',
       'write_document',
       'remember',
+      'search_memory',
     ]);
   });
 

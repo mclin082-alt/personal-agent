@@ -109,13 +109,33 @@ describe('the memory document (ADR 0043)', () => {
   it('validates the arguments: something to add or to replace', () => {
     expect(rememberArgsSchema.safeParse({ add: null, section: '近况', replace: null }).success).toBe(false);
     const p = rememberArgsSchema.parse({ add: '  这周  感冒 ', section: '## 近况', replace: '' });
-    expect(p).toEqual({ file: 'memory', add: '这周 感冒', section: '近况', replace: null });
+    expect(p).toEqual({
+      file: 'memory',
+      name: null,
+      inferred: false,
+      add: '这周 感冒',
+      section: '近况',
+      replace: null,
+    });
     expect(rememberArgsSchema.parse({ file: 'agents', add: 'x', section: null, replace: null }).file).toBe(
       'agents',
     );
     expect(
       rememberArgsSchema.safeParse({ file: 'coffee', add: 'x', section: null, replace: null }).success,
     ).toBe(false);
+    // ADR 0048: a page needs its name; the name is cleaned of path characters.
+    expect(
+      rememberArgsSchema.safeParse({ file: 'person', add: 'x', section: '关系', replace: null }).success,
+    ).toBe(false);
+    const page = rememberArgsSchema.parse({
+      file: 'person',
+      name: ' 小/王 ',
+      add: '室友',
+      section: '关系',
+      replace: null,
+      inferred: true,
+    });
+    expect([page.file, page.name, page.inferred]).toEqual(['person', '小王', true]);
   });
 });
 
