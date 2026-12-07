@@ -1,4 +1,5 @@
 import {
+  currentLines,
   dreamReplySchema,
   formatShanghai,
   INDEX_LINES_IN_PROMPT,
@@ -124,7 +125,8 @@ export function createDreaming(o: {
     // The working day runs 04:00 to 04:00, so a pass at 03:40 reviews the day that is ending.
     const day = shanghaiDate(new Date(at.getTime() - 4 * HOUR));
     const files = await o.memory.list(scope);
-    const body = (name: string) => files.find((f) => f.name === name)?.body ?? '';
+    const body = (name: string) =>
+      currentLines(files.find((f) => f.name === name)?.body ?? '', shanghaiDate(at));
     const pages = await o.memory.pages(scope);
     const user = dreamingUserText({
       day,

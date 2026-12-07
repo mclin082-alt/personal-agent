@@ -20,6 +20,7 @@ import {
   fetchMemories,
   fetchMemoryFiles,
   fetchMemoryLog,
+  type SaveResult,
   saveMemoryFile,
   saveMemoryPage,
 } from '../api/memory.ts';
@@ -121,16 +122,10 @@ const maxOf = (key: MemoryName | 'proactive') =>
  * changes one line at a time and says so in the chat; here the person sees and edits all of it.
  * A save made after the assistant changed it is refused, and the newer text is shown.
  */
-function FileEditor({
-  entry,
-  onSave,
-}: {
-  entry: Entry;
-  onSave: (text: string) => Promise<'saved' | 'changed'>;
-}) {
+function FileEditor({ entry, onSave }: { entry: Entry; onSave: (text: string) => Promise<SaveResult> }) {
   const saved = entry.body;
   const [text, setText] = useState(saved);
-  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error' | 'changed'>('idle');
+  const [state, setState] = useState<'idle' | 'saving' | 'error' | SaveResult>('idle');
   useEffect(() => setText(saved), [saved]);
   const dirty = text.trim() !== saved.trim();
   const key = entry.key;
@@ -159,7 +154,9 @@ function FileEditor({
               ? '保存失败，请稍后再试。'
               : state === 'changed'
                 ? '助理刚改过这份文件，已换成最新的；你的改动没有保存，请再改一次。'
-                : `${text.length} / ${max}`}
+                : state === 'sensitive'
+                  ? '没有保存：里面像是有密码、验证码、卡号或证件号。这类不记，可以写它存在哪。'
+                  : `${text.length} / ${max}`}
         </span>
         <button
           type="button"
@@ -259,7 +256,7 @@ export function SystemFiles() {
     })),
   ];
 
-  const save = async (entry: Entry, text: string): Promise<'saved' | 'changed'> => {
+  const save = async (entry: Entry, text: string): Promise<SaveResult> => {
     if (isLog(entry.key)) throw new Error('read only');
     if (entry.layer) {
       if (!entry.layer.editable) throw new Error('read only');

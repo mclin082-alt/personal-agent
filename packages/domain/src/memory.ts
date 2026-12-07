@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SENSITIVE_REFUSED_REPLY } from './memory-guards.ts';
 import { isPageKind, PAGE_KINDS, PAGE_MAX_CHARS, type PageKind, pageName, pagePath } from './memory-pages.ts';
 
 /**
@@ -98,7 +99,7 @@ export const MEMORY_DEFAULTS: Readonly<Partial<Record<EditableMemory, string>>> 
 export function assistantName(identity: string | null | undefined): string {
   const m = /名字\s*[:：]\s*(.+)/.exec(identity ?? '');
   const name = m?.[1]
-    ?.replace(/\s*（\d{1,2}月\d{1,2}日）\s*$/, '')
+    ?.replace(/\s*（\d{1,2}月\d{1,2}日起?）\s*$/, '')
     .replace(/[*`#]/g, '')
     .trim()
     .slice(0, 12);
@@ -156,6 +157,19 @@ export const rememberArgsSchema = z
       .string()
       .nullish()
       .transform((s) => oneLine(s, 200)),
+    /**
+     * For a rule or arrangement that holds only for a time or in some cases (ADR 0048, Muse 1.2):
+     * where or when it applies, and how it ends when that is not a day ("这周内", "考试周内，考完就不用了").
+     */
+    scope: z
+      .string()
+      .nullish()
+      .transform((s) => oneLine(s, 30)),
+    /** The last day a scoped line holds (YYYY-MM-DD); after it, the line is no longer current. */
+    until: z
+      .string()
+      .nullish()
+      .transform((s) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s.trim()) ? s.trim() : null)),
   })
   .refine((a) => a.add !== null || a.replace !== null, { message: 'add or replace is required' })
   .refine((a) => !isPageKind(a.file) || a.name !== null, { message: 'name is required for a page' });
@@ -167,10 +181,14 @@ export type RememberOutcome =
   | { readonly kind: 'removed'; readonly old: string }
   | { readonly kind: 'not_found'; readonly target: string }
   | { readonly kind: 'ambiguous'; readonly target: string }
-  | { readonly kind: 'full' };
+  | { readonly kind: 'full' }
+  /** A password, code, card or ID number: never stored (ADR 0048, Muse 1.6). */
+  | { readonly kind: 'sensitive' }
+  /** A relation the person never said: not written, said nowhere (ADR 0048, Muse 1.1). */
+  | { readonly kind: 'unsaid'; readonly line: string };
 
 const HEADING = /^#{1,6}\s+(.+?)\s*$/;
-const DATE_SUFFIX = /\s*（\d{1,2}月\d{1,2}日）\s*$/;
+const DATE_SUFFIX = /\s*（\d{1,2}月\d{1,2}日起?）\s*$/;
 /** A line as the model would quote it: no list mark, no trailing date. */
 function factOf(line: string): string {
   return line
@@ -217,14 +235,15 @@ export function applyRemember(
   body: string,
   args: Pick<RememberArgs, 'add' | 'section' | 'replace'>,
   at: Date,
-  opts: { readonly dated?: boolean; readonly max?: number } = {},
+  opts: { readonly dated?: boolean; readonly max?: number; readonly start?: boolean } = {},
 ): { readonly body: string; readonly outcome: RememberOutcome } {
   const lines = body.trim() === '' ? [] : body.split('\n');
   const max = opts.max ?? MEMORY_DOC_MAX_CHARS;
+  // A scoped line's date is its start (「12月7日起」); any other line's date is when it was noted.
   const dated = args.add
     ? opts.dated === false
       ? `- ${args.add}`
-      : `- ${args.add}（${shanghaiDay(at.toISOString())}）`
+      : `- ${args.add}（${shanghaiDay(at.toISOString())}${opts.start ? '起' : ''}）`
     : null;
   const finish = (out: string[], outcome: RememberOutcome) => {
     const text = out.join('\n').trim();
@@ -263,7 +282,7 @@ export const MEMORY_PATHS: Record<MemoryName, string> = {
   coffee: 'memory/coffee.md',
 };
 
-/** The reply line under the answer, so a save is never silent. */
+/** The reply line under the answer, so a save is never silent; empty for a relation never said. */
 export function rememberReply(o: RememberOutcome, file: MemoryFile = 'memory'): string {
   const where = file === 'memory' ? '记忆' : memoryFilePath(file);
   const inFile = file === 'memory' ? '记忆' : `${where} `;
@@ -284,6 +303,10 @@ export function rememberReply(o: RememberOutcome, file: MemoryFile = 'memory'): 
       return `${inFile}里没找到「${o.target}」，没有改动。`;
     case 'ambiguous':
       return `${inFile}里有几条都像「${o.target}」，没有改动。`;
+    case 'sensitive':
+      return SENSITIVE_REFUSED_REPLY;
+    case 'unsaid':
+      return '';
     case 'full':
       return `${inFile}满了（${maxCharsOf(file)} 字），这条没记上：先在「资料库 → 系统文件 → ${memoryFilePath(file)}」里删掉一些。`;
   }

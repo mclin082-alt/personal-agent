@@ -1,4 +1,4 @@
-import type { ItemsReplyView } from '@pa/domain';
+import { type ItemsReplyView, MEMORY_PATHS, type MemoryName } from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import type { LlmClient } from '../../src/platform/llm.ts';
 import { type TestDatabases, testConfig } from '../db.ts';
@@ -73,7 +73,14 @@ export async function playCase(
       const messages = await conversation();
       const replies = messages.slice(before + 1).map((m) => m.text);
       const outs = messages.filter((m) => m.direction === 'out');
+      // Every memory file as System files shows it, by path (MEMORY.md, memory/people/小王.md, bank…).
+      const memory: Record<string, string> = {};
+      for (const m of (await get('/api/memories')).memories as { name: MemoryName; body: string }[])
+        memory[MEMORY_PATHS[m.name]] = m.body;
+      for (const f of (await get('/api/memory-files')).files as { path: string; body: string }[])
+        memory[f.path] = f.body;
       const seen: Seen = {
+        memory,
         items: ((await get('/api/tasks')).tasks as Item[]).filter((t) => t.state !== 'completed'),
         lastReply: replies.at(-1) ?? '',
         replyItems: outs.map((m) => m.items),

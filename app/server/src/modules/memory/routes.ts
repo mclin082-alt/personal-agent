@@ -1,6 +1,7 @@
 import {
   ALIGNMENT_MAX_CHARS,
   EDITABLE_MEMORIES,
+  hasSensitive,
   isDay,
   MEMORY_MAX_CHARS,
   MEMORY_NAMES,
@@ -35,6 +36,8 @@ export function registerMemoryRoutes(
     const b = memoryDocInputSchema.safeParse(req.body);
     if (!b.success || b.data.body.trim().length > MEMORY_MAX_CHARS[p.data.name])
       return reply.code(400).send({ error: 'invalid_body' });
+    // ADR 0048 (Muse 1.6): passwords, codes, card and ID numbers never go into memory.
+    if (hasSensitive(b.data.body)) return reply.code(422).send({ error: 'sensitive' });
     const r = await memory.saveDocument(scopeOf(req), p.data.name, b.data.body, b.data.version);
     return r.ok
       ? reply.send({ memory: r.memory })
@@ -66,6 +69,7 @@ export function registerMemoryRoutes(
     const b = pageInputSchema.safeParse(req.body);
     const max = where.kind === 'alignment' ? ALIGNMENT_MAX_CHARS : PAGE_MAX_CHARS;
     if (!b.success || b.data.body.trim().length > max) return reply.code(400).send({ error: 'invalid_body' });
+    if (hasSensitive(b.data.body)) return reply.code(422).send({ error: 'sensitive' });
     const r = await memory.savePage(scopeOf(req), where.kind, where.name, b.data.body, b.data.version);
     return r.ok
       ? reply.send({ file: r.file })

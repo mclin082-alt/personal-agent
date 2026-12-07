@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { DATA_NOTICE_VERSION, shanghaiIso, shanghaiWindows } from '@pa/domain';
 import { eq } from 'drizzle-orm';
-import { memoryLog, messages } from '../db/schema.ts';
+import { memoryClaims, memoryLog, memoryPages, messages } from '../db/schema.ts';
 import {
   createIdentitySystemRepo,
   DEMO_LOGIN_IDENTIFIER,
@@ -125,7 +125,13 @@ try {
   });
   if (!plan.ok) throw new Error(`the plan item was not saved: ${plan.error}`);
 
-  // 3. The memory document, rewritten whole; any other memory file goes.
+  // 3. The memory document, rewritten whole; any other memory file goes. The other layers (ADR
+  // 0048) go too: people pages, nights and the synthesis, and every claim, which quotes what an
+  // earlier visitor typed and which search_memory reads, removed ones included.
+  await withUserScope(app.db, scope, async (tx) => {
+    await tx.delete(memoryClaims).where(eq(memoryClaims.userId, user.id));
+    await tx.delete(memoryPages).where(eq(memoryPages.userId, user.id));
+  });
   const memory = createMemory({ appDb: app.db });
   for (const f of await memory.list(scope)) await memory.remove(scope, f.name);
   const saved = await memory.saveDocument(scope, 'memory', seedDocument(new Date()), null);
@@ -136,7 +142,7 @@ try {
   });
 
   console.log(
-    'demo account reset: conversation and memory trail cleared, items cancelled, memory and the plan item restored',
+    'demo account reset: conversation, memory trail, pages and claims cleared, items cancelled, memory and the plan item restored',
   );
   console.log(`user id: ${user.id}`);
   console.log('next: put this id in PROACTIVE_USER_IDS in deploy/.env, then update or restart the host');

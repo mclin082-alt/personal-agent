@@ -111,6 +111,15 @@ export const upkeepChangeSchema = z
       .string()
       .nullish()
       .transform((s) => oneLine(s?.replace(/^#+/, ''), 20)),
+    /** A scoped rule's range and last day (Muse 1.2), as in remember. */
+    scope: z
+      .string()
+      .nullish()
+      .transform((s) => oneLine(s, 30)),
+    until: z
+      .string()
+      .nullish()
+      .transform((s) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s.trim()) ? s.trim() : null)),
     replace: z
       .string()
       .nullish()

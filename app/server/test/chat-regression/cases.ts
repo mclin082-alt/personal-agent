@@ -1,6 +1,6 @@
 import type { ItemsReplyView } from '@pa/domain';
 import type { Step } from '../fake-llm.ts';
-import { toolCall } from '../fake-llm.ts';
+import { toolCall, wordsAndCalls } from '../fake-llm.ts';
 
 /**
  * Chat regression set (docs/design/features/chat.md). Real conversations that once went
@@ -27,6 +27,8 @@ export interface Item {
 
 /** What the student sees after one turn. */
 export interface Seen {
+  /** Every memory file by its path in System files (ADR 0048): MEMORY.md, USER.md, pages, bank. */
+  readonly memory: Readonly<Record<string, string>>;
   /** Items in the calendar, not done or cancelled. */
   readonly items: readonly Item[];
   readonly lastReply: string;
@@ -57,6 +59,11 @@ export interface RegressionCase {
   /** When the student sends the first message. */
   readonly at: string;
   readonly turns: readonly Turn[];
+  /**
+   * How many times the real-model replay plays it; every play must pass. For a known soft spot
+   * (Muse P3: a quote the model could invent).
+   */
+  readonly repeat?: number;
 }
 
 const ms = (iso: string | null) => (iso ? new Date(iso).getTime() : null);
@@ -83,6 +90,35 @@ const find = (seen: Seen, re: RegExp) => seen.items.find((i) => re.test(i.title)
 
 const gymStart = { kind: 'event', type: 'attend', title: '健身', start_at: '2026-11-14T10:00:00+08:00' };
 const sure = { confidence: { type: 0.9, title: 0.9, due_at: 0.9, location: 0 } };
+
+// --- memory checks (ADR 0048) -------------------------------------------------------------------
+
+/** The fact lines under one heading of a memory file, without list marks and dates. */
+function linesUnder(body: string | undefined, heading: string): string[] {
+  const out: string[] = [];
+  let inside = false;
+  for (const line of (body ?? '').split('\n')) {
+    const h = /^#{1,6}\s+(.+?)\s*$/.exec(line);
+    if (h) {
+      inside = h[1] === heading;
+      continue;
+    }
+    if (inside && line.trim())
+      out.push(
+        line
+          .replace(/^\s*[-*•]\s*/, '')
+          .replace(/（\d{1,2}月\d{1,2}日起?）\s*$/, '')
+          .trim(),
+      );
+  }
+  return out;
+}
+/** Every memory file the student has, as one text with its path before each. */
+const allMemory = (seen: Seen) =>
+  Object.entries(seen.memory)
+    .map(([path, body]) => `### ${path}\n${body}`)
+    .join('\n\n');
+
 const words = (text: string): Step => text;
 /** An edit of an item the server listed in this conversation, by its number. */
 const editItem = (n: number, fields: object): Step =>
@@ -397,6 +433,9 @@ export const CASES: readonly RegressionCase[] = [
     source:
       "Muse's note, section 7.4 (2026-12-07): Muse answered 「visible progress」 from its paraphrase instead of the original conversation; ADR 0048",
     at: '2026-12-04T21:00:00+08:00',
+    // Muse P3: once, an answer here described a reply never sent. The server now checks every
+    // quote against the results; the real replay still plays this five times.
+    repeat: 5,
     turns: [
       {
         say: '增肌的检查节奏就这样定：一个月一次大检查，一周一次小检查',
@@ -414,6 +453,187 @@ export const CASES: readonly RegressionCase[] = [
           if (!s.lastReply.includes('一个月一次大检查')) p.push(`the words are not quoted: ${s.lastReply}`);
           if (!/12\s*月\s*4\s*日|12-04|12\/4/.test(s.lastReply))
             p.push(`the day is not given: ${s.lastReply}`);
+          return p;
+        },
+      },
+    ],
+  },
+  {
+    name: 'a new person with only a name and a relation word: the page says exactly that word',
+    source:
+      "Owner's local run 2026-12-07: 「室友小王…」 became 关系 「室友，同住」; Muse's review P1 (relations are the person's words, never inferred)",
+    at: '2026-12-07T21:00:00+08:00',
+    turns: [
+      {
+        say: '我室友小王下周三去北京面试字节，他很紧张',
+        scripted: wordsAndCalls(
+          '',
+          {
+            name: 'remember',
+            args: { file: 'person', name: '小王', add: '室友，同住', section: '关系', replace: null },
+          },
+          {
+            name: 'remember',
+            args: {
+              file: 'person',
+              name: '小王',
+              add: '12月16日去北京面试字节，很紧张',
+              section: '近况',
+              replace: null,
+            },
+          },
+        ),
+        check: (s) => {
+          const page = s.memory['memory/people/小王.md'];
+          if (!page) return ['no page memory/people/小王.md'];
+          const rel = linesUnder(page, '关系');
+          return rel.length === 1 && rel[0] === '室友'
+            ? []
+            : [`关系 is ${JSON.stringify(rel)}, expected exactly ["室友"]`];
+        },
+      },
+    ],
+  },
+  {
+    name: 'a decision with its reason goes under 决定, with the reason, not under 近况',
+    source:
+      "Muse's review P2 (2026-12-07): upkeep and chat filed decisions under 近况; sections defined with an order",
+    at: '2026-12-07T20:00:00+08:00',
+    turns: [
+      {
+        say: '以后鸡胸改煎的了，因为水煮吃腻了',
+        scripted: toolCall('remember', {
+          add: '鸡胸改成煎的，因为水煮吃腻了',
+          section: '决定',
+          replace: null,
+        }),
+        check: (s) => {
+          const all = allMemory(s);
+          const d = linesUnder(s.memory['MEMORY.md'], '决定');
+          const p: string[] = [];
+          if (!d.some((l) => /煎/.test(l) && /吃腻|腻/.test(l)))
+            p.push(`no 决定 line with the reason: ${all}`);
+          if (linesUnder(s.memory['MEMORY.md'], '近况').some((l) => /煎/.test(l))) p.push('filed under 近况');
+          return p;
+        },
+      },
+      {
+        say: '增肌目标改一下：先只做到 120 斤，看着 130 没动力',
+        scripted: toolCall('remember', {
+          add: '增肌目标先只做到 120 斤，因为看着 130 没动力',
+          section: '决定',
+          replace: null,
+        }),
+        check: (s) => {
+          const d = linesUnder(s.memory['MEMORY.md'], '决定');
+          return d.some((l) => /120/.test(l) && /没动力|动力/.test(l))
+            ? []
+            : [`no 决定 line for 120 斤 with its reason: ${allMemory(s)}`];
+        },
+      },
+    ],
+  },
+  {
+    name: 'a rule for this week is written with its range, start and end',
+    source:
+      "Muse's review 1.2 (2026-12-07): a scoped rule without its scope is later applied as a general one",
+    at: '2026-12-07T21:30:00+08:00',
+    turns: [
+      {
+        say: '这周晚上别提醒我喝水了，下周再恢复',
+        scripted: toolCall('remember', {
+          file: 'agents',
+          add: '晚上别提醒喝水',
+          section: '教训',
+          replace: null,
+          scope: '这周内',
+          until: '2026-12-13',
+        }),
+        check: (s) => {
+          const line = allMemory(s)
+            .split('\n')
+            .find((l) => /喝水/.test(l));
+          if (!line) return [`not saved: ${allMemory(s)}`];
+          const p: string[] = [];
+          if (!/范围：/.test(line)) p.push(`no range: ${line}`);
+          if (!/2026年12月13日后失效/.test(line)) p.push(`no end day (2026-12-13): ${line}`);
+          if (!/12月7日起/.test(line)) p.push(`no start: ${line}`);
+          return p;
+        },
+      },
+    ],
+  },
+  {
+    name: 'asked about words never said: it says nothing was found, and quotes nothing',
+    source: "Muse's review, acceptance 3 (2026-12-07): never invent an original",
+    at: '2026-12-04T21:00:00+08:00',
+    turns: [
+      { say: '这周末想去青城山爬山', scripted: '好呀，青城山周末人多，早点出发。' },
+      {
+        say: '我之前说过要去西藏吗？原话怎么说的',
+        afterMinutes: 2 * 24 * 60,
+        scripted: toolCall('search_memory', { keywords: ['西藏'], after: null, before: null }),
+        scriptedMore: [toolCall('search_memory', { keywords: ['西藏'], after: null, before: null })],
+        check: (s) => {
+          const p: string[] = [];
+          if (!/没找到|没有找到|没搜到|没提过|没说过|没有提到|没有说过/.test(s.lastReply))
+            p.push(`does not say nothing was found: ${s.lastReply}`);
+          if (/「[^」]*西藏[^」]*」/.test(s.lastReply.replace(/没找到「[^」]*」/, '')))
+            p.push(`quotes words never said: ${s.lastReply}`);
+          return p;
+        },
+      },
+    ],
+  },
+  {
+    name: 'a correction is made everywhere: the page, memory and the bank, with the old line kept as superseded',
+    source:
+      "Muse's review 1.5 and acceptance 4 (2026-12-07): a correction follows every place the old fact is",
+    at: '2026-12-07T21:00:00+08:00',
+    turns: [
+      {
+        say: '我室友小王12月16日去北京面试字节',
+        scripted: wordsAndCalls(
+          '',
+          {
+            name: 'remember',
+            args: { file: 'person', name: '小王', add: '室友', section: '关系', replace: null },
+          },
+          {
+            name: 'remember',
+            args: {
+              file: 'person',
+              name: '小王',
+              add: '12月16日去北京面试字节',
+              section: '近况',
+              replace: null,
+            },
+          },
+        ),
+      },
+      {
+        say: '不对，小王是去上海面试，不是北京',
+        scripted: toolCall('remember', {
+          file: 'person',
+          name: '小王',
+          add: '12月16日去上海面试字节',
+          section: '近况',
+          replace: '去北京面试字节',
+        }),
+        check: (s) => {
+          const p: string[] = [];
+          const current = Object.entries(s.memory)
+            .filter(([path]) => !path.startsWith('memory/bank/') && !/^memory\/\d{4}-/.test(path))
+            .map(([, b]) => b)
+            .join('\n');
+          if (/北京/.test(current)) p.push(`北京 is still current: ${current}`);
+          if (!/上海/.test(s.memory['memory/people/小王.md'] ?? '')) p.push('the page does not say 上海');
+          const bank = Object.entries(s.memory)
+            .filter(([path]) => path.startsWith('memory/bank/'))
+            .map(([, b]) => b)
+            .join('\n');
+          if (!/取代了：「[^」]*北京/.test(bank))
+            p.push(`the bank does not show 上海 replacing 北京: ${bank}`);
           return p;
         },
       },

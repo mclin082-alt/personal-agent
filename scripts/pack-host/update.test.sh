@@ -48,6 +48,11 @@ make_archive() {
   local s="$t/src"; rm -rf "$s"; mkdir -p "$s/deploy"
   cp "$repo/package.json" "$s/"; cp "$repo"/deploy/{compose.yaml,update.sh,backup.sh,.env.example,Caddyfile} "$s/deploy/"
   echo "new 2" > "$s/deploy/VERSION"
+  # FAKE_REHEARSAL=ok|fail: the package carries a stand-in migration rehearsal that passes or fails.
+  if [ -n "${FAKE_REHEARSAL:-}" ]; then
+    printf '#!/usr/bin/env bash\necho "rehearsal on $1 with $2" >> "$HOME/rehearsal-calls"\necho "FAIL:    0022: every line kept (3)"\n[ "%s" = ok ]\n' \
+      "$FAKE_REHEARSAL" > "$s/deploy/migration-rehearsal.sh"
+  fi
   # git archive lists entries without ./; mirror that.
   (cd "$s" && tar czf "$HOME/pa-20261112-0000-abc1234.tar.gz" package.json deploy)
 }
@@ -123,5 +128,22 @@ check "failed check exits 1" '[ $code = 1 ] && grep -q "没有通过检查" "$t/
 make_host; echo broken > "$HOME/pa-20261112-0000-abc1234.tar.gz"
 PA_DIR="$HOME/personal-agent" run "$upd"
 check "damaged archive stops at step 1" '[ $code = 1 ] && grep -q "代码包损坏" "$t/out"'
+
+# 10. Migration rehearsal fails: stop before the swap, nothing live changed, output shown.
+make_host; FAKE_REHEARSAL=fail make_archive
+PA_DIR="$HOME/personal-agent" run "$upd"
+check "failed rehearsal exits 1" '[ $code = 1 ] && grep -q "数据库升级预演没通过" "$t/out" && grep -q "every line kept" "$t/out"'
+check "failed rehearsal leaves the live folder alone" 'grep -q "old 1" "$HOME/personal-agent/deploy/VERSION" && [ ! -d "$HOME/personal-agent.prev" ] && [ ! -d "$HOME/personal-agent.new" ]'
+check "rehearsal got the new migrations" 'grep -q "personal-agent.new/app/server/db/migrations" "$HOME/rehearsal-calls"'
+
+# 11. Rehearsal passes: the update goes on.
+make_host; FAKE_REHEARSAL=ok make_archive
+PA_DIR="$HOME/personal-agent" run "$upd"
+check "passed rehearsal updates" '[ $code = 0 ] && grep -q "数据库升级预演通过" "$t/out" && grep -q "new 2" "$HOME/personal-agent/deploy/VERSION"'
+
+# 12. No backup, no rehearsal: said plainly.
+make_host; FAKE_REHEARSAL=fail make_archive
+PA_DIR="$HOME/personal-agent" run "$upd" --no-backup
+check "skipped rehearsal is said" '[ $code = 0 ] && grep -q "没有做数据库升级预演" "$t/out"'
 
 echo "update.sh: $pass checks passed"

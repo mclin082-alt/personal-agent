@@ -5,8 +5,8 @@
 #   ~/personal-agent/deploy/update.sh <archive>    a given archive
 #   ~/personal-agent/deploy/update.sh --rollback   put the previous code back and restart
 #
-# Steps: check -> back up -> unpack into a new folder -> check and fill settings -> swap folders, build, restart
-# -> verify. Until the swap nothing live changes. If the build fails, the old folder is put back and the old
+# Steps: check -> back up -> unpack into a new folder, rehearse its database migrations on a copy of the backup
+# -> check and fill settings -> swap folders, build, restart -> verify. Until the swap nothing live changes. If the build fails, the old folder is put back and the old
 # containers keep running. Messages are in Chinese for the owner (docs/delivery/stage1-s7a.md).
 # Secrets are read hidden and never printed. Output is also written to ~/backups/update-logs/.
 #
@@ -21,14 +21,15 @@ warn() { printf '   注意 %s\n' "$*"; }
 die()  { printf '\n!! 失败：%s\n' "$1"; [ -n "${2:-}" ] && printf '   怎么办：%s\n' "$2"; exit 1; }
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-mode=update; archive=""; skip_backup=0; force=0
+mode=update; archive=""; skip_backup=0; skip_rehearsal=0; force=0
 for a in "$@"; do
   case "$a" in
     --rollback) mode=rollback ;;
     --no-backup) skip_backup=1 ;;
+    --no-rehearsal) skip_rehearsal=1 ;;
     --force) force=1 ;;
     -h|--help) sed -n '2,7p' "$0"; exit 0 ;;
-    -*) die "不认识的选项 $a" "可用：--rollback、--no-backup、--force，或者直接给压缩包路径" ;;
+    -*) die "不认识的选项 $a" "可用：--rollback、--no-backup、--no-rehearsal、--force，或者直接给压缩包路径" ;;
     *) archive="$a" ;;
   esac
 done
@@ -163,6 +164,20 @@ rm -rf "$staging"; mkdir -p "$staging"
 tar xzf "$archive" -C "$staging"
 cp -p "$dir/deploy/.env" "$staging/deploy/.env"; chmod 600 "$staging/deploy/.env"
 ok "解包到 $staging，设置文件已带过去"
+# Migration rehearsal (ADR 0048 amendment): the new version's database migrations run first on a copy of the
+# backup just made, in a scratch database, and every row and memory line is counted. A failure stops here.
+if [ -f "$staging/deploy/migration-rehearsal.sh" ]; then
+  if [ "$skip_backup" = 1 ] || [ "$skip_rehearsal" = 1 ]; then warn "没有做数据库升级预演（跳过了备份或加了 --no-rehearsal）"
+  else
+    say "   数据库升级预演：在备份的副本上先跑一遍新版本的数据库升级，核对数据一条没少"
+    if ! BACKUP_DIR="$backups" bash "$staging/deploy/migration-rehearsal.sh" "" "$staging/app/server/db/migrations" 2>&1 |
+      sed 's/^/   /'; then
+      rm -rf "$staging"
+      die "数据库升级预演没通过。什么都没改，网站照常运行" "把这个日志发给 agent：$log"
+    fi
+    ok "数据库升级预演通过"
+  fi
+fi
 
 # ---------------------------------------------------------------- 4. settings
 step 4 "检查设置文件 deploy/.env"

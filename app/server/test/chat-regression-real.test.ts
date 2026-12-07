@@ -37,21 +37,32 @@ describe.skipIf(!key)('chat regression (real model)', () => {
   });
 
   for (const c of CASES) {
-    it(c.name, async () => {
-      await resetUserData(dbs.owner);
-      const results = await playCase(
-        dbs,
-        c,
-        llm,
-        (t) => {
-          // The transcript is the evidence for the delivery record.
-          console.log(
-            `学生：${t.say}\n${t.replies.map((r) => `  助手：${r}`).join('\n')}${t.problems.length ? `\n  ✗ ${t.problems.join('; ')}` : ''}`,
+    // A case with `repeat` is played that many times; every play must pass (Muse P3).
+    const plays = c.repeat ?? 1;
+    it(
+      c.name,
+      async () => {
+        const problems: string[] = [];
+        for (let n = 1; n <= plays; n++) {
+          await resetUserData(dbs.owner);
+          if (plays > 1) console.log(`--- play ${n} of ${plays}`);
+          const results = await playCase(
+            dbs,
+            c,
+            llm,
+            (t) => {
+              // The transcript is the evidence for the delivery record.
+              console.log(
+                `学生：${t.say}\n${t.replies.map((r) => `  助手：${r}`).join('\n')}${t.problems.length ? `\n  ✗ ${t.problems.join('; ')}` : ''}`,
+              );
+            },
+            onList,
           );
-        },
-        onList,
-      );
-      expect(results.flatMap((r) => r.problems.map((p) => `「${r.say}」: ${p}`))).toEqual([]);
-    }, 180_000);
+          problems.push(...results.flatMap((r) => r.problems.map((p) => `play ${n}「${r.say}」: ${p}`)));
+        }
+        expect(problems).toEqual([]);
+      },
+      180_000 * plays,
+    );
   }
 });

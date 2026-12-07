@@ -1,17 +1,24 @@
 import {
+  type AgentEvent,
   ALWAYS_MEMORIES,
+  claimsSaved,
   findTasksReply,
   goalProposalReply,
   luckinPreviewReply,
+  NOT_SAVED_REPLY,
   normalizeGoalPlan,
   rememberReply,
+  searchQuotedReply,
+  searchResultSources,
   searchResultText,
   shanghaiIso,
   shanghaiWindows,
   TOOL_MEMORIES,
+  unverifiedQuotes,
   type WebSearchResult,
   weatherReply,
   webSearchReply,
+  withoutSaveClaims,
 } from '@pa/domain';
 import type { Logger } from 'pino';
 import type { AppDb } from '../../platform/db.ts';
@@ -202,7 +209,19 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
       const p = parsed('remember', raw);
       if (!p) return error(BAD_ARGS);
       const words = ctx.messageId ? ((await o.inbox.get(ctx.scope, ctx.messageId))?.text ?? null) : null;
-      const r = await memory.remember(ctx.scope, p.args, { kind: 'chat', note: words });
+      // A relation is written only in the student's own words (Muse 1.1).
+      const said = (await o.inbox.conversation(ctx.scope, 30))
+        .filter((m) => m.direction === 'in' && m.text)
+        .map((m) => m.text);
+      const r = await memory.remember(ctx.scope, p.args, {
+        kind: 'chat',
+        note: words,
+        said: words ? [words, ...said] : said,
+      });
+      if (r.kind === 'unsaid')
+        return error(
+          `Not saved: 关系 is only the student's own words, and 「${r.line}」 is not what they said. Use their exact word, or leave it out.`,
+        );
       const line = rememberReply(r, r.file);
       const done = r.kind === 'added' || r.kind === 'replaced' || r.kind === 'removed';
       if (done) await o.inbox.reply(ctx.scope, line, null);
@@ -219,7 +238,11 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
       const found = await recall.search(ctx.scope, p.args, ctx.messageId);
       if (found.conversation.length === 0 && found.other.length === 0)
         return ok('Nothing found in the past conversation or memory. Say so plainly; do not guess.');
-      return ok(searchResultText(found));
+      // Muse P3: the final answer's quotes are checked against these; the fallback is the hits.
+      return ok(searchResultText(found), {
+        sources: searchResultSources(found),
+        fallback: searchQuotedReply(found),
+      });
     },
   });
 
@@ -336,6 +359,39 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
     },
   });
 
+  type ToolResultEvent = Extract<AgentEvent, { kind: 'tool_result' }>;
+  /**
+   * The final text as the student may see it (Muse 1.3, P3): no "记下了" unless a remember in this
+   * run succeeded, and no quote the search results do not hold word for word.
+   */
+  async function checkedFinal(
+    scope: UserScope,
+    messageId: string,
+    text: string,
+    results: readonly ToolResultEvent[],
+  ): Promise<string> {
+    if (!text) return text;
+    const remembers = results.filter((e) => e.name === 'remember');
+    if (!remembers.some((e) => e.status === 'ok') && claimsSaved(text)) {
+      const rest = withoutSaveClaims(text);
+      if (rest) text = rest;
+      else {
+        const failed = remembers.findLast((e) => e.status !== 'ok');
+        return failed && !failed.output.startsWith('Not saved') ? failed.output : NOT_SAVED_REPLY;
+      }
+    }
+    const searches = results.filter((e) => e.name === 'search_memory' && Array.isArray(e.data?.sources));
+    if (searches.length) {
+      const question = (await o.inbox.get(scope, messageId))?.text ?? '';
+      const sources = [...searches.flatMap((e) => e.data?.sources as string[]), question];
+      if (unverifiedQuotes(text, sources).length) {
+        const last = searches.at(-1);
+        return typeof last?.data?.fallback === 'string' ? last.data.fallback : text;
+      }
+    }
+    return text;
+  }
+
   return {
     async toolset(scope: UserScope, input = '') {
       const tools = [writeItems, proposeGoal, findMyTasks, getWeather];
@@ -379,7 +435,7 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
       const shown = results.some((e) => e.data?.shown === true);
       switch (end.reason) {
         case 'final': {
-          const text = end.text.trim();
+          const text = await checkedFinal(scope, run.messageId, end.text.trim(), results);
           // Sources come from the results, not from the model (ADR 0025): the last search's.
           const found = results.findLast((e) => e.name === 'web_search' && Array.isArray(e.data?.results));
           if (text) {

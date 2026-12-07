@@ -30,7 +30,7 @@ export async function saveMemoryFile(
   name: EditableMemory,
   body: string,
   version: string | null,
-): Promise<'saved' | 'changed'> {
+): Promise<SaveResult> {
   const res = await fetch(`/api/memories/${name}`, {
     method: 'PUT',
     credentials: 'same-origin',
@@ -38,9 +38,13 @@ export async function saveMemoryFile(
     body: JSON.stringify({ body, version }),
   });
   if (res.status === 409) return 'changed';
+  if (res.status === 422) return 'sensitive';
   if (!res.ok) throw new Error('memories');
   return 'saved';
 }
+
+/** 'changed': it changed since it was loaded; 'sensitive': it holds a password, code or ID number. */
+export type SaveResult = 'saved' | 'changed' | 'sensitive';
 
 /** The memory trail (ADR 0046): every change per day, newest day first. */
 export async function fetchMemoryLog(): Promise<MemoryLogDay[]> {
@@ -66,7 +70,7 @@ export async function saveMemoryPage(
   path: string,
   body: string,
   version: string | null,
-): Promise<'saved' | 'changed'> {
+): Promise<SaveResult> {
   const res = await fetch(`/api/memory-files?path=${encodeURIComponent(path)}`, {
     method: 'PUT',
     credentials: 'same-origin',
@@ -74,6 +78,7 @@ export async function saveMemoryPage(
     body: JSON.stringify({ body, version }),
   });
   if (res.status === 409) return 'changed';
+  if (res.status === 422) return 'sensitive';
   if (!res.ok) throw new Error('memory-files');
   return 'saved';
 }

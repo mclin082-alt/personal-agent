@@ -116,7 +116,21 @@ describe('the memory document (ADR 0043)', () => {
       add: '这周 感冒',
       section: '近况',
       replace: null,
+      scope: null,
+      until: null,
     });
+    expect(
+      rememberArgsSchema.parse({
+        add: 'x',
+        section: null,
+        replace: null,
+        scope: ' 这周内 ',
+        until: '2026-12-13',
+      }),
+    ).toMatchObject({ scope: '这周内', until: '2026-12-13' });
+    expect(
+      rememberArgsSchema.parse({ add: 'x', section: null, replace: null, until: '下周' }).until,
+    ).toBeNull();
     expect(rememberArgsSchema.parse({ file: 'agents', add: 'x', section: null, replace: null }).file).toBe(
       'agents',
     );

@@ -2,6 +2,7 @@ import {
   formatShanghai,
   INDEX_LINES_IN_PROMPT,
   type MessageView,
+  markExpired,
   memoryLogLine,
   pageIndexBody,
   pagePath,
@@ -144,8 +145,10 @@ export function createUpkeep(o: {
       return done({ kind: 'skipped', reason: 'budget' }, '今天的额度用完了，这次没整理。');
 
     const files = await o.memory.list(scope);
-    const body = (name: string) => files.find((f) => f.name === name)?.body ?? '';
-    const today = (await o.memory.log(scope, 1)).find((d) => d.day === shanghaiDate(at));
+    // Muse 1.2: scoped lines past their last day are marked, so the pass removes them.
+    const day = shanghaiDate(at);
+    const body = (name: string) => markExpired(files.find((f) => f.name === name)?.body ?? '', day);
+    const today = (await o.memory.log(scope, 1)).find((d) => d.day === day);
     const conversation = turns.slice(-TURNS).map(turnLine);
     const pages = await o.memory.pages(scope);
     const named = pagesNamedIn(pages, conversation.join('\n'));
@@ -156,7 +159,7 @@ export function createUpkeep(o: {
       pages: [
         pageIndexBody('person', pages, INDEX_LINES_IN_PROMPT),
         pageIndexBody('group', pages, INDEX_LINES_IN_PROMPT),
-        ...named.map((p) => `### ${pagePath(p.kind, p.name)}\n${p.body}`),
+        ...named.map((p) => `### ${pagePath(p.kind, p.name)}\n${markExpired(p.body, day)}`),
       ].join('\n\n'),
       agents: body('agents'),
       trail: (today?.entries ?? []).map(memoryLogLine),
@@ -166,11 +169,21 @@ export function createUpkeep(o: {
     if (!reply) return done({ kind: 'skipped', reason: 'unusable' }, '这次没整理出结果。');
 
     let changed = 0;
+    // A relation is written only in words the person said in the conversation read (Muse 1.1).
+    const said = turns.filter((m) => m.direction === 'in').map((m) => m.text);
     for (const c of upkeepChanges(reply)) {
       const r = await o.memory.remember(
         scope,
-        { file: c.file, name: c.name, add: c.add, section: c.section, replace: c.replace },
-        { kind: 'upkeep', note: c.why },
+        {
+          file: c.file,
+          name: c.name,
+          add: c.add,
+          section: c.section,
+          replace: c.replace,
+          scope: c.scope,
+          until: c.until,
+        },
+        { kind: 'upkeep', note: c.why, said },
       );
       if (r.kind === 'added' || r.kind === 'replaced' || r.kind === 'removed') changed++;
     }

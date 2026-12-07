@@ -84,6 +84,8 @@ describe('the memory trail (ADR 0046)', () => {
       section: '近况',
       replace: null,
       why: '对话里说了，没记',
+      scope: null,
+      until: null,
     });
     expect(c.map((x) => x.file as string)).not.toContain('identity');
     expect(upkeepChanges(upkeepReplySchema.parse({ note: '没什么' }))).toEqual([]);
@@ -93,5 +95,14 @@ describe('the memory trail (ADR 0046)', () => {
       }),
     );
     expect(page[0]?.name).toBe('小王');
+    // Muse 1.2: a scoped rule keeps its range and last day.
+    const scoped = upkeepChanges(
+      upkeepReplySchema.parse({
+        changes: [
+          { add: '晚上别提醒喝水', section: '偏好', replace: null, scope: '这周内', until: '2026-12-13' },
+        ],
+      }),
+    );
+    expect(scoped[0]).toMatchObject({ scope: '这周内', until: '2026-12-13' });
   });
 });

@@ -2,7 +2,7 @@
 
 > Language: English.
 
-中文摘要：记忆是每人一份「我的记忆」文档（ADR 0043）：学生在「资料库 → 系统文件 → MEMORY.md」里看到全文（ADR 0044，之前在设置里），可以直接改、保存、清空；模型通过 `remember` 往里加一行（归到 近况 / 没办完的事 / 偏好 / 关于我 小标题下，带日期），或按原文改 / 删一行，不能整份重写，每次改动在回复里说一句。所有学生都有。助理自己的文件（ADR 0045）：IDENTITY.md（名字，默认「助理」，界面跟着变）、SOUL.md（说话方式和分寸，有默认）、AGENTS.md（人纠正它做事方式时记下的规矩），也在系统文件里，人能改，模型用 `remember` 的 `file` 参数改一行；PROACTIVE_PREFERENCES.md 是「主动找你」那行话的另一个入口。每次改动都记进流水（ADR 0046），按天显示成 memory/日期.md，带出处（你的原话或整理的理由）；名单里的人，对话安静 20 分钟后后台整理一次（最多每小时一次），补漏记、划掉过时的、合并重复的。另有「咖啡」文件，真实付款后由服务器写。同一份文档有三个读者：每条聊天（整份带上）、读路径（开口时补背景，事项背景只给 `PROACTIVE_USER_IDS`）、主动循环（不开口时）。Muse 的写入规矩和「不吓到人」的取用规矩写在提示词里。2026-12-07 起（ADR 0048）补齐 Muse 的其余几层：USER.md（关于你本人，原「关于我」一节搬过来）；人物页和群体页（`memory/people/`、`memory/groups/`，各带 INDEX.md，提到谁就带上谁的页）；每行记忆一条 claim（类型、置信度、原话、取代链），显示为只读的 `memory/bank/*.md`；名单里的人每晚 dreaming，写 `dreams/日期.md` 和每次对话都带上的 `ALIGNMENT_SYNTHESIS.md`；`search_memory` 按需查过去的对话、记忆历史、人物页、复盘、资料库文档和目标，问到原话先搜再答。
+中文摘要：记忆是每人一份「我的记忆」文档（ADR 0043）：学生在「资料库 → 系统文件 → MEMORY.md」里看到全文（ADR 0044，之前在设置里），可以直接改、保存、清空；模型通过 `remember` 往里加一行（归到 近况 / 没办完的事 / 偏好 / 关于我 小标题下，带日期），或按原文改 / 删一行，不能整份重写，每次改动在回复里说一句。所有学生都有。助理自己的文件（ADR 0045）：IDENTITY.md（名字，默认「助理」，界面跟着变）、SOUL.md（说话方式和分寸，有默认）、AGENTS.md（人纠正它做事方式时记下的规矩），也在系统文件里，人能改，模型用 `remember` 的 `file` 参数改一行；PROACTIVE_PREFERENCES.md 是「主动找你」那行话的另一个入口。每次改动都记进流水（ADR 0046），按天显示成 memory/日期.md，带出处（你的原话或整理的理由）；名单里的人，对话安静 20 分钟后后台整理一次（最多每小时一次），补漏记、划掉过时的、合并重复的。另有「咖啡」文件，真实付款后由服务器写。同一份文档有三个读者：每条聊天（整份带上）、读路径（开口时补背景，事项背景只给 `PROACTIVE_USER_IDS`）、主动循环（不开口时）。Muse 的写入规矩和「不吓到人」的取用规矩写在提示词里。2026-12-07 起（ADR 0048）补齐 Muse 的其余几层：USER.md（关于你本人，原「关于我」一节搬过来）；人物页和群体页（`memory/people/`、`memory/groups/`，各带 INDEX.md，提到谁就带上谁的页）；每行记忆一条 claim（类型、置信度、原话、取代链），显示为只读的 `memory/bank/*.md`；名单里的人每晚 dreaming，写 `dreams/日期.md` 和每次对话都带上的 `ALIGNMENT_SYNTHESIS.md`；`search_memory` 按需查过去的对话、记忆历史、人物页、复盘、资料库文档和目标，问到原话先搜再答。同日按 Muse 复查补上服务器侧的硬规则：关系只记原话、有时限的规则带范围和失效日、写成功才说记下了、旧条只取代不删、密码验证码卡号证件号不记、分类有先后顺序、引用逐字核对。
 
 **Status:** The memory document: built 2026-12-03, not on the host yet ([ADR 0043](../../decisions/0043-memory-one-document.md), [delivery](../../delivery/memory-one-document.md)); it replaces 关于我 (on the host since 2026-11-13) and the three judgment files of ADR 0041 (on the host since 2026-12-03). Coffee on the host since 2026-11-09. The read path: on the host since 2026-12-03 ([delivery](../../delivery/read-path-v1.md)). USER.md, people and group pages, claims, dreaming and `search_memory`: built 2026-12-07, not on the host yet ([ADR 0048](../../decisions/0048-memory-layers-and-search.md), [delivery](../../delivery/memory-layers.md)).
 
@@ -77,6 +77,15 @@ The student often asks without context: 「导员回了吗」「今晚还去吗�
 - Memory text in a prompt is marked as data.
 - Deleting the account deletes all memory ([security](../platform/security.md)).
 - Search is keyword `ILIKE`, not full text; dreaming and upkeep only for `PROACTIVE_USER_IDS`.
+- **Guards the server applies, whatever the model writes** (ADR 0048 amendment, Muse's review):
+  - 关系 on a page is only the person's own words; the rest is cut, nothing said means not saved; a new page made from 「我室友小王」 gets 关系 「室友」 from the server.
+  - A rule for a time carries 「（范围：…；YYYY年M月D日后失效）（M月D日起）」; after its last day it is left out of every prompt and marked for upkeep to remove.
+  - A write happens before the reply; a 「记下了」 the model writes with nothing saved is removed.
+  - A replace or edit supersedes the old claim (never deleted, one active claim per line); the trail keeps the old text.
+  - Passwords, verification codes, card, ID and student numbers are never stored (refused, 422 on a save, masked in quotes and the trail).
+  - Sections are decided in the order 决定 → 偏好 → 近况 / 没办完的事 → 关于我 (`MEMORY_SECTION_RULES`, shared by chat and upkeep).
+  - After a search, a quote not in the results is replaced by the results word for word.
+- A new migration is rehearsed on a copy of the backup before an update (`deploy/migration-rehearsal.sh`, run by `update.sh`).
 
 ## Where the code is
 
@@ -94,6 +103,8 @@ The student often asks without context: 「导员回了吗」「今晚还去吗�
 | Tables `memory_pages`, `memory_claims`; the USER.md move | `app/server/db/migrations/0022_memory_layers.sql` |
 | `search_memory`: arguments, ranking, result block | `packages/domain/src/memory-search.ts`; `app/server/src/modules/understanding/recall.ts`; the tool and rules in `tools.ts` |
 | Dreaming | `packages/domain/src/dreaming.ts`; `app/server/src/modules/dreaming/` |
+| Guards (relation words, forbidden values, scope, save claims, quotes) and the shared writing rules | `packages/domain/src/memory-guards.ts`, `memory-rules.ts` |
+| Migration rehearsal before an update | `deploy/migration-rehearsal.sh` |
 
 ## Open questions
 

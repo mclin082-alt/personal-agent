@@ -217,7 +217,7 @@ export function createServices(deps: ServiceDeps): Services {
         : null;
   const memory = createMemory({ appDb: deps.appDb, ...timeOpt });
   // search_memory (ADR 0048): the person's conversation, memory, pages and workspace.
-  const recall = createRecall({ inbox, memory, artifacts, tasks });
+  const recall = createRecall({ inbox, memory, artifacts, tasks, ...timeOpt });
   const luckin = createLuckin({
     appDb: deps.appDb,
     memory,

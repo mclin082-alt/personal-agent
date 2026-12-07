@@ -6,6 +6,8 @@ import {
   SEARCH_MAX_OTHER_HITS,
   type SearchMemoryArgs,
   type SearchResult,
+  scopedExpired,
+  shanghaiDate,
   shanghaiDayRange,
   snippet,
 } from '@pa/domain';
@@ -34,7 +36,9 @@ export function createRecall(o: {
   readonly memory: Pick<Memory, 'search'>;
   readonly artifacts?: Pick<Artifacts, 'list' | 'get'> | null;
   readonly tasks?: Pick<Tasks, 'listGoals'> | null;
+  readonly now?: () => Date;
 }): Recall {
+  const now = o.now ?? (() => new Date());
   return {
     async search(scope, args, messageId = null) {
       const range = {
@@ -86,10 +90,12 @@ export function createRecall(o: {
           });
         })(),
       ]);
-      const other = rankHits([...memory.filter((h) => h.score > 0), ...documents, ...goals]).slice(
-        0,
-        SEARCH_MAX_OTHER_HITS,
-      );
+      // Muse 1.2: a scoped rule past its last day is history, not a current rule.
+      const today = shanghaiDate(now());
+      const marked = memory
+        .filter((h) => h.score > 0)
+        .map((h) => (scopedExpired(h.text, today) ? { ...h, label: `${h.label}（已过期，不再有效）` } : h));
+      const other = rankHits([...marked, ...documents, ...goals]).slice(0, SEARCH_MAX_OTHER_HITS);
       return { conversation, other };
     },
   };

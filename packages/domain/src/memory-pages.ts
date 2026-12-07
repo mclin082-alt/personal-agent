@@ -55,7 +55,7 @@ export function pageGist(body: string): string {
   const first = pool.find((l) => l.trim() !== '' && !/^#{1,6}\s/.test(l)) ?? '';
   return first
     .replace(/^\s*[-*•]\s*/, '')
-    .replace(/\s*（\d{1,2}月\d{1,2}日）\s*$/, '')
+    .replace(/\s*（\d{1,2}月\d{1,2}日起?）\s*$/, '')
     .trim()
     .slice(0, 60);
 }

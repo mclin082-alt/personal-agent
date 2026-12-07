@@ -132,7 +132,7 @@ describe('memory: identity pages, claims, search and dreaming', () => {
     llm.push(
       toolCall('remember', { file: 'person', name: '导员', add: '辅导员', section: '关系', replace: null }),
     );
-    await say(a, '导员管奖学金');
+    await say(a, '导员是我们辅导员，管奖学金');
     later(5);
     llm.push(
       toolCall('remember', {
@@ -179,7 +179,11 @@ describe('memory: identity pages, claims, search and dreaming', () => {
     );
     expect(saved.statusCode).toBe(200);
     expect((await claims(a)).find((x) => x.text === '辅导员，姓李')?.source).toBe('you');
-    expect((await claims(a)).find((x) => x.text === '辅导员')?.status).toBe('removed');
+    // An edit in place supersedes the old line, so the chain can be read back (Muse 1.5).
+    expect((await claims(a)).find((x) => x.text === '辅导员')).toMatchObject({
+      status: 'superseded',
+      supersededBy: '辅导员，姓李',
+    });
     expect(
       (await req(b, 'DELETE', `/api/memory-files?path=${encodeURIComponent('memory/people/小王.md')}`))
         .statusCode,
@@ -298,13 +302,17 @@ describe('memory: identity pages, claims, search and dreaming', () => {
       { add: '目标先 120 斤', section: null, replace: '目标 130 斤' },
       { kind: 'chat', note: '先 120' },
     );
-    await memory.remember(scope, {
-      file: 'person',
-      name: '教练',
-      add: '健身房教练，说 120 比较稳',
-      section: '关系',
-      replace: null,
-    });
+    await memory.remember(
+      scope,
+      {
+        file: 'person',
+        name: '教练',
+        add: '健身房教练，说 120 比较稳',
+        section: '关系',
+        replace: null,
+      },
+      { kind: 'chat', note: '教练是我健身房教练，说 120 比较稳' },
+    );
     await stack.services.artifacts.create(scope, {
       messageId: null,
       kind: 'report',
@@ -403,7 +411,7 @@ describe('memory: identity pages, claims, search and dreaming', () => {
 
   it('the upkeep pass also keeps USER.md and the pages', async () => {
     llm.push('好的');
-    await say(a, '我妈下周来成都看我，她不吃辣');
+    await say(a, '我妈妈下周来成都看我，她不吃辣');
     later(25);
     llm.push({
       changes: [

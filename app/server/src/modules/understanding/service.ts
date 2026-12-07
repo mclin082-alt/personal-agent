@@ -1,6 +1,7 @@
 import {
   ALWAYS_MEMORIES,
   backgroundItems,
+  claimsSaved,
   type Extraction,
   extractionSchema,
   findTasksReply,
@@ -12,15 +13,19 @@ import {
   LUCKIN_NOT_ENABLED_REPLY,
   LUCKIN_UNAVAILABLE_REPLY,
   luckinPreviewReply,
+  NOT_SAVED_REPLY,
   normalizeGoalPlan,
   rememberReply,
   SEARCH_MEMORY_FAILED_REPLY,
   searchAnswerSchema,
   searchNothingReply,
+  searchQuotedReply,
+  searchResultSources,
   searchResultText,
   shanghaiIso,
   shanghaiWindows,
   TOOL_MEMORIES,
+  unverifiedQuotes,
   WEATHER_CITY_UNKNOWN_REPLY,
   WEATHER_UNAVAILABLE_REPLY,
   WEB_ANSWER_FAILED_REPLY,
@@ -33,6 +38,7 @@ import {
   webAnswerSchema,
   webSearchCapReply,
   webSearchReply,
+  withoutSaveClaims,
 } from '@pa/domain';
 import type { Logger } from 'pino';
 import type { AppDb } from '../../platform/db.ts';
@@ -93,6 +99,8 @@ import { applyWriteItems, type NumberedItem } from './write-items.ts';
 
 /** Context for typed messages: the last few turns of the last two hours (goal questions and answers). */
 const RECENT_TURNS = 6;
+/** Messages looked at for the student's own words (a relation, Muse 1.1). */
+const RECENT_WORDS_TURNS = 30;
 const RECENT_WINDOW_MS = 2 * 3_600_000;
 /** Saved items of the recent conversation the model sees, numbered, and can change (N17). */
 const LISTED_ITEMS = 20;
@@ -174,6 +182,11 @@ export type ProcessOutcome =
   | 'agent';
 
 type Limited = { readonly limited: 'daily' | 'weekly'; readonly resetsAt: Date };
+/** What one reply did so far: whether it had a remember step, and whether one saved. */
+interface TurnState {
+  readonly remembered: boolean;
+  saved: boolean;
+}
 
 export interface Understanding {
   /** Idempotent: only a message in `received` is processed. */
@@ -437,13 +450,26 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     // Every request of the message is done, in order (chat round 2). Each step replies; the
     // message is finished once at the end, unless a step already finished it (a limit).
     let outcome: ProcessOutcome = 'answer';
-    for (const step of chosen) {
-      const r = await runStep(scope, llm, messageId, text, at, step, context.items);
+    // Muse 1.3: memory is written before the answer, and the answer may say "saved" only after a
+    // save succeeded; remember steps go first, then the rest in the model's order.
+    const turn: TurnState = { remembered: chosen.some((c) => c.kind === 'remember'), saved: false };
+    const steps = [
+      ...chosen.filter((c) => c.kind === 'remember'),
+      ...chosen.filter((c) => c.kind !== 'remember'),
+    ];
+    for (const step of steps) {
+      const r = await runStep(scope, llm, messageId, text, at, step, context.items, turn);
       if (r === 'limited' || r === 'document') return r;
       if (r === 'written' || outcome === 'answer') outcome = r;
     }
     await inbox.finish(scope, messageId, 'processed');
     return outcome;
+  }
+
+  /** The student's own recent messages: a relation is written only in these words (Muse 1.1). */
+  async function recentWords(scope: UserScope): Promise<string[]> {
+    const turns = await inbox.conversation(scope, RECENT_WORDS_TURNS);
+    return turns.filter((m) => m.direction === 'in' && m.text).map((m) => m.text);
   }
 
   /** One tool result of a typed message. Replies to the student; does not finish the message. */
@@ -455,14 +481,20 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
     at: Date,
     chosen: ToolsOutcome | { kind: 'extracted'; extraction: Extraction },
     items: readonly NumberedItem[],
+    turn: TurnState = { remembered: false, saved: false },
   ): Promise<ProcessOutcome> {
     const answer = async (reply: string): Promise<ProcessOutcome> => {
       await inbox.reply(scope, reply, null);
       return 'answer';
     };
     switch (chosen.kind) {
-      case 'words':
-        return answer(chosen.text);
+      case 'words': {
+        // Muse 1.3: no "记下了" unless a save in this reply succeeded.
+        if (turn.saved || !claimsSaved(chosen.text)) return answer(chosen.text);
+        const rest = withoutSaveClaims(chosen.text);
+        if (rest) return answer(rest);
+        return turn.remembered ? 'answer' : answer(NOT_SAVED_REPLY);
+      }
       case 'write_items':
         return writeItems(scope, messageId, at, chosen.args, items);
       case 'find_my_tasks':
@@ -552,8 +584,12 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
       case 'remember': {
         // ADR 0043: one line in the memory document, written by the server; the reply says what.
         if (!opts.memory) return 'answer';
-        const r = await opts.memory.remember(scope, chosen.args, { kind: 'chat', note: text });
-        return answer(rememberReply(r, r.file));
+        const said = [text, ...(await recentWords(scope))];
+        const r = await opts.memory.remember(scope, chosen.args, { kind: 'chat', note: text, said });
+        if (r.kind === 'added' || r.kind === 'replaced' || r.kind === 'removed') turn.saved = true;
+        // A relation the student never said is dropped without a word (Muse 1.1).
+        const line = rememberReply(r, r.file);
+        return line ? answer(line) : 'answer';
       }
       case 'search_memory': {
         // ADR 0048: read only, the person's own data. A second call answers from the results,
@@ -580,7 +616,15 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
           },
         );
         if (written && 'limited' in written) return limitedOutcome(scope, messageId, written);
-        return answer(written ? written.answer : SEARCH_MEMORY_FAILED_REPLY);
+        if (!written) return answer(SEARCH_MEMORY_FAILED_REPLY);
+        // Muse P3: every quote must be word for word in the results; otherwise the hits are shown
+        // as they are instead of the written answer.
+        const off = unverifiedQuotes(written.answer, [...searchResultSources(found), text]);
+        if (off.length) {
+          log.warn({ messageId, quotes: off.length }, 'search answer quoted words not in the results');
+          return answer(searchQuotedReply(found));
+        }
+        return answer(written.answer);
       }
       case 'propose_goal': {
         // Creates no task: saves the plan as a card the student confirms (ADR 0024).

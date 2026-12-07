@@ -14,6 +14,11 @@ export const rawToolCall = (name: string, raw: string) => ({ __rawToolCall: { na
 
 /** Several tool calls in one model turn (agent runtime). */
 export const toolCalls = (...calls: { name: string; args: object }[]) => ({ __toolCalls: calls });
+/** Words and tool calls in one model turn. */
+export const wordsAndCalls = (text: string, ...calls: { name: string; args: object }[]) => ({
+  __toolCalls: calls,
+  __text: text,
+});
 
 export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
   const calls: LlmRequest[] = [];
@@ -37,7 +42,7 @@ export function fakeLlm(steps: Step[] = [], model = 'fake-model') {
       if (typeof step === 'object' && '__toolCalls' in step) {
         const list = (step as ReturnType<typeof toolCalls>).__toolCalls;
         return {
-          text: '',
+          text: (step as { __text?: string }).__text ?? '',
           toolCalls: list.map((c) => ({ name: c.name, arguments: JSON.stringify(c.args) })),
           ...usage,
         };

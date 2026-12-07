@@ -8,6 +8,9 @@ import {
   kindOf,
   MAX_GOAL_ITEMS,
   MAX_WRITE_ITEMS,
+  MEMORY_RELATION_RULE,
+  MEMORY_SCOPE_RULE,
+  MEMORY_SECTION_RULES,
   type OrderLuckinArgs,
   orderLuckinArgsSchema,
   type ProposeGoalArgs,
@@ -289,7 +292,7 @@ export const REMEMBER_TOOL: ToolDefinition = {
       name: {
         ...nullableString,
         description:
-          'for person and group: the name the student uses for them, short ("小王", "导员", "我妈", "篮球队"); null otherwise. A new page starts with who they are to the student, under 关系 ("室友，同专业"); what is happening to them is a separate line under 近况 ("12月16日去北京面试字节")',
+          'for person and group: the name the student uses for them, short ("小王", "导员", "我妈", "篮球队"); null otherwise. A new page starts with who they are to the student, under 关系, in exactly the student\'s words and nothing more ("我室友小王" → "室友"); what is happening to them is a separate line under 近况 ("12月16日去北京面试字节")',
       },
       add: {
         ...nullableString,
@@ -304,12 +307,22 @@ export const REMEMBER_TOOL: ToolDefinition = {
       section: {
         ...nullableString,
         description:
-          '关于我 = who they are (study, work, where, habits; goes to USER.md); 近况 = their state now (sick, exam week, travelling); 没办完的事 = waiting for something or still to do, with no fixed time; 决定 = a decision they made, with its reason; 偏好 = how they want things and to be helped; on a person or group page: 关系 = who they are to the student, as the student said it, 近况, 偏好, 其他; or another heading already in the file',
+          'decide in this order: 决定 = a choice they made that changes what happens next ("以后…", "改成…", "先只…"), with its reason; 偏好 = a lasting way they like things done or a taste; 近况 = their state now, which changes and ends (sick, exam week, travelling); 没办完的事 = waiting for something or still to do, with no fixed time; 关于我 = a stable fact about who they are (study, work, where, family; goes to USER.md). On a person or group page: 关系 = who they are to the student, in the student\'s exact words only, 近况, 偏好, 其他; or another heading already in the file',
       },
       replace: {
         ...nullableString,
         description:
           'part of an existing line, copied exactly from the document, that this fact replaces or that is now wrong, outdated or done; null when nothing in the document is affected',
+      },
+      scope: {
+        ...nullableString,
+        description:
+          'only for a rule or arrangement that holds for a time or in some cases: where or when it applies, and how it ends when that is not a day ("这周内", "考试周内，考完就不用了"); null for a lasting fact',
+      },
+      until: {
+        ...nullableString,
+        description:
+          'with scope: the last day it holds, YYYY-MM-DD ("这周" ends on Sunday); null when it has no day',
       },
     },
     required: ['add', 'section', 'replace'],
@@ -325,11 +338,14 @@ Memory:
 - Where it goes: who they are → section 关于我 (USER.md); their state, open matters, decisions, preferences → the memory document; a person or group in their life → file person or group with name (one page each: who they are to the student under 关系, then what matters about them). The index of pages and the pages of anyone named in the conversation are in memory below.
 - A decision carries its date (the app adds it) and its reason when they gave one. When a decision or fact changes (booked, cancelled, moved, done, the cold is better, "还是改回 120"), do not add a second line that contradicts the first: set replace to the old line's text so it is updated where it is, or removed when nothing new replaces it. A dated line in 近况 that is plainly over is removed the same way when you notice it.
 - When the student corrects something you had wrong, fix every place that holds it: each line in memory and on pages (one remember call each), and the item through write_items when an item holds it.
-- Attribution: a preference or decision is written as the student's only when they said it; what someone else said or wants is written as theirs ("导员说…"). A relation is written only as the student said it; never guess one. Something you inferred and they did not say: set inferred true. A scoped rule keeps its scope ("考试周内：…").
+- Attribution: a preference or decision is written as the student's only when they said it; what someone else said or wants is written as theirs ("导员说…"). Something you inferred and they did not say: set inferred true.
+- ${MEMORY_SECTION_RULES}
+- ${MEMORY_RELATION_RULE}
+- ${MEMORY_SCOPE_RULE}
 - Write days, not "最近", "前几天" or "下周": resolve them against the message time ("12月10日去成都").
 - Never note passwords, codes, card, ID or student numbers, or other people's private matters.
 - Your own files go through remember too, with file set: when the student corrects how you work for them ("别每次都问我要不要提醒", "地点写全称", "你又把下午写成上午了"), add the lesson to file agents (section 教训), phrased as a rule for next time, with its scope when it has one ("出行时：…", "考试周内：…"); facts about them and what they like stay in the memory document. Only when they ask you to talk differently ("说话别那么正式", "别用感叹号"), change file soul (section 说话). Only when they name you or ask for a new name ("以后叫你小林"), set file identity, add "名字：小林" and replace "名字：".
-- The app tells the student what was saved; you may also answer in words in the same reply.`;
+- The app tells the student what was saved, and only after it was saved; never say you saved or remembered something yourself ("记下了", "记住了") unless remember is in this reply.`;
 
 /**
  * ADR 0048 (Muse's memory_search): read only, for everyone. Asked for their own words or where

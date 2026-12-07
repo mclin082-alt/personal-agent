@@ -142,3 +142,31 @@ export const SEARCH_MEMORY_FAILED_REPLY = '查过去的记录时出了点问题�
 export function searchNothingReply(keywords: readonly string[]): string {
   return `翻了过去的对话和记忆，没找到「${keywords.join('、')}」相关的内容。换个说法我再找找？`;
 }
+
+const dayTime = (iso: string) => {
+  const t = when(iso);
+  return `${Number(t.slice(5, 7))}月${Number(t.slice(8, 10))}日 ${t.slice(11)}`;
+};
+
+/**
+ * The answer when the written one quoted words the results do not hold (ADR 0048, Muse P3): the
+ * hits themselves, word for word, so nothing unsaid is ever shown as said.
+ */
+export function searchQuotedReply(r: SearchResult): string {
+  const said = r.conversation
+    .slice(0, 3)
+    .map(
+      (h) => `- ${dayTime(h.hit.at)} ${h.hit.from === 'student' ? '你说' : '我说'}：「${clean(h.hit.text)}」`,
+    );
+  if (said.length) return ['找到这些原话（照原文）：', ...said].join('\n');
+  const noted = r.other.slice(0, 3).map((h) => `- ${clean(h.label)}：${clean(h.text)}`);
+  return ['过去的对话里没找到原话。记忆里有这些（是我整理的，不是你的原话）：', ...noted].join('\n');
+}
+
+/** Everything the results hold, for checking quotes against. */
+export function searchResultSources(r: SearchResult): string[] {
+  return [
+    ...r.conversation.flatMap((h) => [h.hit, h.before, h.after].flatMap((t) => (t ? [clean(t.text)] : []))),
+    ...r.other.flatMap((h) => [clean(h.label), clean(h.text)]),
+  ];
+}
