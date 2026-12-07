@@ -95,6 +95,50 @@ def O(*p):
     return _blk(13, "ordered", *p)
 
 
+def TABLE(rows):
+    """A table: rows is a list of rows, each a list of cells; the first row is the header.
+    A cell is a string or a list of parts (as for T)."""
+    return {"_table": rows}
+
+
+# Feishu's 文本绘图 add-on, which renders Mermaid source.
+MERMAID_COMPONENT = "blk_631fefbbae02400430b8f9f4"
+
+
+def MERMAID(code):
+    record = json.dumps({"data": code, "theme": "default", "view": "chart"}, ensure_ascii=False)
+    return {"block_type": 40, "add_ons": {"component_type_id": MERMAID_COMPONENT, "record": record}}
+
+
+def _table_descendants(rows):
+    n_cols = max(len(r) for r in rows)
+    desc, cells = [], []
+    for i, row in enumerate(rows):
+        for j in range(n_cols):
+            cell = row[j] if j < len(row) else ""
+            parts = [cell] if isinstance(cell, str) else cell
+            if i == 0:
+                parts = [(x,) if isinstance(x, str) else x for x in parts]
+            cid, tid = f"c{i}_{j}", f"t{i}_{j}"
+            cells.append(cid)
+            desc.append({"block_id": cid, "block_type": 32, "table_cell": {}, "children": [tid]})
+            desc.append({"block_id": tid, **T(*parts)})
+    table = {
+        "block_id": "tbl",
+        "block_type": 31,
+        "table": {
+            "property": {
+                "row_size": len(rows),
+                "column_size": n_cols,
+                "column_width": [max(100, 700 // n_cols)] * n_cols,
+                "header_row": True,
+            }
+        },
+        "children": cells,
+    }
+    return [table] + desc
+
+
 # ---- wiki / docx ----------------------------------------------------------
 
 def node(tok):
@@ -254,14 +298,35 @@ def _text(b):
 
 
 def insert(tok, index, new_blocks):
+    """Insert blocks under the page at index. TABLE(...) items are created with nested cells."""
     doc = doc_of(tok)
-    for i in range(0, len(new_blocks), 40):
+    plain = []
+
+    def flush():
+        nonlocal index
+        for i in range(0, len(plain), 40):
+            api(
+                "POST",
+                f"/docx/v1/documents/{doc}/blocks/{doc}/children?document_revision_id=-1",
+                {"children": plain[i : i + 40], "index": index},
+            )
+            index += len(plain[i : i + 40])
+            time.sleep(0.4)
+        plain.clear()
+
+    for b in new_blocks:
+        if "_table" not in b:
+            plain.append(b)
+            continue
+        flush()
         api(
             "POST",
-            f"/docx/v1/documents/{doc}/blocks/{doc}/children?document_revision_id=-1",
-            {"children": new_blocks[i : i + 40], "index": index + i},
+            f"/docx/v1/documents/{doc}/blocks/{doc}/descendant?document_revision_id=-1",
+            {"index": index, "children_id": ["tbl"], "descendants": _table_descendants(b["_table"])},
         )
+        index += 1
         time.sleep(0.4)
+    flush()
 
 
 def update_block(tok, block_id, elements):
