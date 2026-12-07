@@ -24,10 +24,12 @@ This skill counts as the owner asking for Feishu (AGENTS.md, "Feishu"). Write on
 
 4. **Write.** The page has this layout:
    - Title: the question the page answers, or a short clear name.
-   - A line: `最后更新：YYYY-MM-DD。来源：…` (which discussion, which tools), plus links to related pages.
+   - A line: `来源：…` (which discussion, which tools), plus links to related pages. The date goes in 「修订记录」 at the end, not here.
    - **「我的结论（我自己写）」**, at the top: the owner's sentence, word for word. Fix typos only. Never rephrase it, shorten it or "improve" it. Add the new sentence above older ones, with its date.
    - Below it, the agent's sections: reasons, data, examples, what is still open. Write in the first person, as the owner's own notes, not as a chat reply ("你…"). Plain Chinese.
    - Label every fact: 已核实 / 官网说法 / 第三方估计 / 单一来源 / 我的猜想（未验证）, with a link or source name.
+   - Section headings state the conclusion. A long page opens with one overview diagram; a diagram or table goes in only where deleting it would lose information (AGENTS.md, "Writing").
+   - End with 「修订记录」: one line per change, date first.
    - Current state only. Replace a superseded claim in place; do not stack the old answer and the new one. If something was **decided**, it also goes into 决策记录, and only when the owner actually decided it.
 
 5. **Never overwrite the owner's edits.**
@@ -65,6 +67,6 @@ python3 .claude/skills/chendian/feishu.py update-block <node_token> <block_id> <
 python3 .claude/skills/chendian/feishu.py rewrite <node_token> <blocks.json>          # replace the whole page (see step 5)
 ```
 
-The block JSON is a list of Feishu docx blocks. From Python, build them with the helpers in `feishu.py`: `T` (text), `H` (heading 2), `B` (bullet), `O` (numbered). Each takes parts: a string, `("bold",)`, or `("text", "https://link")`. Link URLs are URL-encoded automatically.
+The block JSON is a list of Feishu docx blocks. From Python, build them with the helpers in `feishu.py`: `T` (text), `H` (heading 2), `B` (bullet), `O` (numbered). Each takes parts: a string, `("bold",)`, or `("text", "https://link")`. Link URLs are URL-encoded automatically. `TABLE(rows)` makes a table (first row is the header; a cell is a string or a list of parts) and `MERMAID(code)` a diagram (Feishu's 文本绘图 add-on); both go in the same list as other blocks.
 
 Wiki base URL: `https://jcn6q1v5652h.feishu.cn/wiki/<node_token>`.

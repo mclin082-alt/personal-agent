@@ -18,6 +18,25 @@ Working rules for every coding agent on this project. This file holds only what 
 - When a document is written, changed or relevant, give its title and full address. Repo files: `https://github.com/mclin082-alt/personal-agent/blob/main/<path>` (opens only once on origin/main). Feishu: the wiki URL.
 - Keep requirement, plan and evidence apart. "Doc exists", "code exists", "deployed" and "worked for a real user" are different states; say which.
 
+## Writing: diagrams, tables, structure
+
+A diagram or a table only where it carries what prose cannot. The test, before adding one: if it were deleted, would the reader lose information? If not, leave it out. Most replies stay plain text; a short answer, a confirmation or a correction never gets a diagram. Keep this condition: Muse once turned the same rule into "a diagram in every reply" and buried the one diagram that mattered.
+
+- **Diagram (Mermaid)** where the content is a structure: a flow, a dependency, layers, a loop, a before and after. Pick the shape that matches the logic.
+- **Table** where several things are compared on the same dimensions.
+- **Headings state the conclusion**, not a category: 「记忆是主动性的前提」, not 「背景」.
+- **A long document opens with one overview diagram**, and its sections follow that diagram's order. Inside sections, the same test applies.
+- **Dates go in a change log at the end**, not in headings or the body. Not for things that are chronological by purpose: daily files, the Feishu Daily, 决策记录.
+- **Plans and deliverables**: when the owner asks what to do, give a few deliverable keywords, not a timetable or paragraphs, unless they ask for detail.
+
+| | Chat | Feishu | Repo |
+| --- | --- | --- | --- |
+| Diagram | Mermaid renders in the app (checked): draw where the test passes | `feishu.MERMAID(code)` (文本绘图 add-on) | Mermaid in Markdown; GitHub renders it |
+| Table | Markdown table | `feishu.TABLE(rows)` | Markdown table |
+| Overview diagram | Not needed | Long pages | Documents that have a structure to show |
+| Conclusion headings | The first sentence is the answer | Yes | Yes |
+| Dates | As usual | Change log at the end of topic pages; Daily and 决策记录 stay chronological | Change log at the end of design docs ([rules](docs/design/README.md)); daily files and ADR status lines stay as they are |
+
 ## Project
 
 Personal Agent: a Chinese version of muse, for everyone in China.
