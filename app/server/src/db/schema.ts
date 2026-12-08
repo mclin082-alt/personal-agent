@@ -443,7 +443,7 @@ export const memories = pgTable(
 
 /**
  * The memory trail (ADR 0046): one row for every change to the memory document and the
- * assistant's own files, with where it came from. Shown as memory/YYYY-MM-DD.md.
+ * assistant's own files, with where it came from. Shown as memory/changes/YYYY-MM-DD.md (ADR 0050).
  */
 export const memoryLog = pgTable(
   'memory_log',
@@ -477,7 +477,8 @@ export const memoryPages = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    kind: text('kind', { enum: ['person', 'group', 'dream', 'alignment'] }).notNull(),
+    // daily: one note per Shanghai day, named YYYY-MM-DD (ADR 0050).
+    kind: text('kind', { enum: ['person', 'group', 'dream', 'alignment', 'daily'] }).notNull(),
     name: text('name').notNull(),
     body: text('body').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

@@ -82,7 +82,7 @@ describe('proactive loop', () => {
         expect.objectContaining({
           name: 'memory',
           title: '我的记忆',
-          body: '## 近况\n- 这周感冒，在家休息（12月2日）',
+          body: '## 事实\n- 这周感冒，在家休息（12月2日）',
         }),
       ]);
 
@@ -94,7 +94,7 @@ describe('proactive loop', () => {
       await req(a, 'POST', '/api/messages', { text: '感冒好了' });
       await stack.drain();
       expect(llm.calls.at(-1)?.system).toContain(
-        '<memory name="memory">\n## 近况\n- 这周感冒，在家休息（12月2日）\n</memory>',
+        '<memory name="memory">\n## 事实\n- 这周感冒，在家休息（12月2日）\n</memory>',
       );
       expect((await conversation(a)).at(-1).text).toBe('已更新：感冒好了（替换了：这周感冒，在家休息）');
     });

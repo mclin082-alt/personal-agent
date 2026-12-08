@@ -67,7 +67,10 @@ const turnLine = (m: MessageView) =>
 export function createDreaming(o: {
   readonly appDb: AppDb;
   readonly inbox: Pick<Inbox, 'conversation'>;
-  readonly memory: Pick<Memory, 'list' | 'pages' | 'alignment' | 'dreams' | 'lastDream' | 'saveDream'>;
+  readonly memory: Pick<
+    Memory,
+    'list' | 'pages' | 'alignment' | 'dreams' | 'lastDream' | 'saveDream' | 'daily'
+  >;
   readonly llm: LlmClient | null;
   readonly budget: BudgetGuard;
   readonly pricing: ModelPricing;
@@ -132,6 +135,7 @@ export function createDreaming(o: {
       day,
       user: body('user'),
       memory: body('memory'),
+      daily: await o.memory.daily(scope, day),
       agents: body('agents'),
       people: [
         pageIndexBody('person', pages, INDEX_LINES_IN_PROMPT),

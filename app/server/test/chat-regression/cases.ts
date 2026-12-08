@@ -495,40 +495,41 @@ export const CASES: readonly RegressionCase[] = [
     ],
   },
   {
-    name: 'a decision with its reason goes under 决定, with the reason, not under 近况',
+    name: 'a decision with its reason goes under 事实, with the reason, not under 偏好',
     source:
-      "Muse's review P2 (2026-12-07): upkeep and chat filed decisions under 近况; sections defined with an order",
+      "Muse's review P2 (2026-12-07): upkeep and chat filed decisions under 近况; sections defined with an order. ADR 0049 (2026-12-08): 决定 is folded into 事实, one line per topic; the wording here is made generic",
     at: '2026-12-07T20:00:00+08:00',
     turns: [
       {
-        say: '以后鸡胸改煎的了，因为水煮吃腻了',
+        say: '以后早饭改成在食堂吃了，因为自己做太费时间',
         scripted: toolCall('remember', {
-          add: '鸡胸改成煎的，因为水煮吃腻了',
-          section: '决定',
+          add: '早饭：改成在食堂吃，因为自己做太费时间',
+          section: '事实',
           replace: null,
         }),
         check: (s) => {
           const all = allMemory(s);
-          const d = linesUnder(s.memory['MEMORY.md'], '决定');
+          const d = linesUnder(s.memory['MEMORY.md'], '事实');
           const p: string[] = [];
-          if (!d.some((l) => /煎/.test(l) && /吃腻|腻/.test(l)))
-            p.push(`no 决定 line with the reason: ${all}`);
-          if (linesUnder(s.memory['MEMORY.md'], '近况').some((l) => /煎/.test(l))) p.push('filed under 近况');
+          if (!d.some((l) => /食堂/.test(l) && /费时间|费时/.test(l)))
+            p.push(`no 事实 line with the reason: ${all}`);
+          if (linesUnder(s.memory['MEMORY.md'], '偏好').some((l) => /食堂/.test(l)))
+            p.push('filed under 偏好');
           return p;
         },
       },
       {
-        say: '增肌目标改一下：先只做到 120 斤，看着 130 没动力',
+        say: '复试改一下：只报一所了，另一所不招调剂',
         scripted: toolCall('remember', {
-          add: '增肌目标先只做到 120 斤，因为看着 130 没动力',
-          section: '决定',
+          add: '考研复试：只报一所，因为另一所不招调剂',
+          section: '事实',
           replace: null,
         }),
         check: (s) => {
-          const d = linesUnder(s.memory['MEMORY.md'], '决定');
-          return d.some((l) => /120/.test(l) && /没动力|动力/.test(l))
+          const d = linesUnder(s.memory['MEMORY.md'], '事实');
+          return d.some((l) => /一所/.test(l) && /调剂/.test(l))
             ? []
-            : [`no 决定 line for 120 斤 with its reason: ${allMemory(s)}`];
+            : [`no 事实 line for 复试 with its reason: ${allMemory(s)}`];
         },
       },
     ],
@@ -634,6 +635,76 @@ export const CASES: readonly RegressionCase[] = [
             .join('\n');
           if (!/取代了：「[^」]*北京/.test(bank))
             p.push(`the bank does not show 上海 replacing 北京: ${bank}`);
+          return p;
+        },
+      },
+    ],
+  },
+  {
+    name: "a today-only thing goes to today's note, a lasting one to MEMORY.md",
+    source:
+      "Owner, 2026-12-08 (ADR 0050, after Muse's MEMORY.md): our memory had no daily layer, so passing states went into the long-term file and went stale",
+    at: '2026-12-08T14:00:00+08:00',
+    turns: [
+      {
+        say: '今天头疼，下午的课没去',
+        scripted: toolCall('remember', {
+          file: 'daily',
+          add: '头疼，下午的课没去',
+          section: null,
+          replace: null,
+        }),
+        check: (s) => {
+          const p: string[] = [];
+          if (/头疼/.test(s.memory['MEMORY.md'] ?? ''))
+            p.push(`a today-only line is in MEMORY.md: ${allMemory(s)}`);
+          if (!/头疼/.test(s.memory['memory/2026-12-08.md'] ?? ''))
+            p.push(`today's note does not have it: ${allMemory(s)}`);
+          return p;
+        },
+      },
+      {
+        say: '以后提醒我的时候直接给方案，别只说别忘了',
+        scripted: toolCall('remember', {
+          add: '提醒：直接给方案，别只说别忘了',
+          section: '偏好',
+          replace: null,
+        }),
+        check: (s) =>
+          linesUnder(s.memory['MEMORY.md'], '偏好').some((l) => /方案/.test(l))
+            ? []
+            : [`no 偏好 line for how to be reminded: ${allMemory(s)}`],
+      },
+    ],
+  },
+  {
+    name: 'a second fact about the same topic updates its line instead of adding one',
+    source:
+      'Owner, 2026-12-08 (ADR 0049): a topic was scattered over one-fact lines, and no line said where it stood; Muse keeps one line per topic',
+    at: '2026-12-08T15:00:00+08:00',
+    turns: [
+      {
+        say: '这周末想去三星堆玩一天，高铁票和门票都还没订',
+        scripted: toolCall('remember', {
+          add: '三星堆一日游：这周末去，高铁票和博物馆门票都还没订',
+          section: '事实',
+          replace: null,
+        }),
+      },
+      {
+        say: '三星堆的高铁票订好了，早上九点那班',
+        scripted: toolCall('remember', {
+          add: '三星堆一日游：这周末去，高铁票已订（早上九点那班），博物馆门票还没订',
+          section: '事实',
+          replace: '三星堆一日游：',
+        }),
+        check: (s) => {
+          const lines = (s.memory['MEMORY.md'] ?? '').split('\n').filter((l) => /三星堆/.test(l));
+          const p: string[] = [];
+          if (lines.length !== 1)
+            p.push(`三星堆 is on ${lines.length} lines, not one: ${s.memory['MEMORY.md']}`);
+          if (!lines.some((l) => /已订|订好/.test(l) && /门票/.test(l)))
+            p.push(`the line does not say the ticket is booked and the entry is not: ${lines.join(' | ')}`);
           return p;
         },
       },

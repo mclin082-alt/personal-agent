@@ -1,11 +1,20 @@
 import { z } from 'zod';
 import { SENSITIVE_REFUSED_REPLY } from './memory-guards.ts';
-import { isPageKind, PAGE_KINDS, PAGE_MAX_CHARS, type PageKind, pageName, pagePath } from './memory-pages.ts';
+import {
+  DAILY_MAX_CHARS,
+  dailyPath,
+  isPageKind,
+  PAGE_KINDS,
+  PAGE_MAX_CHARS,
+  type PageKind,
+  pageName,
+  pagePath,
+} from './memory-pages.ts';
 
 /**
  * Memory (ADR 0043, ADR 0045). Files per user:
- * - `memory` 我的记忆 (MEMORY.md): one document the person and the model both edit (who they are,
- *   their state now, what is still open, how they want things);
+ * - `memory` 我的记忆 (MEMORY.md): one document the person and the model both edit, in three
+ *   sections (ADR 0049): 事实, 承诺, 偏好; one line per topic, only what still holds next week;
  * - the assistant's own files (ADR 0045): `identity` (IDENTITY.md, its name), `soul` (SOUL.md,
  *   how it talks and its limits) and `agents` (AGENTS.md, lessons from the person's corrections).
  *   A file the person never changed is not stored: its default is shown and used;
@@ -105,9 +114,19 @@ export function assistantName(identity: string | null | undefined): string {
     .slice(0, 12);
   return name || DEFAULT_ASSISTANT_NAME;
 }
-export const MEMORY_LINE_MAX_CHARS = 120;
-/** Headings the model files lines under; the student may rename or delete them. */
-export const MEMORY_SECTIONS = ['关于我', '近况', '没办完的事', '偏好'] as const;
+/** A line holds one topic (ADR 0049): its state, what is pending, what was decided and why. */
+export const MEMORY_LINE_MAX_CHARS = 400;
+/**
+ * MEMORY.md's headings (ADR 0049), in this order: what is true, what the assistant took on, how
+ * they want things. 关于我 goes to USER.md. The student may rename them or add their own.
+ */
+export const MEMORY_SECTIONS = ['事实', '承诺', '偏好'] as const;
+/** Headings of the memory document before ADR 0049; a line filed under one goes to 事实. */
+const LEGACY_SECTIONS = new Set(['近况', '没办完的事', '决定', '其他']);
+/** The MEMORY.md heading a line goes under: 事实 when none is given or an old one is. */
+export function memorySection(section: string | null | undefined): string {
+  return !section || LEGACY_SECTIONS.has(section) ? MEMORY_SECTIONS[0] : section;
+}
 const DEFAULT_SECTION = '其他';
 
 /** The student's save: the text, and the version (updatedAt) it was loaded at; null = none yet. */
@@ -129,7 +148,7 @@ export const rememberArgsSchema = z
      * are pages, one per person or group, named by `name`.
      */
     file: z
-      .enum([...EDITABLE_MEMORIES, ...PAGE_KINDS])
+      .enum([...EDITABLE_MEMORIES, ...PAGE_KINDS, 'daily'])
       .nullish()
       .transform((f) => f ?? 'memory'),
     /** The person's or group's name, for file person or group. */
@@ -147,7 +166,7 @@ export const rememberArgsSchema = z
       .string()
       .nullish()
       .transform((s) => oneLine(s, MEMORY_LINE_MAX_CHARS)),
-    /** The heading to file `add` under (近况, 没办完的事, 偏好, 关于我 or one already there). */
+    /** The heading to file `add` under (事实, 承诺, 偏好, 关于我 or one already there); none for daily. */
     section: z
       .string()
       .nullish()
@@ -235,7 +254,12 @@ export function applyRemember(
   body: string,
   args: Pick<RememberArgs, 'add' | 'section' | 'replace'>,
   at: Date,
-  opts: { readonly dated?: boolean; readonly max?: number; readonly start?: boolean } = {},
+  opts: {
+    readonly dated?: boolean;
+    readonly max?: number;
+    readonly start?: boolean;
+    readonly defaultSection?: string;
+  } = {},
 ): { readonly body: string; readonly outcome: RememberOutcome } {
   const lines = body.trim() === '' ? [] : body.split('\n');
   const max = opts.max ?? MEMORY_DOC_MAX_CHARS;
@@ -266,10 +290,57 @@ export function applyRemember(
   const fact = factOf(args.add);
   const same = lines.findIndex((l) => isFact(l) && factOf(l) === fact);
   if (same >= 0) return finish(swap(same, dated), { kind: 'added', line: args.add });
-  return finish(insertUnder(lines, args.section ?? DEFAULT_SECTION, dated), {
+  return finish(insertUnder(lines, args.section ?? opts.defaultSection ?? DEFAULT_SECTION, dated), {
     kind: 'added',
     line: args.add,
   });
+}
+
+const shanghaiTime = (at: Date) =>
+  new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(at);
+const TIME_PREFIX = /^\d{1,2}:\d{2}\s+/;
+
+/**
+ * One `remember` call on today's note (ADR 0050): add a line with its time (「- 14:30 …」), or
+ * replace or remove the one line `replace` names. Nothing else changes.
+ */
+export function applyDaily(
+  body: string,
+  args: Pick<RememberArgs, 'add' | 'replace'>,
+  at: Date,
+  max = DAILY_MAX_CHARS,
+): { readonly body: string; readonly outcome: RememberOutcome } {
+  const lines = body.trim() === '' ? [] : body.split('\n');
+  const line = args.add ? `- ${shanghaiTime(at)} ${args.add}` : null;
+  const finish = (out: string[], outcome: RememberOutcome) => {
+    const text = out.join('\n').trim();
+    if (outcome.kind !== 'removed' && text.length > max) return { body, outcome: { kind: 'full' } as const };
+    return { body: text, outcome };
+  };
+  if (args.replace) {
+    const i = findLine(lines, args.replace);
+    if (typeof i !== 'number') return { body, outcome: { kind: i, target: args.replace } };
+    const old = factOf(lines[i] as string).replace(TIME_PREFIX, '');
+    if (line && args.add)
+      return finish(
+        lines.map((l, j) => (j === i ? line : l)),
+        { kind: 'replaced', line: args.add, old },
+      );
+    return finish(
+      lines.filter((_, j) => j !== i),
+      { kind: 'removed', old },
+    );
+  }
+  if (!line || !args.add) return { body, outcome: { kind: 'not_found', target: '' } };
+  const fact = factOf(args.add);
+  if (lines.some((l) => isFact(l) && factOf(l).replace(TIME_PREFIX, '') === fact))
+    return { body, outcome: { kind: 'added', line: args.add } };
+  return finish([...lines, line], { kind: 'added', line: args.add });
 }
 
 /** Each file as the person sees it in System files. */
@@ -284,6 +355,7 @@ export const MEMORY_PATHS: Record<MemoryName, string> = {
 
 /** The reply line under the answer, so a save is never silent; empty for a relation never said. */
 export function rememberReply(o: RememberOutcome, file: MemoryFile = 'memory'): string {
+  if (file.startsWith('daily:')) return dailyReply(o);
   const where = file === 'memory' ? '记忆' : memoryFilePath(file);
   const inFile = file === 'memory' ? '记忆' : `${where} `;
   if (file === 'identity' && (o.kind === 'added' || o.kind === 'replaced')) {
@@ -309,6 +381,28 @@ export function rememberReply(o: RememberOutcome, file: MemoryFile = 'memory'): 
       return '';
     case 'full':
       return `${inFile}满了（${maxCharsOf(file)} 字），这条没记上：先在「资料库 → 系统文件 → ${memoryFilePath(file)}」里删掉一些。`;
+  }
+}
+
+/** Today's note (ADR 0050) says it in its own words: it is not memory, only the day. */
+function dailyReply(o: RememberOutcome): string {
+  switch (o.kind) {
+    case 'added':
+      return `记在今天的笔记：${o.line}`;
+    case 'replaced':
+      return o.old === o.line ? `记在今天的笔记：${o.line}` : `今天的笔记改了：${o.line}（原来：${o.old}）`;
+    case 'removed':
+      return `从今天的笔记划掉了：${o.old}`;
+    case 'not_found':
+      return `今天的笔记里没找到「${o.target}」，没有改动。`;
+    case 'ambiguous':
+      return `今天的笔记里有几条都像「${o.target}」，没有改动。`;
+    case 'sensitive':
+      return SENSITIVE_REFUSED_REPLY;
+    case 'unsaid':
+      return '';
+    case 'full':
+      return `今天的笔记满了（${DAILY_MAX_CHARS} 字），这条没记上。`;
   }
 }
 
@@ -374,14 +468,18 @@ export function coffeeMemoryBody(memory: CoffeeMemory): string {
 // --- files a line can go to (ADR 0048) ----------------------------------------------------------
 
 /** A file `remember` writes: an editable file, or a person's or group's page. */
-export type MemoryFile = EditableMemory | `${PageKind}:${string}`;
+/** A daily note is `daily:YYYY-MM-DD` (ADR 0050). */
+export type MemoryFile = EditableMemory | `${PageKind}:${string}` | `daily:${string}`;
 
 export function memoryFilePath(f: MemoryFile): string {
   const i = f.indexOf(':');
-  return i < 0 ? MEMORY_PATHS[f as EditableMemory] : pagePath(f.slice(0, i) as PageKind, f.slice(i + 1));
+  if (i < 0) return MEMORY_PATHS[f as EditableMemory];
+  const kind = f.slice(0, i);
+  return kind === 'daily' ? dailyPath(f.slice(i + 1)) : pagePath(kind as PageKind, f.slice(i + 1));
 }
 
 export function maxCharsOf(f: MemoryFile): number {
+  if (f.startsWith('daily:')) return DAILY_MAX_CHARS;
   return f.includes(':') ? PAGE_MAX_CHARS : MEMORY_MAX_CHARS[f as EditableMemory];
 }
 

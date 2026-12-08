@@ -75,7 +75,7 @@ describe('memory: the document', () => {
     expect(stale.statusCode).toBe(409);
     expect(stale.json()).toMatchObject({
       error: 'memory_changed',
-      memory: { body: '大三\n\n## 近况\n- 这周期末周（11月12日）' },
+      memory: { body: '大三\n\n## 事实\n- 这周期末周（11月12日）' },
     });
     expect((await save(a, '大四', null)).statusCode).toBe(409);
   });

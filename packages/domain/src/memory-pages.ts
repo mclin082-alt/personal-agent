@@ -35,6 +35,15 @@ export function pageName(s: string | null | undefined): string | null {
 }
 
 const FOLDERS: Record<PageKind, string> = { person: 'people', group: 'groups' };
+
+/**
+ * Daily notes (ADR 0050): what happened that day, one line each with its time, at
+ * memory/YYYY-MM-DD.md, where Muse keeps them. Stored as pages of kind daily, named by the day.
+ */
+export const DAILY_MAX_CHARS = 2500;
+export const dailyPath = (day: string) => `memory/${day}.md`;
+/** The trail of memory changes (ADR 0046) per day; it was at memory/YYYY-MM-DD.md before ADR 0050. */
+export const changesPath = (day: string) => `memory/changes/${day}.md`;
 export const pagePath = (kind: PageKind, name: string) => `memory/${FOLDERS[kind]}/${name}.md`;
 export const indexPath = (kind: PageKind) => `memory/${FOLDERS[kind]}/INDEX.md`;
 
@@ -96,7 +105,7 @@ export type ClaimSource = (typeof CLAIM_SOURCES)[number];
 export const CLAIM_STATUS = ['active', 'superseded', 'removed'] as const;
 export type ClaimStatus = (typeof CLAIM_STATUS)[number];
 
-const EXPERIENCE_SECTIONS = new Set(['近况', '没办完的事', '决定', '承诺']);
+const EXPERIENCE_SECTIONS = new Set(['事实', '承诺', '近况', '没办完的事', '决定']);
 
 /**
  * Which bank a line goes to, from its file and heading. MEMORY.md is mostly what is going on
@@ -167,6 +176,7 @@ export function fileLabel(file: string, page: string | null): string {
   if (file === 'person' && page) return pagePath('person', page);
   if (file === 'group' && page) return pagePath('group', page);
   if (file === 'dream' && page) return `dreams/${page}.md`;
+  if (file === 'daily' && page) return dailyPath(page);
   const fixed: Record<string, string> = {
     memory: 'MEMORY.md',
     user: 'USER.md',
@@ -238,7 +248,7 @@ export const ALIGNMENT_MAX_CHARS = 2500;
 export const dreamPath = (day: string) => `dreams/${day}.md`;
 
 /**
- * Where a System files path points: an editable or deletable page, or a dream day. Null for any
+ * Where a System files path points: an editable or deletable page, a daily note, or a dream day. Null for any
  * other path (the fixed files have their own routes).
  */
 export function parseLayerPath(
@@ -247,8 +257,11 @@ export function parseLayerPath(
   | { readonly kind: PageKind; readonly name: string }
   | { readonly kind: 'dream'; readonly name: string }
   | { readonly kind: 'alignment'; readonly name: string }
+  | { readonly kind: 'daily'; readonly name: string }
   | null {
   if (path === ALIGNMENT_PATH) return { kind: 'alignment', name: ALIGNMENT_NAME };
+  const n = /^memory\/(\d{4}-\d{2}-\d{2})\.md$/.exec(path);
+  if (n?.[1]) return { kind: 'daily', name: n[1] };
   const d = /^dreams\/(\d{4}-\d{2}-\d{2})\.md$/.exec(path);
   if (d?.[1]) return { kind: 'dream', name: d[1] };
   const m = /^memory\/(people|groups)\/(.+)\.md$/.exec(path);

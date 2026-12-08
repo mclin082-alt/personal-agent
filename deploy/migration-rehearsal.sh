@@ -6,7 +6,8 @@
 #   3. keeps a copy of what they will change, applies them, each in one transaction,
 #   4. reconciles: no table lost, no rows lost outside memory; for 0022 (memory layers) every line
 #      of MEMORY.md is still there exactly once (MEMORY.md and USER.md together), USER.md holds only
-#      the 关于我 section, one claim per line of MEMORY.md and AGENTS.md, other files untouched,
+#      the 关于我 section, one claim per line of MEMORY.md and AGENTS.md, other files untouched; for
+#      0023 (three sections) the same line check: every line of MEMORY.md kept exactly once,
 #   5. drops the scratch database. The live database is only read. Prints counts, never contents.
 #
 # On the host (update.sh runs it after the backup):   deploy/migration-rehearsal.sh [backup] [migrations dir]
@@ -79,10 +80,12 @@ done
 [ "$fail" = 1 ] || echo "ok:      no rows lost outside memories"
 
 
-if grep -qx '0022_memory_layers' <<<"$pending"; then
+# 0022 (memory layers) and 0023 (MEMORY.md's three sections, ADR 0049) move memory lines around.
+if grep -qxE '0022_memory_layers|0023_memory_three_sections' <<<"$pending"; then
   lines="regexp_split_to_table(body, E'\\n') as line"
-  # Memory before: the memory document, or before 0020 its four files (关于我, 近况, 没办完的事, 偏好).
-  docs="'memory', 'about', 'status', 'open_loops', 'preferences'"
+  # Memory before: the memory document and, after 0022, USER.md; or before 0020 its four files
+  # (关于我, 近况, 没办完的事, 偏好).
+  docs="'memory', 'user', 'about', 'status', 'open_loops', 'preferences'"
   # A content line: not blank, not a heading; compared without its list mark (0020 turns 「1. 」 into
   # 「- 」) and without trailing spaces (a moved section's last line is trimmed). An empty heading is not content.
   content="btrim(line) <> '' and line !~ '^#{1,6}\\s'"
@@ -98,6 +101,9 @@ if grep -qx '0022_memory_layers' <<<"$pending"; then
   check "memory: other files untouched (AGENTS, SOUL, IDENTITY, coffee…)" "select count(*) from rehearsal.memories r
     left join public.memories m on m.user_id = r.user_id and m.name = r.name
     where r.name not in ($docs) and (m.body is distinct from r.body)"
+fi
+if grep -qx '0022_memory_layers' <<<"$pending"; then
+  lines="regexp_split_to_table(body, E'\\n') as line"
   check "0022: USER.md is the 关于我 section only" "select count(*) from public.memories
     where name = 'user' and btrim(split_part(body, E'\\n', 1)) !~ '^#{1,6}\\s+关于我$'"
   check "0022: no 关于我 heading left in MEMORY.md" "select count(*) from public.memories
@@ -112,6 +118,12 @@ if grep -qx '0022_memory_layers' <<<"$pending"; then
     "$(s "select count(*) from public.memories where name = 'memory'") MEMORY.md and" \
     "$(s "select count(*) from public.memories where name = 'user'") USER.md after;" \
     "$(s "select count(*) from public.memory_claims") claims"
+fi
+if grep -qx '0023_memory_three_sections' <<<"$pending"; then
+  check "0023: no 近况 / 没办完的事 / 决定 heading left in MEMORY.md" "select count(*) from public.memories
+    where name = 'memory' and body ~ '(^|\\n)#{1,6}\\s+(近况|没办完的事|决定)\\s*(\\n|$)'"
+  echo "counts:  $(s "select count(*) from public.memories where name = 'memory'") MEMORY.md;" \
+    "$(s "select count(*) from public.memories where name = 'memory' and body ~ '(^|\\n)## 事实'") with 事实"
 fi
 
 if [ "$fail" = 0 ]; then echo "REHEARSAL OK: the new migrations keep every row and every memory line"; else

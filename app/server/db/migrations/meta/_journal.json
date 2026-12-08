@@ -162,6 +162,13 @@
       "when": 1796651913252,
       "tag": "0022_memory_layers",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796738313252,
+      "tag": "0023_memory_three_sections",
+      "breakpoints": true
     }
   ]
 }

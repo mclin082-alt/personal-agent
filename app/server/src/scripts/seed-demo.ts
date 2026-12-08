@@ -30,7 +30,10 @@ import { createSystemDatabase } from '../platform/db-system.ts';
 /** Generic, not named for one company (ADR 0042): the same link goes to every application. */
 const DEMO_DISPLAY_NAME = '演示账号';
 
-/** The memory document (ADR 0043), as the model would have written it from earlier chats. */
+/**
+ * The memory document (ADR 0043, ADR 0049), as the model would have written it from earlier
+ * chats: one line per topic, under 事实 and 偏好.
+ */
 function seedDocument(now: Date): string {
   const day = new Intl.DateTimeFormat('zh-CN', {
     timeZone: 'Asia/Shanghai',
@@ -39,19 +42,11 @@ function seedDocument(now: Date): string {
   }).format(now);
   const d = (line: string) => `- ${line}（${day}）`;
   return [
-    '## 近况',
-    d('正在计划这周末去三星堆玩一天，攻略做到一半'),
-    '',
-    '## 没办完的事',
-    d('去三星堆的高铁票还没订'),
-    d('三星堆博物馆的门票还没订'),
-    d('去三星堆的出发时间还没定'),
-    d('三星堆那天的午饭还没想好'),
+    '## 事实',
+    d('三星堆一日游：计划这周末去，攻略做到一半；高铁票和博物馆门票都还没订，出发时间和那天的午饭也还没定'),
     '',
     '## 偏好',
-    d('高铁要靠窗'),
-    d('别太早，起不来'),
-    d('一天来回，别太晚回'),
+    d('出行：高铁要靠窗；别太早出发，起不来；一天来回，别太晚回'),
   ].join('\n');
 }
 

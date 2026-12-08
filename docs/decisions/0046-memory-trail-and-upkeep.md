@@ -41,3 +41,5 @@ Date: 2026-12-03. Status: **Accepted** 2026-12-03 (owner: 「做」, after ADR 0
 
 - With the real model on the owner's account: a conversation where a fact was said but not saved ends up in MEMORY.md after the pass, with its reason in the trail; a pass after a chat with nothing new changes nothing.
 - Next: nightly dreaming (who this person is, how to act for them), then several conversations.
+
+Amended by [ADR 0050](0050-daily-notes.md) (2026-12-08): the trail is shown at `memory/changes/YYYY-MM-DD.md`; `memory/YYYY-MM-DD.md` is now the day's note.

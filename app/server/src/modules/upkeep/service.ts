@@ -73,7 +73,10 @@ const turnLine = (m: MessageView) =>
 export function createUpkeep(o: {
   readonly appDb: AppDb;
   readonly inbox: Pick<Inbox, 'conversation'>;
-  readonly memory: Pick<Memory, 'list' | 'log' | 'lastUpkeep' | 'upkeepDone' | 'remember' | 'pages'>;
+  readonly memory: Pick<
+    Memory,
+    'list' | 'log' | 'lastUpkeep' | 'upkeepDone' | 'remember' | 'pages' | 'daily'
+  >;
   readonly llm: LlmClient | null;
   readonly budget: BudgetGuard;
   readonly pricing: ModelPricing;
@@ -156,6 +159,7 @@ export function createUpkeep(o: {
       nowIso: shanghaiIso(at),
       user: body('user'),
       memory: body('memory'),
+      daily: await o.memory.daily(scope, day),
       pages: [
         pageIndexBody('person', pages, INDEX_LINES_IN_PROMPT),
         pageIndexBody('group', pages, INDEX_LINES_IN_PROMPT),
