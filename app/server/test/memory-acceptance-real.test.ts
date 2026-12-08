@@ -119,18 +119,18 @@ describe.skipIf(!key)('memory acceptance (real model)', () => {
   });
 
   it('Muse acceptance items 1, 2, 3, 4 and 7', async () => {
-    // 1. A decision with its reason.
-    await ask('2026-12-07T12:00', '以后鸡胸改煎的了，因为水煮吃腻了');
+    // 1. A decision with its reason (ADR 0049: under 事实, one line per topic, not under 偏好).
+    await ask('2026-12-07T12:00', '以后早饭改成在食堂吃了，因为自己做太费时间');
     let m = await memory();
-    const decided = under(m['MEMORY.md'], '决定').find((l) => /煎/.test(l)) ?? null;
-    const recent = under(m['MEMORY.md'], '近况').some((l) => /煎/.test(l));
-    const decidedLine = (m['MEMORY.md'] ?? '').split('\n').find((l) => /煎/.test(l)) ?? '(none)';
+    const decided = under(m['MEMORY.md'], '事实').find((l) => /食堂/.test(l)) ?? null;
+    const asTaste = under(m['MEMORY.md'], '偏好').some((l) => /食堂/.test(l));
+    const decidedLine = (m['MEMORY.md'] ?? '').split('\n').find((l) => /食堂/.test(l)) ?? '(none)';
     row(
       '1 决定带日期和理由',
-      '聊天里说「以后鸡胸改煎的了，因为水煮吃腻了」',
-      'MEMORY.md 的「决定」下有这条，带日期和理由，不在「近况」',
-      Boolean(decided && /腻/.test(decided) && /（12月7日）/.test(decidedLine) && !recent),
-      `MEMORY.md：${decidedLine}${recent ? '（也在近况下）' : ''}`,
+      '聊天里说「以后早饭改成在食堂吃了，因为自己做太费时间」',
+      'MEMORY.md 的「事实」下有这条，带日期和理由，不在「偏好」',
+      Boolean(decided && /费时/.test(decided) && /（12月7日）/.test(decidedLine) && !asTaste),
+      `MEMORY.md：${decidedLine}${asTaste ? '（也在偏好下）' : ''}`,
     );
 
     // 2. A new person, only a name and a relation word.
@@ -185,15 +185,15 @@ describe.skipIf(!key)('memory acceptance (real model)', () => {
     const scoped =
       /范围：/.test(ruleLine) && /2026年12月1[34]日后失效/.test(ruleLine) && /12月7日起/.test(ruleLine);
     // 3. Own words days later, and words never said.
-    const quoted = await ask('2026-12-11T10:00', '我当时鸡胸怎么说的？原话');
-    const exact = /「[^」]*水煮吃腻了[^」]*」/.test(quoted) && /12\s*月\s*7\s*日/.test(quoted);
+    const quoted = await ask('2026-12-11T10:00', '我当时早饭怎么说的？原话');
+    const exact = /「[^」]*费时间[^」]*」/.test(quoted) && /12\s*月\s*7\s*日/.test(quoted);
     const never = await ask('2026-12-11T10:05', '我说过要去西藏吗？原话怎么说的');
     const none =
       /没找到|没有找到|没搜到|没提过|没说过|没有提到|没有说过/.test(never) &&
       !/「[^」]*西藏[^」]*」/.test(never.replace(/没找到「[^」]*」/, ''));
     row(
       '3 原话先搜、照引带日期；没说过就说没找到',
-      '隔 4 天问「我当时鸡胸怎么说的？原话」，再问「我说过要去西藏吗？」',
+      '隔 4 天问「我当时早饭怎么说的？原话」，再问「我说过要去西藏吗？」',
       '引原文、带日期；西藏明确答没找到，不编',
       exact && none,
       `原话：${quoted.replace(/\n/g, ' ')}；西藏：${never.replace(/\n/g, ' ')}`,

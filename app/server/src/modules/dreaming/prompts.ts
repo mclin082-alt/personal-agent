@@ -35,6 +35,8 @@ export function dreamingUserText(c: {
   readonly day: string;
   readonly user: string;
   readonly memory: string;
+  /** The day's note (ADR 0050). */
+  readonly daily?: string;
   readonly agents: string;
   readonly people: string;
   readonly synthesis: string;
@@ -45,6 +47,7 @@ export function dreamingUserText(c: {
     `Day under review: ${c.day} (Asia/Shanghai)`,
     block('user_md', c.user, '(empty)'),
     block('memory_md', c.memory, '(empty)'),
+    block('day_note', c.daily ?? '', '(nothing noted that day)'),
     block('agents_md', c.agents, '(empty)'),
     block('people_and_groups', c.people, '(none)'),
     block('current_synthesis', c.synthesis, '(none yet)'),

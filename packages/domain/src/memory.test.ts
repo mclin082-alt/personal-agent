@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
   addCoffeeOrder,
+  applyDaily,
   applyRemember,
   assistantName,
   coffeeMemoryBody,
   MEMORY_DEFAULTS,
   MEMORY_DOC_MAX_CHARS,
+  memorySection,
   rememberArgsSchema,
   rememberReply,
   usualCoffee,
 } from './memory.ts';
+import { changesPath, dailyPath, parseLayerPath } from './memory-pages.ts';
 
 const drink = (skuCode: string, name = '标准美式') => ({
   deptId: 2,
@@ -188,5 +191,56 @@ describe("the assistant's own files (ADR 0045)", () => {
   it('each file has its own cap', () => {
     const r = applyRemember('', { add: 'x'.repeat(100), section: null, replace: null }, d1, { max: 50 });
     expect(r.outcome).toEqual({ kind: 'full' });
+  });
+});
+
+describe('three sections and the daily note (ADR 0049, ADR 0050)', () => {
+  const at = new Date('2026-12-08T06:30:00Z'); // 14:30 Shanghai
+
+  it('files a line under 事实 when no section or an old one is given', () => {
+    expect(memorySection(null)).toBe('事实');
+    for (const old of ['近况', '没办完的事', '决定', '其他']) expect(memorySection(old)).toBe('事实');
+    expect(memorySection('偏好')).toBe('偏好');
+    expect(memorySection('承诺')).toBe('承诺');
+    expect(memorySection('我的口头禅')).toBe('我的口头禅');
+  });
+
+  it('a note line carries its time; the same line twice is kept once; replace and remove work by text', () => {
+    const one = applyDaily('', { add: '交了实验报告', replace: null }, at);
+    expect(one).toEqual({ body: '- 14:30 交了实验报告', outcome: { kind: 'added', line: '交了实验报告' } });
+    expect(applyDaily(one.body, { add: '交了实验报告', replace: null }, at).body).toBe(one.body);
+    const two = applyDaily(one.body, { add: '下午头疼', replace: null }, new Date('2026-12-08T08:05:00Z'));
+    expect(two.body).toBe('- 14:30 交了实验报告\n- 16:05 下午头疼');
+    const fixed = applyDaily(two.body, { add: '下午头疼，吃了药好了', replace: '下午头疼' }, at);
+    expect(fixed.outcome).toEqual({ kind: 'replaced', line: '下午头疼，吃了药好了', old: '下午头疼' });
+    expect(applyDaily(fixed.body, { add: null, replace: '实验报告' }, at)).toEqual({
+      body: '- 14:30 下午头疼，吃了药好了',
+      outcome: { kind: 'removed', old: '交了实验报告' },
+    });
+    expect(applyDaily('', { add: 'x'.repeat(10), replace: null }, at, 5).outcome).toEqual({ kind: 'full' });
+  });
+
+  it('the reply names the note, not memory', () => {
+    expect(rememberReply({ kind: 'added', line: '交了实验报告' }, 'daily:2026-12-08')).toBe(
+      '记在今天的笔记：交了实验报告',
+    );
+    expect(rememberReply({ kind: 'not_found', target: '头疼' }, 'daily:2026-12-08')).toBe(
+      '今天的笔记里没找到「头疼」，没有改动。',
+    );
+  });
+
+  it('notes are at memory/YYYY-MM-DD.md; the trail moved to memory/changes/', () => {
+    expect(dailyPath('2026-12-08')).toBe('memory/2026-12-08.md');
+    expect(changesPath('2026-12-08')).toBe('memory/changes/2026-12-08.md');
+    expect(parseLayerPath('memory/2026-12-08.md')).toEqual({ kind: 'daily', name: '2026-12-08' });
+    expect(parseLayerPath('memory/changes/2026-12-08.md')).toBeNull();
+  });
+
+  it('a topic line can be long; daily is a file remember takes', () => {
+    const long = `考研复试：${'细节'.repeat(150)}`;
+    expect(rememberArgsSchema.parse({ add: long, section: null, replace: null }).add).toBe(long);
+    expect(rememberArgsSchema.parse({ file: 'daily', add: '头疼', section: null, replace: null }).file).toBe(
+      'daily',
+    );
   });
 });

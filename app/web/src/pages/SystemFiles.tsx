@@ -1,4 +1,5 @@
 import {
+  changesPath,
   type EditableMemory,
   isEditableMemory,
   MEMORY_DEFAULTS,
@@ -34,7 +35,8 @@ import { BackIcon, DocIcon, FolderIcon } from '../Icons.tsx';
  * Its own files (IDENTITY, SOUL, AGENTS) are listed with their defaults until the person changes
  * them; MEMORY.md is the memory document (ADR 0043); PROACTIVE_PREFERENCES.md is the free-text
  * line of 主动找你 (ADR 0041), for people on the list; memory/coffee.md once there is a paid order;
- * memory/YYYY-MM-DD.md, the trail of every change that day and where it came from (ADR 0046).
+ * memory/YYYY-MM-DD.md, the day's note (ADR 0050); memory/changes/YYYY-MM-DD.md, the trail of
+ * every change that day and where it came from (ADR 0046).
  * ADR 0048: USER.md (who the person is), memory/people and memory/groups (one page each, with an
  * index), memory/bank (every line as a claim, read only), dreams/ (the nightly reflections and the
  * synthesis).
@@ -76,20 +78,18 @@ export function sizeText(text: string): string {
 const PLACEHOLDERS: Partial<Record<MemoryName | 'proactive', string>> = {
   user: `例：
 ## 关于我
-- 在成都，做产品，周一到周五白天上班
-- 每天早上称体重`,
+- 大三，学计算机，住学校宿舍
+- 周二、周四下午有实验课`,
   memory: `例：
-## 近况
-- 这周在准备面试（12月3日）
+## 事实
+- 考研复试：初试过线了，在等复试名单；只报一所，因为另一所不招调剂（12月3日）
+- 驾照：科目二约在12月20日上午，还没练够（12月5日）
 
-## 没办完的事
-- 在等对方回复面试时间
-
-## 决定
-- 增肌先只做到 120 斤，因为看着 130 没动力（12月7日）
+## 承诺
+- 每周日晚上提醒你选下周去哪玩，到期末为止（12月6日）
 
 ## 偏好
-- 晚上 10 点后别打扰`,
+- 晚上 10 点后别打扰（12月1日）`,
   agents: `例：
 ## 教训
 - 别每次都问要不要提醒（12月3日）
@@ -103,7 +103,7 @@ const HINTS: Record<MemoryName | 'proactive', string> = {
   agents: '你纠正过它的做事方式，它会在这里记一条规矩，下次照做。这里可以改、删。',
   user: '关于你本人：做什么、在哪、日常习惯。助理每次聊天都会读这一份，你说过的会自己记进来；这里可以随时改、删。',
   memory:
-    '助理每次聊天都会读这一份。你说过的事它会自己记进来，也会在对话里告诉你；这里可以随时改、删。不要写密码或身份证号。',
+    '这是助理的长期记忆：它从你们的对话里留下觉得值得记的事实、承诺和偏好，每次聊天都会读。它是助理的理解，可能过时。这里每一行你都可以改、删，也可以在对话里让它忘掉某件事。当天的小事记在 memory/日期.md 的笔记里，不在这里。不要写密码或身份证号。',
   proactive: '它不等你开口来找你时，按这段话来。和「设置 → 权限 → 主动找你」里是同一段。',
   coffee: '真实下单付款后，由服务器记下你常点的。只能查看或删除。',
 };
@@ -111,8 +111,9 @@ const LOG_HINT =
   '这一天记忆的每一次改动：改了哪份文件、改了什么、为什么（你当时说的话，或后台整理的理由）。只能查看或删除。';
 const isLog = (key: EntryKey): key is `log:${string}` => key.startsWith('log:');
 const isLayer = (key: EntryKey): key is `file:${string}` => key.startsWith('file:');
-/** The synthesis may be longer than a page (ALIGNMENT_MAX_CHARS). */
-const layerMax = (path: string) => (path.startsWith('dreams/') ? 2500 : 1500);
+/** The synthesis and a day's note may be longer than a page (ALIGNMENT_MAX_CHARS, DAILY_MAX_CHARS). */
+const layerMax = (path: string) =>
+  path.startsWith('dreams/') || /^memory\/\d{4}-\d{2}-\d{2}\.md$/.test(path) ? 2500 : 1500;
 
 const maxOf = (key: MemoryName | 'proactive') =>
   key === 'proactive' ? PROACTIVE_PREFERENCES_MAX_CHARS : isEditableMemory(key) ? MEMORY_MAX_CHARS[key] : 0;
@@ -240,7 +241,7 @@ export function SystemFiles() {
         ]
       : []),
     ...trail.map((d) => ({
-      path: `memory/${d.day}.md`,
+      path: changesPath(d.day),
       key: `log:${d.day}` as const,
       body: memoryLogBody(d),
       updatedAt: d.entries.at(-1)?.at ?? null,

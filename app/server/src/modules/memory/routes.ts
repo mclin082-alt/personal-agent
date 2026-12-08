@@ -1,5 +1,6 @@
 import {
   ALIGNMENT_MAX_CHARS,
+  DAILY_MAX_CHARS,
   EDITABLE_MEMORIES,
   hasSensitive,
   isDay,
@@ -67,7 +68,12 @@ export function registerMemoryRoutes(
     const where = q.success ? parseLayerPath(q.data.path) : null;
     if (!where || where.kind === 'dream') return reply.code(404).send({ error: 'not_found' });
     const b = pageInputSchema.safeParse(req.body);
-    const max = where.kind === 'alignment' ? ALIGNMENT_MAX_CHARS : PAGE_MAX_CHARS;
+    const max =
+      where.kind === 'alignment'
+        ? ALIGNMENT_MAX_CHARS
+        : where.kind === 'daily'
+          ? DAILY_MAX_CHARS
+          : PAGE_MAX_CHARS;
     if (!b.success || b.data.body.trim().length > max) return reply.code(400).send({ error: 'invalid_body' });
     if (hasSensitive(b.data.body)) return reply.code(422).send({ error: 'sensitive' });
     const r = await memory.savePage(scopeOf(req), where.kind, where.name, b.data.body, b.data.version);

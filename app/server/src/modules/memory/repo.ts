@@ -279,7 +279,7 @@ export async function searchClaims(
     .limit(limit);
 }
 
-/** Pages (people, groups, dreams) whose name or text holds any keyword. */
+/** Pages (people, groups, dreams, daily notes) whose name or text holds any keyword. */
 export async function searchPages(
   scope: UserScope,
   tx: Tx,
@@ -291,7 +291,7 @@ export async function searchPages(
   );
   const conds: SQL[] = [
     eq(memoryPages.userId, scope.userId),
-    inArray(memoryPages.kind, ['person', 'group', 'dream']),
+    inArray(memoryPages.kind, ['person', 'group', 'dream', 'daily']),
   ];
   if (any) conds.push(any);
   return tx

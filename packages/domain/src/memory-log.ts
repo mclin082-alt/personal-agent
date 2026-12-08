@@ -5,7 +5,8 @@ import { isPageKind, pageName } from './memory-pages.ts';
 /**
  * The memory trail (ADR 0046): every change to the memory document and the assistant's own
  * files, with where it came from (the person's words, their own save, or the upkeep pass and its
- * reason). Shown per day as memory/YYYY-MM-DD.md in System files; read only, deletable per day.
+ * reason). Shown per day as memory/changes/YYYY-MM-DD.md in System files (ADR 0050; the day's
+ * note is memory/YYYY-MM-DD.md); read only, deletable per day.
  */
 
 export const MEMORY_LOG_KINDS = ['added', 'replaced', 'removed', 'edited', 'upkeep'] as const;
@@ -91,11 +92,11 @@ const oneLine = (s: string | null | undefined, max: number) =>
 export const upkeepChangeSchema = z
   .object({
     /**
-     * MEMORY.md, USER.md, AGENTS.md and the people and group pages (ADR 0048): the pass never
+     * MEMORY.md, today's note (ADR 0050), USER.md, AGENTS.md and the people and group pages (ADR 0048): the pass never
      * renames the assistant or changes its voice.
      */
     file: z
-      .enum(['memory', 'user', 'agents', 'person', 'group'])
+      .enum(['memory', 'daily', 'user', 'agents', 'person', 'group'])
       .nullish()
       .transform((f) => f ?? 'memory'),
     /** The person's or group's name, for a page. */

@@ -96,7 +96,7 @@ describe('memory: identity pages, claims, search and dreaming', () => {
     later(5);
     llm.push(toolCall('remember', { add: '最近压力大', section: '近况', replace: null, inferred: true }));
     await say(a, '最近每天都加班到十一点');
-    expect(await file(a, 'memory')).toBe('## 近况\n- 最近压力大（推断）（12月7日）');
+    expect(await file(a, 'memory')).toBe('## 事实\n- 最近压力大（推断）（12月7日）');
     const c = await claims(a);
     expect(c.find((x) => x.text === '最近压力大（推断）')).toMatchObject({
       confidence: 'medium',
@@ -431,5 +431,95 @@ describe('memory: identity pages, claims, search and dreaming', () => {
     );
     const day = (await req(a, 'GET', '/api/memory-log')).json().days[0];
     expect(day.entries.map((e: { file: string }) => e.file)).toContain('person:我妈');
+  });
+  it("ADR 0050: today's note gets today-only lines with their time; the next chat sees it; System files lists it", async () => {
+    llm.push(
+      toolCall('remember', { file: 'daily', add: '今天头疼，没去上课', section: null, replace: null }),
+    );
+    await say(a, '今天头疼没去上课');
+    expect(await lastReply(a)).toBe('记在今天的笔记：今天头疼，没去上课');
+    expect(await file(a, 'memory')).toBe('');
+    const note = await fileAt(a, 'memory/2026-12-07.md');
+    expect(note).toMatchObject({ body: '- 14:00 今天头疼，没去上课', editable: true, deletable: true });
+
+    // The same line again changes nothing; the next chat carries today's note.
+    later(30);
+    llm.push(
+      toolCall('remember', { file: 'daily', add: '今天头疼，没去上课', section: null, replace: null }),
+    );
+    await say(a, '还是头疼');
+    expect((await fileAt(a, 'memory/2026-12-07.md'))?.body).toBe('- 14:00 今天头疼，没去上课');
+    llm.push('好的');
+    await say(a, '晚上吃什么好');
+    expect(llm.calls.at(-1)?.system).toContain(
+      '<memory name="daily" path="memory/2026-12-07.md" day="今天">\n- 14:00 今天头疼，没去上课\n</memory>',
+    );
+
+    // Tomorrow it is yesterday's note; the day after, it is no longer in the prompt.
+    at('2026-12-08T10:00:00');
+    llm.push('好');
+    await say(a, '早');
+    expect(llm.calls.at(-1)?.system).toContain('day="昨天"');
+    at('2026-12-09T10:00:00');
+    llm.push('好');
+    await say(a, '今天上什么课');
+    expect(llm.calls.at(-1)?.system).not.toContain('name="daily"');
+
+    // A note is not a claim and not in the trail of memory changes; search still finds it.
+    expect((await claims(a)).some((c) => /头疼/.test(c.text))).toBe(false);
+    const hits = await stack.services.memory.search(unsafeCreateUserScope(a.id), {
+      keywords: ['头疼'],
+      after: null,
+      before: null,
+    });
+    expect(hits.map((h) => h.label)).toContain('memory/2026-12-07.md');
+
+    // The person edits and deletes it; the other student never sees it.
+    const put = await req(a, 'PUT', '/api/memory-files?path=memory/2026-12-07.md', {
+      body: '- 14:00 头疼，下午好了',
+      version: note?.updatedAt ?? null,
+    });
+    expect(put.statusCode).toBe(200);
+    expect(await fileAt(b, 'memory/2026-12-07.md')).toBeUndefined();
+    expect((await req(a, 'DELETE', '/api/memory-files?path=memory/2026-12-07.md')).statusCode).toBe(204);
+    expect(await fileAt(a, 'memory/2026-12-07.md')).toBeUndefined();
+  });
+
+  it('ADR 0049: lines go under 事实 / 承诺 / 偏好; a second fact about a topic replaces its line, in place', async () => {
+    llm.push(
+      toolCall('remember', { add: '考研复试：初试过线了，在等复试名单', section: null, replace: null }),
+    );
+    await say(a, '初试过线了，在等复试名单');
+    llm.push(toolCall('remember', { add: '晚上 10 点后别打扰', section: '偏好', replace: null }));
+    await say(a, '晚上十点后别找我');
+    llm.push(
+      toolCall('remember', { add: '每周日晚上提醒选下周去哪玩，到期末为止', section: '承诺', replace: null }),
+    );
+    await say(a, '以后每周日晚上提醒我选下周去哪玩，到期末');
+    llm.push(
+      toolCall('remember', {
+        add: '考研复试：初试过线了，复试名单出了，3月20日复试；只报一所，因为另一所不招调剂',
+        section: '事实',
+        replace: '考研复试：',
+      }),
+    );
+    await say(a, '复试名单出了，3月20日复试，只报一所，另一所不招调剂');
+    expect(await file(a, 'memory')).toBe(
+      [
+        '## 事实',
+        '- 考研复试：初试过线了，复试名单出了，3月20日复试；只报一所，因为另一所不招调剂（12月7日）',
+        '',
+        '## 偏好',
+        '- 晚上 10 点后别打扰（12月7日）',
+        '',
+        '## 承诺',
+        '- 每周日晚上提醒选下周去哪玩，到期末为止（12月7日）',
+      ].join('\n'),
+    );
+    expect(await lastReply(a)).toContain('已更新：考研复试：初试过线了，复试名单出了');
+    // An old heading the model still uses goes to 事实, not back into the document.
+    llm.push(toolCall('remember', { add: '这周期末周', section: '近况', replace: null }));
+    await say(a, '这周期末周');
+    expect(await file(a, 'memory')).not.toContain('## 近况');
   });
 });

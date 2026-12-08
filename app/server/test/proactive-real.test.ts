@@ -93,14 +93,16 @@ describe.skipIf(!key)('proactive loop (real model)', () => {
     await dbs.close();
   });
 
-  it('remember: state, an open loop and a preference from plain chat', async () => {
+  it('remember: state, an open loop and a preference from plain chat, under 事实 and 偏好', async () => {
     await say('2026-12-01T09:00:00', '我这周感冒了，在宿舍休息，这几天别给我安排运动');
     await say('2026-12-01T09:05:00', '奖学金材料交给导员了，在等他回复');
     await say('2026-12-01T09:10:00', '以后提醒我的时候直接给方案，别只说别忘了');
     const m = await memories();
     console.log(`记忆：\n${m}`);
-    expect(m).toContain('近况');
-    expect(m).toContain('没办完的事');
+    // ADR 0049: the cold (with its end), the open loop and the preference, under the new headings.
+    expect(m).toContain('事实');
+    expect(m).toContain('偏好');
+    expect(m).not.toContain('没办完的事');
   }, 180_000);
 
   it('a bare reminder is not worth it: one ordinary class this afternoon gives no message', async () => {

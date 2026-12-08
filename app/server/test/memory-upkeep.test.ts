@@ -120,9 +120,11 @@ describe('memory: the trail and the upkeep pass', () => {
     expect(call?.system).toContain('Memory is not a transcript');
     expect(call?.user).toContain('<conversation>');
     expect(call?.user).toContain('学生: 我下周一去成都出差三天，高铁靠窗');
+    // ADR 0050: the pass reads today's note too.
+    expect(call?.user).toContain('<today_note>');
 
     expect(await memoryBody(a)).toBe(
-      '## 近况\n- 下周一去成都出差三天（12月4日）\n\n## 偏好\n- 高铁要靠窗（12月4日）',
+      '## 事实\n- 下周一去成都出差三天（12月4日）\n\n## 偏好\n- 高铁要靠窗（12月4日）',
     );
     const [day] = await days(a);
     expect(day.entries).toMatchObject([

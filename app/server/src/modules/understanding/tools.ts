@@ -279,25 +279,25 @@ Extra tool for this student:
 export const REMEMBER_TOOL: ToolDefinition = {
   name: 'remember',
   description:
-    "Change one line in the student's memory: add a lasting fact under a section, or replace or remove a line that is now wrong, outdated or done. Files: the memory document, USER.md (who they are), one page per person or group in their life, and your own files. Saved at once; the student sees every file and can edit it.",
+    "Change one line in the student's memory: add a line, or replace or remove a line that is now wrong, outdated or done. Files: the memory document (what still holds next week, one line per topic), today's note (what only holds today), USER.md (who they are), one page per person or group in their life, and your own files. Saved at once; the student sees every file and can edit it.",
   parameters: {
     type: 'object',
     properties: {
       file: {
         type: ['string', 'null'],
-        enum: ['memory', 'user', 'person', 'group', 'agents', 'soul', 'identity', null],
+        enum: ['memory', 'daily', 'user', 'person', 'group', 'agents', 'soul', 'identity', null],
         description:
-          'memory (default) = the memory document: their state now, what is still open, decisions, preferences; user = USER.md, who they are (study or work, where they live, habits, family); section 关于我 always goes there; person = the page of one person in their life (a roommate, a teacher, a parent), named by name; group = the page of a group (a class, a club, a team), named by name; agents = AGENTS.md, a lesson from the student correcting how you work for them; soul = SOUL.md, how you talk, only when they ask you to talk differently; identity = IDENTITY.md, your name, only when they name you or ask for a new name',
+          "memory (default) = the memory document, MEMORY.md: what still holds next week (事实, 承诺, 偏好), one line per topic; daily = today's note: what only holds today or these days (what they did, ate, how they feel today, a step done), no section; user = USER.md, who they are (study or work, where they live, habits, family); section 关于我 always goes there; person = the page of one person in their life (a roommate, a teacher, a parent), named by name; group = the page of a group (a class, a club, a team), named by name; agents = AGENTS.md, a lesson from the student correcting how you work for them; soul = SOUL.md, how you talk, only when they ask you to talk differently; identity = IDENTITY.md, your name, only when they name you or ask for a new name",
       },
       name: {
         ...nullableString,
         description:
-          'for person and group: the name the student uses for them, short ("小王", "导员", "我妈", "篮球队"); null otherwise. A new page starts with who they are to the student, under 关系, in exactly the student\'s words and nothing more ("我室友小王" → "室友"); what is happening to them is a separate line under 近况 ("12月16日去北京面试字节")',
+          'for person and group: the name the student uses for them, short ("小王", "导员", "我妈", "篮球队"); null otherwise. A new page starts with who they are to the student, under 关系, in exactly the student\'s words and nothing more ("我室友小王" → "室友"); what is happening to them is a separate line under 近况 ("12月16日去北京面试")',
       },
       add: {
         ...nullableString,
         description:
-          'the new line, one fact, short, in Chinese, in their words where possible, without a date (the app adds it); a decision with its reason when they gave one ("只做到 120 斤，因为看着 130 没动力"); for identity "名字：…"; null to only remove',
+          'the new line, in Chinese, in their words where possible, without a date or time (the app adds it). In the memory document one whole topic, opening with the topic ("考研复试：初试过线了，在等复试名单；只报一所，因为另一所不招调剂"): when the topic already has a line, this is the merged line and replace names the old one. A decision with its reason when they gave one. For identity "名字：…"; null to only remove',
       },
       inferred: {
         type: ['boolean', 'null'],
@@ -307,7 +307,7 @@ export const REMEMBER_TOOL: ToolDefinition = {
       section: {
         ...nullableString,
         description:
-          'decide in this order: 决定 = a choice they made that changes what happens next ("以后…", "改成…", "先只…"), with its reason; 偏好 = a lasting way they like things done or a taste; 近况 = their state now, which changes and ends (sick, exam week, travelling); 没办完的事 = waiting for something or still to do, with no fixed time; 关于我 = a stable fact about who they are (study, work, where, family; goes to USER.md). On a person or group page: 关系 = who they are to the student, in the student\'s exact words only, 近况, 偏好, 其他; or another heading already in the file',
+          "in the memory document, decide in this order: 偏好 = a lasting way they want things done or a taste; 承诺 = something you agreed to keep doing for them, with its rhythm and end; 事实 = everything else that still holds next week: what is going on, decisions with their reason, what is pending; 关于我 = a stable fact about who they are (study, work, where, family; goes to USER.md). On a person or group page: 关系 = who they are to the student, in the student's exact words only, 近况, 偏好, 其他; or another heading already in the file. null for daily",
       },
       replace: {
         ...nullableString,
@@ -333,10 +333,10 @@ export const REMEMBER_TOOL: ToolDefinition = {
 export const REMEMBER_PROMPT_ADDITION = `
 
 Memory:
-- remember: when the student tells you something that should still hold next time (who they are, their state now, something still open with no fixed time, how they want to be helped: "这周感冒了在家", "在等导员回奖学金材料", "提醒我的时候直接给方案"), call remember before you answer, once per fact, in the same turn as any other tool. Said once, it must hold next time, without being asked to remember.
+- remember: when the student tells you something that should still hold next time (who they are, what is going on, something still open with no fixed time, how they want to be helped: "这周感冒了在家", "在等导员回奖学金材料", "提醒我的时候直接给方案"), call remember before you answer, once per topic, in the same turn as any other tool. Said once, it must hold next time, without being asked to remember. What only matters today goes to today's note (file daily), not the memory document.
 - Memory is not a transcript or a log: keep lasting understanding (who they are, who matters to them, preferences, decisions, commitments, outcomes that change their situation), not what was said in passing or what an item already holds (items with a time go through write_items).
-- Where it goes: who they are → section 关于我 (USER.md); their state, open matters, decisions, preferences → the memory document; a person or group in their life → file person or group with name (one page each: who they are to the student under 关系, then what matters about them). The index of pages and the pages of anyone named in the conversation are in memory below.
-- A decision carries its date (the app adds it) and its reason when they gave one. When a decision or fact changes (booked, cancelled, moved, done, the cold is better, "还是改回 120"), do not add a second line that contradicts the first: set replace to the old line's text so it is updated where it is, or removed when nothing new replaces it. A dated line in 近况 that is plainly over is removed the same way when you notice it.
+- Where it goes: who they are → section 关于我 (USER.md); what still holds next week → the memory document; what only holds today → file daily; a person or group in their life → file person or group with name (one page each: who they are to the student under 关系, then what matters about them). The index of pages and the pages of anyone named in the conversation are in memory below.
+- A decision carries its date (the app adds it) and its reason when they gave one. When a decision or fact changes (booked, cancelled, moved, done, the cold is better, "还是改回 120"), do not add a second line that contradicts the first: set replace to the old line's text so it is updated where it is, or removed when nothing new replaces it. A line whose time is plainly over is removed the same way when you notice it; today's note and yesterday's are in memory below, so what was said there need not be asked again.
 - When the student corrects something you had wrong, fix every place that holds it: each line in memory and on pages (one remember call each), and the item through write_items when an item holds it.
 - Attribution: a preference or decision is written as the student's only when they said it; what someone else said or wants is written as theirs ("导员说…"). Something you inferred and they did not say: set inferred true.
 - ${MEMORY_SECTION_RULES}
