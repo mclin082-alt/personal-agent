@@ -43,7 +43,7 @@ export async function fetchMe(signal?: AbortSignal): Promise<MeResponse | null> 
 export const register = (req: RegisterRequest) => post('/api/auth/register', req);
 /** Guest trial (ADR 0038): tapping 「先试试」 accepts the data notice shown next to it. */
 export const startGuest = () => post('/api/auth/guest', { dataNoticeVersion: DATA_NOTICE_VERSION });
-/** Today demo (ADR 0042): the /today page signs the visitor into the shared demo account. */
+/** Demo (ADR 0042): /demo (or /today) signs the visitor into the shared demo account. */
 export const startDemo = () => post('/api/auth/demo', {});
 export const login = (req: LoginRequest) => post('/api/auth/login', req);
 export const logout = () => post('/api/auth/logout', {});

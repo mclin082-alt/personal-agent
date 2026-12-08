@@ -39,8 +39,8 @@ export interface GuestTrialOptions {
 }
 
 /**
- * The Today demo account (ADR 0042): one shared account, seeded by `pnpm seed:demo`, that the
- * /today page signs visitors into so they can feel the read path in the first minute. The
+ * The demo account (ADR 0042): one shared account, seeded by `pnpm seed:demo`, that the
+ * /demo page (and /today, the first link sent out) signs visitors into so they can feel the read path in the first minute. The
  * reserved login name is the marker: `me` reports it as `demo`, and because the row has a login
  * name it is an account, not a guest — the guest purge (ADR 0038) never touches it, and its
  * trial-message count is not the all-time guest counter. Its password is random, set by the
@@ -88,7 +88,7 @@ export interface Identity {
     currentToken?: string,
   ): Promise<Result<IssuedSession | null>>;
   /**
-   * A session for the demo account (ADR 0042), for the /today page. `demo_off` when the account
+   * A session for the demo account (ADR 0042), for the /demo and /today pages. `demo_off` when the account
    * has not been seeded on this host. `null` when `currentToken` is already the demo account's
    * session (nothing new is created).
    */

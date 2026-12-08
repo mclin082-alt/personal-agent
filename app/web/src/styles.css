@@ -1406,7 +1406,7 @@ button.switch.on::after {
   padding: 0.3rem 0.9rem;
 }
 
-/* Today demo (ADR 0042) */
+/* Demo account (ADR 0042) */
 .demo-bar {
   margin: 0 0 0.5rem;
   padding: 0.5rem 0.75rem;
