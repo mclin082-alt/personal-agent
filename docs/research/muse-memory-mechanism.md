@@ -228,7 +228,7 @@ Against [our memory design](../design/agent/memory.md), as built:
 | Search | Vectors plus Postgres full-text, past chats included | `ILIKE` keywords |
 | MEMORY.md size | No stated limit; sample about 20 KB | 6,000 characters |
 
-The design options this opens go to the owner first; nothing changes before that. `docs/product/memory-spec.md` predates this doc and its claim schema, bank and reflections parts do not match the real Muse.
+What to change is proposed in the [memory spec](../product/memory-spec.md) and [ADR 0051](../decisions/0051-memory-follows-muse-originals.md); nothing is built before the owner decides.
 
 ## Sources
 
