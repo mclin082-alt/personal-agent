@@ -6,6 +6,7 @@
 
 - `vision.md`：长期产品方向、价值主张与边界。
 - `muse-standard.md`: the Muse standard (K1–K7 and our weights), the yardstick for the long-term product and for judging candidates (2026-11-05).
+- `memory-spec.md`: memory spec to rebuild Muse's memory from (stores, write and find paths, rules, acceptance, our status), each mechanism tagged by source (2026-12-08).
 - `prd-v0.2.md`: **current** requirements baseline (scope, flows, requirement IDs, acceptance).
 - Historical, each marked `Status: Replaced` on its first line (ADR 0037 §6): `prd-v0.1.md` (Luckin), `chat-milestone.md` (C01), the Strategy Brief and `discovery/`; not updated.
 - 产品目标或验收口径变化时，在这里更新，并让 delivery 与 experiments 引用新的口径。
