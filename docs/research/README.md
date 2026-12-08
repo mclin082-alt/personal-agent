@@ -5,6 +5,7 @@
 ## 阅读入口
 
 - [Meta Muse 整体系统架构研究](meta-muse-architecture.md)：官方披露、工程推断与未知项。
+- [How Muse's memory really works](muse-memory-mechanism.md): from the originals in the owner's Muse VM (system prompt, docs, muse.db schema, real memory files); every point tagged by evidence level, unknowns listed (2026-12-08).
 - [Personal agent landscape 2026-11](personal-agent-landscape-2026-11.md): what Muse, Dots, Duet, Cue, Instinct and Today do (facts, secondary sources).
 - [Per-user cloud environment survey](per-user-environment-survey-2026-11.md): how Manus runs sandboxes (first-hand), E2B runtime, CubeSandbox, OpenSandbox, Kubernetes agent-sandbox, China sandbox services, cost per user (2026-11-05).
 - [Open-source copies of Muse: desk review](muse-clone-repos-2026-11.md): nanoMuse, open-muse, OpenMuse, open-instinct, personal-agent-computer, open-duet; scores against the Muse standard (2026-11-05).
