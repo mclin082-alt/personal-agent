@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { DATA_NOTICE_VERSION, shanghaiIso, shanghaiWindows } from '@pa/domain';
 import { eq } from 'drizzle-orm';
-import { memoryClaims, memoryLog, memoryPages, messages } from '../db/schema.ts';
+import { memoryClaims, memoryLog, memoryPages, messages, users } from '../db/schema.ts';
 import {
   createIdentitySystemRepo,
   DEMO_LOGIN_IDENTIFIER,
@@ -15,7 +15,7 @@ import { createAppDatabase, withUserScope } from '../platform/db.ts';
 import { createSystemDatabase } from '../platform/db-system.ts';
 
 /**
- * Today demo seed (ADR 0042). Creates the shared demo account if this host does not have it,
+ * Demo seed (ADR 0042). Creates the shared demo account if this host does not have it,
  * then resets it to the seeded state: the conversation is cleared, every open item is
  * cancelled, the memory document is rewritten, and the Sanxingdui plan item is back.
  * Run it before a demo (and nightly while the demo link is out):
@@ -26,6 +26,9 @@ import { createSystemDatabase } from '../platform/db-system.ts';
  * or the read path stays off for the demo and the starter questions answer from nothing.
  * The account's password is random and never printed; the only way in is POST /auth/demo.
  */
+
+/** Generic, not named for one company (ADR 0042): the same link goes to every application. */
+const DEMO_DISPLAY_NAME = '演示账号';
 
 /** The memory document (ADR 0043), as the model would have written it from earlier chats. */
 function seedDocument(now: Date): string {
@@ -89,7 +92,7 @@ try {
         loginIdentifier: DEMO_LOGIN_IDENTIFIER,
         identifierKind: 'email',
         passwordHash: await hashPassword(randomBytes(32).toString('base64url')),
-        displayName: 'Today 演示',
+        displayName: DEMO_DISPLAY_NAME,
         dataNoticeVersion: DATA_NOTICE_VERSION,
       },
       null,
@@ -105,6 +108,8 @@ try {
     if (!user) throw new Error('demo account missing right after creation');
     console.log(`created the demo account (${DEMO_LOGIN_IDENTIFIER})`);
   }
+  // Accounts seeded before the demo went generic were named 「Today 演示」: renamed at every reset.
+  await system.db.update(users).set({ displayName: DEMO_DISPLAY_NAME }).where(eq(users.id, user.id));
   const scope = scopeForTrustedJob(user.id);
 
   // 1. The conversation goes, so the next visitor starts from the empty chat (attachments and

@@ -119,7 +119,7 @@ export function registerIdentityRoutes(app: FastifyInstance, deps: IdentityRoute
     return reply.code(result.value ? 201 : 200).send({ ok: true });
   });
 
-  // Today demo (ADR 0042): the /today page signs the visitor into the shared demo account.
+  // Demo (ADR 0042): /demo (or /today) signs the visitor into the shared demo account.
   app.post('/auth/demo', async (req, reply) => {
     const result = await identity.startDemo(req.cookies[SESSION_COOKIE]);
     if (!result.ok) return sendError(reply, result.error);

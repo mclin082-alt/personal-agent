@@ -36,6 +36,9 @@ type Session =
   | { kind: 'user'; me: MeResponse }
   | { kind: 'error' };
 
+/** Paths that open the shared demo account (ADR 0042). /today stays: links already went out. */
+const DEMO_PATHS = new Set(['/demo', '/today']);
+
 /** Reset links carry the token in the fragment (#reset=...), so it never reaches server logs. */
 function resetTokenFromHash(): string | null {
   const m = window.location.hash.match(/^#reset=([\w-]+)$/);
@@ -53,10 +56,11 @@ export function App() {
       .then((me) => setSession(me ? { kind: 'user', me } : { kind: 'anonymous' }))
       .catch(() => setSession({ kind: 'error' }));
   }, []);
-  // The /today page (ADR 0042): sign the visitor into the shared demo account first, then
+  // The demo page, /demo (and /today, the first link sent out; ADR 0042): sign the visitor into
+  // the shared demo account first, then
   // load /me as usual. If the demo is not seeded on this host, the normal sign-in page shows.
   useEffect(() => {
-    if (window.location.pathname === '/today') {
+    if (DEMO_PATHS.has(window.location.pathname)) {
       void startDemo()
         .catch(() => undefined)
         .then(refresh);
@@ -275,7 +279,7 @@ function Home({
       </header>
       {me.demo && (
         <div className="demo-bar small" role="status">
-          <span>这是给 Today 团队的 demo（演示数据）</span>
+          <span>这是演示账号，里面是演示数据</span>
         </div>
       )}
       {me.guest && (

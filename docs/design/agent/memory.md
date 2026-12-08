@@ -6,6 +6,10 @@
 
 **Status:** The memory document: built 2026-12-03, not on the host yet ([ADR 0043](../../decisions/0043-memory-one-document.md), [delivery](../../delivery/memory-one-document.md)); it replaces 关于我 (on the host since 2026-11-13) and the three judgment files of ADR 0041 (on the host since 2026-12-03). Coffee on the host since 2026-11-09. The read path: on the host since 2026-12-03 ([delivery](../../delivery/read-path-v1.md)). USER.md, people and group pages, claims, dreaming and `search_memory`: built 2026-12-07, not on the host yet ([ADR 0048](../../decisions/0048-memory-layers-and-search.md), [delivery](../../delivery/memory-layers.md)).
 
+## Proposed change
+
+Not built; waiting for the owner ([ADR 0049](../../decisions/0049-memory-facts-commitments-preferences.md)). MEMORY.md gets three sections, 事实 / 承诺 / 偏好, in place of 近况 / 没办完的事 / 决定 / 偏好; a shown-not-stored note 「关于这个文件」 above it and one comment line in it; one line per topic, `- 话题（日期，来源）：内容`, merged in place rather than added below, up to 400 characters, with reason, scope and expiry, and how far it got. Existing lines move under the new headings word for word. Two write-side gaps stay open for the owner: a real daily layer to promote from, and upkeep for everyone, not only `PROACTIVE_USER_IDS`.
+
 ## What the student sees
 
 资料库 → 系统文件 lists it as `MEMORY.md` with its size and when it last changed (ADR 0044); opening it shows the whole document in one text box (up to 6,000 characters): edit, save, clear. A save made after the assistant changed the document is refused and the newer text is shown. In chat, every change the assistant makes is said in its reply: 「记下了：…」「已更新：…（替换了：…）」「划掉了：…」. The coffee file is listed as `memory/coffee.md`, read and delete only.
