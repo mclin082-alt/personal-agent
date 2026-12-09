@@ -45,7 +45,7 @@ Project state (current bet, target, focus) lives in Feishu, in the main-work spa
 
 ## Daily file
 
-One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:00 to 04:00; template and rules in `docs/delivery/daily/`). In each conversation where something was done or decided, add a few plain lines to the Timeline: what, and why. It is for review, so keep it light. When the owner says to wrap up, run `pnpm log:day <date> --write` and write a short Review. When the owner asks what was done today, answer in the end-of-day layout (by topic with short steps, then was it right, then tomorrow; [README](docs/delivery/daily/README.md#end-of-day-review)), and write the Review the same way.
+One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:00 to 04:00; template and rules in `docs/delivery/daily/`). In each conversation where something was done or decided, add a few plain lines to the Timeline: what, and why. It is for review, so keep it light. When the owner says to wrap up, run `pnpm log:day <date> --write` and write a short Review. When the owner asks what was done today, answer in the end-of-day layout (by topic with short steps, then was it right, then tomorrow; [README](docs/delivery/daily/README.md#end-of-day-review)), and write the Review the same way: in full, in Chinese, in the week's Feishu Daily page; the repo file keeps a short English one.
 
 ## Shipping
 
@@ -77,12 +77,12 @@ One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:0
 
 ## Feishu
 
-Use it only when the owner asks (the project-state page above is the one standing exception). Credentials: env vars `FEISHU_APP_ID` / `FEISHU_APP_SECRET`; never print or commit them. Write only what the owner asked for and say what changed.
+Use it only when the owner asks (standing exceptions: the project-state page above, and 调度室 as below). Credentials: env vars `FEISHU_APP_ID` / `FEISHU_APP_SECRET`; never print or commit them. Write only what the owner asked for and say what changed.
 
 Three maps, in order of use (tool: `python3 .claude/skills/chendian/feishu.py`; ADR 0047):
 
 1. **地图** (main entry), the main-work space: where work content is (求职, Personal Agent, Roadmap). `feishu.py map`, then `find <words>` or `recent [days]`; do not walk the whole tree. The old system (May to early November, about 1000 pages) is in 旧体系存档, skipped unless `--all`; to use an old page, move it into the live place whose question it answers. https://jcn6q1v5652h.feishu.cn/wiki/VfJQwlfxqiWlPSkbZ7gcXtS0noc
-2. **调度室** (Planning + Execution), the time map: month, week and today's Daily. `feishu.py plan [date]` finds them by date; `find <words> --planning` searches it. Read it, with the Roadmap (https://jcn6q1v5652h.feishu.cn/wiki/DkLuwW0fwiA2VGkW2j7czhuknah), only when planning or reviewing the owner's month, week or day; plan down from the Roadmap. Write there only when the owner asks. https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
+2. **调度室** (Planning + Execution), the time map: month, week and today's Daily. `feishu.py plan [date]` finds them by date; `find <words> --planning` searches it. Read it, with the Roadmap (https://jcn6q1v5652h.feishu.cn/wiki/DkLuwW0fwiA2VGkW2j7czhuknah), only when planning or reviewing the owner's month, week or day; plan down from the Roadmap. Claude may write there without being asked each time (owner, 2026-12-09): working rules go into the month card next to the line they belong to; the day's 补充 and Review, and the next day's Plan, go into the week's Daily page. Keep the owner's own text and say what changed. https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
 3. **START HERE**, the rules of the owner's system (`feishu.py start`): read it when a task changes how the system works, or when the owner asks. https://jcn6q1v5652h.feishu.cn/wiki/BzMbwrOr8iCbdAkfbU4c5lMun9b
 - Exporting a Feishu page to PDF for outside readers (analysis, PRD, resume): use the `feishu-pdf` skill; it holds the look the owner chose and what to leave out.
 - Feedback & Competitors base: https://jcn6q1v5652h.feishu.cn/wiki/PQy7wnLroi7u1wkhMpjctcYAnTe

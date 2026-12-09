@@ -40,7 +40,7 @@ The owner asks "今天干了啥" most days, and liked the layout used on 2026-12
 3. **Tomorrow.** The same layout: topics, one line per task, with names (which companies, which page), so nothing is left to decide in the morning.
 4. **Rules and open questions.** Working rules that came up, with their status (decided, or Claude's suggestion) and where they belong; questions for the owner.
 
-In chat the answer is in Chinese; the Review in the file follows the file's language.
+Where it goes: in chat, in Chinese. The full Review goes in the week's Feishu Daily page (调度室), in Chinese, under the day's heading: a 补充 block (what was done, by topic, Muse's side included), then Review; the next day's Plan goes on top of the page in the same layout. Working rules go into the month card next to the line they belong to. The repo file's Review is the short English version, without personal items.
 
 ## Rules for the agent
 
