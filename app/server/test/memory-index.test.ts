@@ -236,13 +236,40 @@ describe('memory phase 1: entries, extracted claims, explain and get', () => {
     expect(await memory().entries(scope(a), 'MEMORY.md')).toEqual([
       { line: 2, section: '偏好', body: '- 回复：工作日早上回短一点（12月4日）' },
     ]);
-    const line = await memory().explain(scope(a), { target: 'MEMORY.md#L2' });
+    const line = (await memory().explain(scope(a), { target: 'MEMORY.md#L2' }))?.text;
     expect(line).toContain('后台整理');
     expect(line).toContain(`claim ${hex}`);
     expect(line).toContain('「工作日早上回短一点」');
     const doc = (await memory().list(scope(a))).find((m) => m.name === 'memory');
     await memory().saveDocument(scope(a), 'memory', `${doc?.body}\n- 自己写的一行`, doc?.updatedAt ?? null);
-    expect(await memory().explain(scope(a), { target: 'MEMORY.md#L3' })).toContain('这条没有核实过的来源');
+    expect((await memory().explain(scope(a), { target: 'MEMORY.md#L3' }))?.plain).toEqual([
+      'MEMORY.md 第 3 行写着：自己写的一行。这条没有核实过的来源，是从文件这一行直接索引的。',
+    ]);
+
+    // She says it again: reinforced, and the evidence it already has is not added twice.
+    later(60);
+    llm.push('好');
+    await say(a, '对，早上回短点');
+    const again = await idOf(a, '对，早上回短点');
+    later(25);
+    llm.push({
+      claims: [
+        {
+          op: 'reinforce',
+          claim: hex,
+          evidence: [`message:${mine}`, `message:${again}`, `message:${again}`],
+        },
+      ],
+      changes: [],
+      note: '又说了一次',
+    });
+    expect(await pass(a)).toEqual({ kind: 'done', changed: 0 });
+    const twice = (await memory().claims(scope(a))).find((c) => c.id === first?.id);
+    expect(twice?.times).toBe(2);
+    expect(twice?.evidence).toEqual([
+      { type: 'message', id: mine },
+      { type: 'message', id: again },
+    ]);
 
     // Two hours later she changes it: a correction supersedes the old claim, in the same run.
     later(120);
@@ -282,12 +309,16 @@ describe('memory phase 1: entries, extracted claims, explain and get', () => {
     const fresh = after.find((c) => c.kind === 'correction');
     expect(old).toMatchObject({ status: 'superseded', supersededBy: fresh?.id });
     expect(fresh).toMatchObject({ status: 'active', supersedes: first?.id });
-    expect(await memory().explain(scope(a), { target: fresh?.id ?? '' })).toContain('取代了：claim');
+    expect((await memory().explain(scope(a), { target: fresh?.id ?? '' }))?.text).toContain('取代了：claim');
     const back = await memory().explain(scope(a), { target: hex });
-    expect(back).toContain('被取代：claim');
-    expect(back).toContain('已被取代');
+    expect(back?.text).toContain('被取代：claim');
+    expect(back?.text).toContain('已被取代');
+    // Said plainly for the person, with no ids: the day, their words, and what it became.
+    expect(back?.plain).toEqual([
+      '12月4日你说「工作日早上回短一点」，之后又提过 1 次（最近一次 12月4日），后来改了（12月4日）：早上回复详细一点也可以。',
+    ]);
     // By its words, as the chat asks; never another person's.
-    expect(await memory().explain(scope(a), { keywords: ['详细'] })).toContain('「早上详细点也行」');
+    expect((await memory().explain(scope(a), { keywords: ['详细'] }))?.text).toContain('「早上详细点也行」');
     expect(await memory().explain(scope(b), { target: hex })).toBeNull();
     expect(await memory().explain(scope(b), { keywords: ['详细'] })).toBeNull();
 
@@ -296,6 +327,13 @@ describe('memory phase 1: entries, extracted claims, explain and get', () => {
       'MEMORY.md#L2（共 3 行）\n2| - 回复：早上详细点也行（12月4日）',
     );
     expect(await memory().get(scope(a), { path: 'memory/people/nobody.md' })).toBeNull();
+
+    // Days later the day with no note of its own still shows its 核实摘录.
+    later(3 * 24 * 60);
+    const past = (await files(a)).find((f) => f.path === 'memory/2026-12-04.md');
+    expect(past?.body).toBe('');
+    expect(past?.appendix).toContain('## 核实摘录 14:25（run ');
+    expect((await files(b)).some((f) => f.path === 'memory/2026-12-04.md')).toBe(false);
     expect(await memory().get(scope(b), { path: 'MEMORY.md#L2' })).toBeNull();
   });
 
@@ -325,10 +363,11 @@ describe('memory phase 1: entries, extracted claims, explain and get', () => {
     llm.push({ answer: '12月4日你说：「工作日早上回短一点」' });
     await say(a, '你怎么知道我喜欢简短的？');
     const choose = llm.calls.at(-2);
-    expect(choose?.tools?.map((t) => t.name)).toEqual(
-      expect.arrayContaining(['memory_explain', 'memory_get']),
-    );
-    expect(choose?.system).toContain('call memory_explain first');
+    // memory_get is for the agent runtime only: in one call it took the place of remember.
+    const offered = choose?.tools?.map((t) => t.name) ?? [];
+    expect(offered).toContain('memory_explain');
+    expect(offered).not.toContain('memory_get');
+    expect(choose?.system).toContain('- memory_explain: only when they ask how you know something');
     expect(llm.calls.at(-1)?.user).toContain('原话：「工作日早上回短一点」');
     expect(await lastReply(a)).toBe('12月4日你说：「工作日早上回短一点」');
 

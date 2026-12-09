@@ -294,6 +294,10 @@ export type ClaimView = z.infer<typeof claimViewSchema>;
 const OFFSET_MS = 8 * 3_600_000;
 const day = (iso: string) => new Date(Date.parse(iso) + OFFSET_MS).toISOString().slice(0, 10);
 const hm = (iso: string) => new Date(Date.parse(iso) + OFFSET_MS).toISOString().slice(11, 16);
+const monthDay = (iso: string) => {
+  const d = day(iso);
+  return `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
+};
 const SPEAKER_ZH: Record<ClaimSpeaker, string> = { user: '你说', assistant: '助理说' };
 const STATUS_ZH: Record<StoredClaimStatus, string> = {
   active: '',
@@ -514,5 +518,39 @@ export function bigramOverlap(a: string, b: string): number {
 export const EXPLAIN_NOTHING_REPLY =
   '我查了记忆，没找到这条的来源记录，所以说不出是从哪句话来的。你可以告诉我对不对，我改。';
 export const MEMORY_GET_MISSING_REPLY = '没有找到这份记忆文件。';
-/** When the written answer quoted words that are not in what was found: what was found, as is. */
-export const explainFallbackReply = (found: string) => `我查到的记录是这样的：\n${found}`;
+/**
+ * What explain found, for the model (`text`: ids, evidence, chain, run) and for the person
+ * (`plain`: one sentence per item, no ids or scores), the reply when the written answer cannot be used.
+ */
+export interface Explained {
+  readonly text: string;
+  readonly plain: readonly string[];
+}
+
+/** A claim in one plain sentence: the day, their words, and whether it still holds. */
+export function claimPlainText(c: ClaimView, newer: ClaimView | null): string {
+  if (c.status === 'retracted') return '有一条按你的要求忘掉了，内容已删除。';
+  const who = c.speaker === 'assistant' ? '我在对话里说' : '你说';
+  const head = c.quote
+    ? `${monthDay(c.firstSeen)}${who}「${c.quote}」`
+    : `${monthDay(c.firstSeen)}我记下：${c.text}`;
+  const again = c.times > 1 ? `，之后又提过 ${c.times - 1} 次（最近一次 ${monthDay(c.reinforcedAt)}）` : '';
+  const now =
+    c.status === 'active'
+      ? '，现在仍然算数。'
+      : c.status === 'superseded'
+        ? `，后来改了${newer ? `（${monthDay(newer.firstSeen)}）：${newer.text}` : '。'}`
+        : c.status === 'expired'
+          ? '，已经过期。'
+          : '。';
+  return `${head}${again}${now}`;
+}
+
+/** A file line in one plain sentence: where it is, and the claim behind it or that it has none. */
+export function linePlainText(path: string, line: number, body: string, claim: ClaimView | null): string {
+  const where = `${path} 第 ${line} 行写着：${body.replace(/^\s*[-*•]\s*/, '')}`;
+  return claim ? `${where}。它来自：${claimPlainText(claim, null)}` : `${where}。${NO_VERIFIED_SOURCE}`;
+}
+
+/** When the written answer cannot be used: what was found, in plain sentences. */
+export const explainFallbackReply = (found: Explained) => `我查到的记录是这样的：\n${found.plain.join('\n')}`;

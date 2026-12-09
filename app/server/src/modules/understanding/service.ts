@@ -635,12 +635,13 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         // ADR 0051: read only, the person's own memory. A second call answers from what was found,
         // quoting their words with the day; a quote not in it falls back to what was found.
         if (!opts.memory) return answer(SEARCH_MEMORY_FAILED_REPLY);
-        const found =
+        const got =
           chosen.kind === 'memory_explain'
             ? await opts.memory.explain(scope, chosen.args)
             : await opts.memory.get(scope, chosen.args);
-        if (!found)
+        if (!got)
           return answer(chosen.kind === 'memory_explain' ? EXPLAIN_NOTHING_REPLY : MEMORY_GET_MISSING_REPLY);
+        const found = typeof got === 'string' ? got : got.text;
         const written = await callModel<{ answer: string }>(
           scope,
           llm,
@@ -659,11 +660,13 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
           },
         );
         if (written && 'limited' in written) return limitedOutcome(scope, messageId, written);
-        if (!written) return answer(explainFallbackReply(found));
+        // memory_get's numbered lines are plain enough to show as they are.
+        const fallback = typeof got === 'string' ? got : explainFallbackReply(got);
+        if (!written) return answer(fallback);
         const off = unverifiedQuotes(written.answer, [found, text]);
         if (off.length) {
-          log.warn({ messageId, quotes: off.length }, 'explain answer quoted words not in what was found');
-          return answer(explainFallbackReply(found));
+          log.warn({ messageId, quotes: off }, 'explain answer quoted words not in what was found');
+          return answer(fallback);
         }
         return answer(written.answer);
       }

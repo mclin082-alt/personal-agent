@@ -13,6 +13,7 @@ import {
   citation,
   claimHex,
   claimLine,
+  claimPlainText,
   currentLines,
   DAILY_MAX_CHARS,
   DATED_MEMORIES,
@@ -22,6 +23,7 @@ import {
   dreamPath,
   type EditableMemory,
   type Evidence,
+  type Explained,
   type ExplainedChange,
   type ExplainedEvidence,
   evidenceLabel,
@@ -35,6 +37,7 @@ import {
   indexPath,
   isUuid,
   keywordScore,
+  linePlainText,
   MAX_PAGES,
   MEMORY_DEFAULTS,
   MEMORY_GET_DEFAULT_LINES,
@@ -210,7 +213,7 @@ export interface Memory {
    * (its file, who wrote or changed it, the claim behind it), or, by keywords, the claims and lines
    * that match. Null when nothing matches.
    */
-  explain(scope: UserScope, args: MemoryExplainArgs): Promise<string | null>;
+  explain(scope: UserScope, args: MemoryExplainArgs): Promise<Explained | null>;
   /** memory_get (memory spec 4.3): lines of a file by path or citation, numbered. Null when there is no such file. */
   get(scope: UserScope, args: MemoryGetArgs): Promise<string | null>;
 }
@@ -420,7 +423,7 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
       : null;
   };
 
-  async function explainClaim(scope: UserScope, tx: Tx, id: string): Promise<string | null> {
+  async function explainClaim(scope: UserScope, tx: Tx, id: string): Promise<Explained | null> {
     const row = (await repo.claimsByIds(scope, tx, [id]))[0];
     if (!row) return null;
     const [claim] = await claimViews(scope, tx, [row]);
@@ -465,16 +468,19 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
       }
     }
     const run = claim.runId ? (await repo.runsByIds(scope, tx, [claim.runId]))[0] : undefined;
-    return explainClaimText({
-      claim,
-      evidence,
-      older,
-      newer,
-      run: run ? { id: run.id, startedAt: run.startedAt.toISOString() } : null,
-    });
+    return {
+      text: explainClaimText({
+        claim,
+        evidence,
+        older,
+        newer,
+        run: run ? { id: run.id, startedAt: run.startedAt.toISOString() } : null,
+      }),
+      plain: [claimPlainText(claim, newer.at(-1) ?? null)],
+    };
   }
 
-  async function explainEntry(scope: UserScope, tx: Tx, e: repo.EntryRow): Promise<string> {
+  async function explainEntry(scope: UserScope, tx: Tx, e: repo.EntryRow): Promise<Explained> {
     const file = trailFileOf(e.path);
     const fact = memoryFactOf(e.body);
     const rows = file
@@ -485,18 +491,24 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
       .map((r) => ({ at: r.at.toISOString(), source: r.source, kind: r.kind, note: r.note }));
     const claimId = rows.find((r) => r.claimId)?.claimId ?? null;
     let claim: string | null = null;
+    let behind: ClaimView | null = null;
     if (claimId) {
       const c = (await claimViews(scope, tx, await repo.claimsByIds(scope, tx, [claimId])))[0];
-      if (c && c.status !== 'retracted')
+      if (c && c.status !== 'retracted') {
+        behind = c;
         claim = `这一行由后台整理从 claim ${claimHex(c.id)} 整理进来：[${c.kind}|${c.salience ?? 'medium'}] ${c.text}；原话：「${c.quote ?? ''}」（${shanghaiDate(new Date(c.firstSeen))}）`;
+      }
     }
-    return explainLineText({
-      cite: citation(e.path, e.line),
-      section: e.section,
-      body: e.body,
-      changes,
-      claim,
-    });
+    return {
+      text: explainLineText({
+        cite: citation(e.path, e.line),
+        section: e.section,
+        body: e.body,
+        changes,
+        claim,
+      }),
+      plain: [linePlainText(e.path, e.line, e.body, behind)],
+    };
   }
 
   /** The citation of the line an outcome wrote (ADR 0051, memory spec 3.1), or null. */
@@ -997,13 +1009,13 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
               ? { ...pageFile(r), appendix: await noteAppendix(scope, tx, r.name) }
               : pageFile(r),
           );
-        // A day with runs but no note of its own still shows its 核实摘录.
-        const today = shanghaiDate(now());
-        if (!rows.some((r) => r.kind === 'daily' && r.name === today)) {
-          const appendix = await noteAppendix(scope, tx, today);
+        // A day whose runs extracted claims but that has no note of its own still shows its 核实摘录.
+        for (const day of await repo.claimDays(scope, tx)) {
+          if (rows.some((r) => r.kind === 'daily' && r.name === day)) continue;
+          const appendix = await noteAppendix(scope, tx, day);
           if (appendix)
             files.push({
-              path: dailyPath(today),
+              path: dailyPath(day),
               body: '',
               updatedAt: null,
               editable: true,
@@ -1233,13 +1245,15 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
         const entries = (await repo.searchEntries(scope, tx, keywords, 20))
           .filter((e) => e.sourceType !== 'dream')
           .slice(0, 3);
-        const parts: string[] = [];
+        const parts: Explained[] = [];
         for (const c of claims) {
           const t = await explainClaim(scope, tx, c.id);
           if (t) parts.push(t);
         }
         for (const e of entries) parts.push(await explainEntry(scope, tx, e));
-        return parts.length ? parts.join('\n\n') : null;
+        return parts.length
+          ? { text: parts.map((p) => p.text).join('\n\n'), plain: parts.flatMap((p) => p.plain) }
+          : null;
       });
     },
 

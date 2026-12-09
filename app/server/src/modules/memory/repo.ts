@@ -5,6 +5,8 @@ import {
   dailyPath,
   dreamPath,
   type EntrySourceType,
+  evidenceLabel,
+  evidenceSchema,
   indexLines,
   MEMORY_PATHS,
   pagePath,
@@ -301,8 +303,18 @@ export async function reinforceClaim(
     .for('update');
   const c = rows[0];
   if (c?.status !== 'active' || c.legacy) return false;
-  const seen = new Set(c.evidence.map((e) => JSON.stringify(e)));
-  const more = evidence.filter((e) => !seen.has(JSON.stringify(e)));
+  // Compared by label: jsonb reorders an object's keys, so the stored JSON differs from the new one.
+  const key = (e: unknown) => {
+    const parsed = evidenceSchema.safeParse(e);
+    return parsed.success ? evidenceLabel(parsed.data) : JSON.stringify(e);
+  };
+  const seen = new Set(c.evidence.map(key));
+  const more = evidence.filter((e) => {
+    const k = key(e);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
   await tx
     .update(memoryClaims)
     .set({ times: c.times + 1, lastAt: at, evidence: [...c.evidence, ...more] })
@@ -413,6 +425,18 @@ export async function runsBetween(scope: UserScope, tx: Tx, from: Date, to: Date
       and(eq(memoryRuns.userId, scope.userId), gte(memoryRuns.startedAt, from), lt(memoryRuns.startedAt, to)),
     )
     .orderBy(asc(memoryRuns.startedAt));
+}
+
+/** The days (Asia/Shanghai) with a run that extracted a claim: each shows its 核实摘录. */
+export async function claimDays(scope: UserScope, tx: Tx): Promise<string[]> {
+  const day = sql<string>`to_char(${memoryRuns.startedAt} at time zone 'Asia/Shanghai', 'YYYY-MM-DD')`;
+  const rows = await tx
+    .selectDistinct({ day })
+    .from(memoryRuns)
+    .innerJoin(memoryClaims, eq(memoryClaims.runId, memoryRuns.id))
+    .where(and(eq(memoryRuns.userId, scope.userId), eq(memoryClaims.userId, scope.userId)))
+    .orderBy(day);
+  return rows.map((r) => r.day);
 }
 
 export async function runsByIds(scope: UserScope, tx: Tx, ids: readonly string[]): Promise<RunRow[]> {

@@ -384,7 +384,7 @@ export const SEARCH_MEMORY_TOOL: ToolDefinition = {
 export const MEMORY_EXPLAIN_TOOL: ToolDefinition = {
   name: 'memory_explain',
   description:
-    "Explain where something in your memory of the student came from: the student's exact words and the day, the message or note line it rests on, what it replaced or what replaced it, and who wrote the line (the student, you in chat, or the background upkeep). Read-only.",
+    "Only for a question about where a memory came from: the student's exact words and the day, what it rests on, what it replaced or what replaced it. Read-only.",
   parameters: {
     type: 'object',
     properties: {
@@ -409,7 +409,7 @@ export const MEMORY_EXPLAIN_TOOL: ToolDefinition = {
 export const MEMORY_GET_TOOL: ToolDefinition = {
   name: 'memory_get',
   description:
-    "Read lines of one of your memory files as they are now, numbered: MEMORY.md, USER.md, AGENTS.md, a day's note memory/YYYY-MM-DD.md, a page memory/people/<name>.md, a review dreams/YYYY-MM-DD.md. Takes a path or a citation such as MEMORY.md#L7 or memory/2026-12-07.md#L12-L15. Read-only.",
+    "Read lines of one of your memory files as they are now, numbered: MEMORY.md, USER.md, AGENTS.md, a day's note memory/YYYY-MM-DD.md, a page memory/people/<name>.md, a review dreams/YYYY-MM-DD.md. Takes a path or a citation such as MEMORY.md#L7 or memory/2026-12-07.md#L12-L15. The files are already in your context: use this only for lines you were given a citation to. Read-only: it changes nothing; to correct or update a memory call remember.",
   parameters: {
     type: 'object',
     properties: {
@@ -425,8 +425,14 @@ export const MEMORY_GET_TOOL: ToolDefinition = {
 };
 
 /** When to explain, from Muse's prompt: asked how it knows, explain first, and answer from that. */
-export const MEMORY_EXPLAIN_RULES = `- memory_explain: when the student asks how you know something about them, where a memory came from, or to check one ("你怎么知道我…", "这条哪来的", "你是不是记错了", "我什么时候说过我喜欢…"), call memory_explain first and answer only from what it returns: their exact words in 「」 with the day. Never answer from what you seem to remember. If it finds nothing, say you have no record of where it came from.
-- memory_get: to read lines of a memory file by its path or a citation (MEMORY.md#L7) when you need the exact current text, for example a citation memory_explain or search_memory gave you.`;
+export const MEMORY_EXPLAIN_RULES = `- memory_explain: only when they ask how you know something about them or where a memory came from ("你怎么知道我…", "这条哪来的"): call it first and answer only from what it returns, their words in 「」 with the day; if it finds nothing, say you have no record of where it came from. Everything else they tell you, corrections included, goes to remember as before.`;
+
+/**
+ * memory_get, for the agent runtime only: there it can read lines and then act on them. In the
+ * one-call chat a read ends the turn, and the replay showed the model picking it over remember for
+ * corrections, so it is not offered there.
+ */
+export const MEMORY_GET_RULES = `- memory_get: to read lines of a memory file by a citation you were given (MEMORY.md#L7, from memory_explain or search_memory) when you need the exact current text. Never instead of remember: to change a line, call remember.`;
 
 /** When to search, and how to answer from it (Muse's note, section 7.4). */
 export const SEARCH_MEMORY_RULES = `- search_memory: memory below is a summary, not the student's words. Only when they ask about the past (their own words, how or when something was decided, what was said before: "我原话怎么说的", "当时怎么定的", "我上周说的那家店叫什么", "你上次说的那个…"), call search_memory before answering. How you know something, or where a memory came from, goes to memory_explain instead. Answer from what it returns: quote the words exactly, with the day they were said ("12月7日你说：「一个月一次大检查，一周一次小检查」"). If it finds nothing, say so plainly and say what memory holds, labelled as your summary. Never present a memory line, a page or your synthesis as the student's words.
@@ -540,7 +546,7 @@ export function chatToolsFor(o: {
     system += REMEMBER_PROMPT_ADDITION;
   }
   if (o.search) {
-    tools.push(SEARCH_MEMORY_TOOL, MEMORY_EXPLAIN_TOOL, MEMORY_GET_TOOL);
+    tools.push(SEARCH_MEMORY_TOOL, MEMORY_EXPLAIN_TOOL);
     system += `\n\nSearching memory:\n${SEARCH_MEMORY_RULES}\n${MEMORY_EXPLAIN_RULES}`;
   }
   if (o.background) system += BACKGROUND_PROMPT_ADDITION;

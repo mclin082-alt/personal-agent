@@ -42,6 +42,7 @@ import {
   LUCKIN_TOOL,
   MEMORY_EXPLAIN_RULES,
   MEMORY_EXPLAIN_TOOL,
+  MEMORY_GET_RULES,
   MEMORY_GET_TOOL,
   MEMORY_USE_RULES,
   parseToolsReply,
@@ -104,7 +105,8 @@ const AGENT_MEMORY_ADDITION = `
 Memory tools:
 ${REMEMBER_PROMPT_ADDITION.replace(/^\s*Memory:\n/, '')}
 ${SEARCH_MEMORY_RULES} search_memory returns the results to you: answer from them, quoting the student's words exactly in 「」 with the day; a memory line, page or review is your own summary, say so.
-${MEMORY_EXPLAIN_RULES}`;
+${MEMORY_EXPLAIN_RULES}
+${MEMORY_GET_RULES}`;
 
 const AGENT_LUCKIN_ADDITION = `
 
@@ -262,19 +264,20 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
     async run(ctx, raw) {
       const p = parsed(name, raw);
       if (!p) return error(BAD_ARGS);
-      const found =
+      const got =
         p.kind === 'memory_explain'
           ? await memory.explain(ctx.scope, p.args)
           : p.kind === 'memory_get'
             ? await memory.get(ctx.scope, p.args)
             : null;
-      if (!found)
+      if (!got)
         return ok(
           name === 'memory_explain'
             ? 'No record of where this came from. Say so plainly; do not guess.'
             : 'No such memory file.',
         );
-      return ok(found, { sources: [found], fallback: explainFallbackReply(found) });
+      if (typeof got === 'string') return ok(got, { sources: [got], fallback: got });
+      return ok(got.text, { sources: [got.text], fallback: explainFallbackReply(got) });
     },
   });
 

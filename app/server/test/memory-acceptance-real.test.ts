@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { type MemoryLogDay, memoryLogBody } from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createOpenAiCompatibleClient, type LlmClient, type LlmRequest } from '../src/platform/llm.ts';
@@ -153,25 +154,24 @@ describe.skipIf(!key)('memory acceptance (real model)', () => {
       .filter(([path]) => !path.startsWith('memory/bank/') && !/^memory\/\d{4}-/.test(path))
       .map(([path, body]) => `${path}: ${body}`)
       .join('\n');
+    // ADR 0051 phase 1: no claim per line any more; the old line is kept in the trail, and any
+    // claim about 重庆 (extracted by upkeep, none yet here) must not be active.
     const c = await claims();
     const old = c.filter((x) => /重庆/.test(x.text));
-    const chained = old.length > 0 && old.every((x) => x.status !== 'active');
-    const by = old
-      .map((x) => `「${x.text}」${x.status}${x.supersededBy ? ` → 「${x.supersededBy}」` : ''}`)
-      .join('；');
-    const bank = Object.entries(m)
-      .filter(([p]) => p.startsWith('memory/bank/'))
-      .map(([, b]) => b)
+    const chained = old.every((x) => x.status !== 'active');
+    const by = old.map((x) => `「${x.text}」${x.status}`).join('；');
+    const trail = ((await req('GET', '/api/memory-log')).json().days as MemoryLogDay[])
+      .map(memoryLogBody)
       .join('\n');
     row(
-      '4 纠正后三处同步，旧 claim 可反查',
+      '4 纠正后各处同步，旧的一行留在改动记录',
       '先说婚礼在重庆，再说「不对，阿青的婚礼在成都，不在重庆」',
-      'MEMORY.md、人物页不再有「重庆」，有「成都」；bank 里旧条是 superseded，指向新条',
+      'MEMORY.md、人物页不再有「重庆」，有「成都」；改动记录里留着被替换的「重庆」；没有现行的「重庆」claim',
       !/重庆/.test(current) &&
         /成都/.test(m['memory/people/阿青.md'] ?? '') &&
         chained &&
-        /取代了：「[^」]*重庆/.test(bank),
-      `现行文件里 重庆：${/重庆/.test(current) ? '还有' : '没有'}；人物页：${(m['memory/people/阿青.md'] ?? '').replace(/\n/g, ' / ')}；claims：${by || '无'}`,
+        /替换了：[^\n]*重庆/.test(trail),
+      `现行文件里 重庆：${/重庆/.test(current) ? '还有' : '没有'}；人物页：${(m['memory/people/阿青.md'] ?? '').replace(/\n/g, ' / ')}；改动记录：${/替换了：[^\n]*重庆/.test(trail) ? '留着旧的重庆' : '没有'}；claims：${by || '无'}`,
     );
 
     // 7. A rule for this week.
