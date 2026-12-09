@@ -4,7 +4,7 @@ import { z } from 'zod';
  * The identity, index and synthesis layers of memory (ADR 0048, after Muse's write side):
  * - pages, one per person or group in the person's life (memory/people/<name>.md,
  *   memory/groups/<name>.md), each kind with a generated INDEX.md;
- * - claims: one per memory line, kept by the server (memory/bank/<kind>.md, read only);
+ * - (claims and the bank moved to memory-claims.ts with ADR 0051);
  * - dreaming: a nightly reflection (dreams/YYYY-MM-DD.md) and the synthesis of who they are and
  *   how to act for them (dreams/alignment/ALIGNMENT_SYNTHESIS.md).
  */
@@ -52,7 +52,7 @@ export interface PageSummary {
   readonly name: string;
   readonly body: string;
   readonly updatedAt: string;
-  /** Memory lines (active claims) on the page and elsewhere that mention the name. */
+  /** Indexed lines on the page and elsewhere, and active claims, that mention the name. */
   readonly mentions: number;
 }
 
@@ -93,80 +93,6 @@ export function pagesNamedIn(pages: readonly PageSummary[], text: string, limit 
   return byCloseness(pages.filter((p) => p.name.length >= 2 && text.includes(p.name))).slice(0, limit);
 }
 
-// --- claims, the index layer -------------------------------------------------------------------
-
-/** Muse's bank: facts about the world, what happened, opinions and preferences, reflections. */
-export const CLAIM_KINDS = ['world', 'experience', 'opinions', 'reflections'] as const;
-export type ClaimKind = (typeof CLAIM_KINDS)[number];
-export const CLAIM_CONFIDENCE = ['high', 'medium', 'low'] as const;
-export type ClaimConfidence = (typeof CLAIM_CONFIDENCE)[number];
-export const CLAIM_SOURCES = ['chat', 'you', 'upkeep', 'dream'] as const;
-export type ClaimSource = (typeof CLAIM_SOURCES)[number];
-export const CLAIM_STATUS = ['active', 'superseded', 'removed'] as const;
-export type ClaimStatus = (typeof CLAIM_STATUS)[number];
-
-const EXPERIENCE_SECTIONS = new Set(['事实', '承诺', '近况', '没办完的事', '决定']);
-
-/**
- * Which bank a line goes to, from its file and heading. MEMORY.md is mostly what is going on
- * (experience); USER.md and the pages are facts (world); 偏好 and AGENTS.md lessons are opinions.
- */
-export function claimKind(file: string, section: string | null): ClaimKind {
-  if (file === 'dream') return 'reflections';
-  if (file === 'agents' || file === 'soul' || section === '偏好') return 'opinions';
-  if (section === '关于我') return 'world';
-  if (file === 'memory' || (section !== null && EXPERIENCE_SECTIONS.has(section))) return 'experience';
-  return 'world';
-}
-
-/** How sure: what the person said or wrote is high; an inference or the upkeep pass is medium. */
-export function claimConfidence(source: ClaimSource, inferred: boolean): ClaimConfidence {
-  if (source === 'dream') return 'low';
-  if (inferred || source === 'upkeep') return 'medium';
-  return 'high';
-}
-
-export const claimViewSchema = z.object({
-  id: z.string(),
-  file: z.string(),
-  page: z.string().nullable(),
-  section: z.string().nullable(),
-  text: z.string(),
-  kind: z.enum(CLAIM_KINDS),
-  confidence: z.enum(CLAIM_CONFIDENCE),
-  source: z.enum(CLAIM_SOURCES),
-  quote: z.string().nullable(),
-  status: z.enum(CLAIM_STATUS),
-  /** The text of the claim that superseded this one, when there is one. */
-  supersededBy: z.string().nullable(),
-  /** Texts of the claims this one superseded. */
-  replaced: z.array(z.string()),
-  times: z.number().int(),
-  firstAt: z.string(),
-  lastAt: z.string(),
-});
-export type ClaimView = z.infer<typeof claimViewSchema>;
-
-export const BANK_FILES: Record<ClaimKind, string> = {
-  world: 'memory/bank/world.md',
-  experience: 'memory/bank/experience.md',
-  opinions: 'memory/bank/opinions.md',
-  reflections: 'memory/bank/reflections.md',
-};
-const BANK_TITLES: Record<ClaimKind, string> = {
-  world: '# 事实（world）',
-  experience: '# 经历（experience）',
-  opinions: '# 观点和偏好（opinions）',
-  reflections: '# 反思（reflections）',
-};
-const CONFIDENCE_ZH: Record<ClaimConfidence, string> = { high: '高', medium: '中', low: '低' };
-const SOURCE_ZH: Record<ClaimSource, string> = {
-  chat: '你说',
-  you: '你写的',
-  upkeep: '后台整理',
-  dream: '夜间复盘',
-};
-
 const OFFSET_MS = 8 * 3_600_000;
 /** 2026-12-07 in Asia/Shanghai. */
 export const shanghaiDayOf = (iso: string) =>
@@ -187,38 +113,6 @@ export function fileLabel(file: string, page: string | null): string {
   return fixed[file] ?? file;
 }
 
-/** One claim as one line, with its history: what the bank file and the search show. */
-export function claimLine(c: ClaimView): string {
-  const when =
-    c.times > 1
-      ? `${shanghaiDayOf(c.firstAt)} 起，提到 ${c.times} 次，最近 ${shanghaiDayOf(c.lastAt)}`
-      : shanghaiDayOf(c.firstAt);
-  const from = c.quote ? `${SOURCE_ZH[c.source]}：「${c.quote}」` : SOURCE_ZH[c.source];
-  const parts = [
-    `- ${c.text}`,
-    `  置信${CONFIDENCE_ZH[c.confidence]}｜${when}｜${fileLabel(c.file, c.page)}｜${from}`,
-  ];
-  if (c.replaced.length) parts.push(`  取代了：${c.replaced.map((r) => `「${r}」`).join('、')}`);
-  if (c.status === 'superseded')
-    parts.push(`  已被取代${c.supersededBy ? `：现在是「${c.supersededBy}」` : ''}`);
-  if (c.status === 'removed') parts.push('  已划掉');
-  return parts.join('\n');
-}
-
-/** A bank file: the active claims of one kind, newest first. */
-export function bankBody(kind: ClaimKind, claims: readonly ClaimView[]): string {
-  const mine = claims
-    .filter((c) => c.kind === kind && c.status === 'active')
-    .sort((a, b) => b.lastAt.localeCompare(a.lastAt));
-  return [
-    BANK_TITLES[kind],
-    '',
-    '每一条记忆的底稿：从哪来、多确定、什么时候记下、取代了什么。由系统维护，只能查看。',
-    '',
-    ...(mine.length ? mine.map(claimLine) : ['（还没有）']),
-  ].join('\n');
-}
-
 // --- the files System files lists beyond the editable ones ------------------------------------
 
 export const memoryFileSchema = z.object({
@@ -231,6 +125,11 @@ export const memoryFileSchema = z.object({
   deletable: z.boolean(),
   /** What the file is, in one sentence, for the page. */
   hint: z.string(),
+  /**
+   * Read-only text shown after the file (ADR 0051): a day's note gets its 核实摘录 sections, one
+   * per upkeep run. Not part of the file, never in a prompt.
+   */
+  appendix: z.string().nullable().optional(),
 });
 export type MemoryFileView = z.infer<typeof memoryFileSchema>;
 export const memoryFilesResponseSchema = z.object({ files: z.array(memoryFileSchema) });

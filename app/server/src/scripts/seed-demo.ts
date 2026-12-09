@@ -1,7 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { DATA_NOTICE_VERSION, shanghaiIso, shanghaiWindows } from '@pa/domain';
 import { eq } from 'drizzle-orm';
-import { memoryClaims, memoryLog, memoryPages, messages, users } from '../db/schema.ts';
+import {
+  memoryClaims,
+  memoryEntries,
+  memoryLog,
+  memoryPages,
+  memoryRuns,
+  messages,
+  users,
+} from '../db/schema.ts';
 import {
   createIdentitySystemRepo,
   DEMO_LOGIN_IDENTIFIER,
@@ -130,7 +138,10 @@ try {
   // earlier visitor typed and which search_memory reads, removed ones included.
   await withUserScope(app.db, scope, async (tx) => {
     await tx.delete(memoryClaims).where(eq(memoryClaims.userId, user.id));
+    await tx.delete(memoryRuns).where(eq(memoryRuns.userId, user.id));
     await tx.delete(memoryPages).where(eq(memoryPages.userId, user.id));
+    // ADR 0051: the index goes with the files; saveDocument below rebuilds MEMORY.md's.
+    await tx.delete(memoryEntries).where(eq(memoryEntries.userId, user.id));
   });
   const memory = createMemory({ appDb: app.db });
   for (const f of await memory.list(scope)) await memory.remove(scope, f.name);

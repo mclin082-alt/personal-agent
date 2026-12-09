@@ -3054,6 +3054,12 @@ button.danger {
   border-radius: 12px;
   background: var(--surface);
 }
+/* A day's 核实摘录 under its note (ADR 0051): long ids wrap instead of scrolling sideways. */
+.sf-appendix {
+  margin-top: 16px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
 
 /* The assistant's panel (Muse's right panel in chat). */
 .agent-panel {

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { unsafeCreateUserScope } from '../src/platform/scope.ts';
@@ -97,23 +98,15 @@ describe('memory: identity pages, claims, search and dreaming', () => {
     llm.push(toolCall('remember', { add: '最近压力大', section: '近况', replace: null, inferred: true }));
     await say(a, '最近每天都加班到十一点');
     expect(await file(a, 'memory')).toBe('## 事实\n- 最近压力大（推断）（12月7日）');
-    const c = await claims(a);
-    expect(c.find((x) => x.text === '最近压力大（推断）')).toMatchObject({
-      confidence: 'medium',
-      kind: 'experience',
-    });
-    expect(c.find((x) => x.text === '在上海做产品')).toMatchObject({
-      file: 'user',
-      kind: 'world',
-      confidence: 'high',
-      status: 'active',
-      replaced: ['在成都做产品'],
-      quote: '搬到上海了',
-    });
-    expect(c.find((x) => x.text === '在成都做产品')).toMatchObject({
-      status: 'superseded',
-      supersededBy: '在上海做产品',
-    });
+    // ADR 0051: no claim per line any more; every line is an entry with its citation.
+    expect(await claims(a)).toEqual([]);
+    const scope = unsafeCreateUserScope(a.id);
+    expect(await stack.services.memory.entries(scope, 'USER.md')).toEqual([
+      { line: 2, section: '关于我', body: '- 在上海做产品（12月7日）' },
+    ]);
+    expect(await stack.services.memory.entries(scope, 'MEMORY.md')).toEqual([
+      { line: 2, section: '事实', body: '- 最近压力大（推断）（12月7日）' },
+    ]);
   });
 
   it('people get one page each, an index by closeness, and their page when named', async () => {
@@ -178,12 +171,13 @@ describe('memory: identity pages, claims, search and dreaming', () => {
       },
     );
     expect(saved.statusCode).toBe(200);
-    expect((await claims(a)).find((x) => x.text === '辅导员，姓李')?.source).toBe('you');
-    // An edit in place supersedes the old line, so the chain can be read back (Muse 1.5).
-    expect((await claims(a)).find((x) => x.text === '辅导员')).toMatchObject({
-      status: 'superseded',
-      supersededBy: '辅导员，姓李',
+    // An edit in place keeps the old line in the trail, so the chain can be read back (Muse 1.5).
+    const history = await stack.services.memory.search(unsafeCreateUserScope(a.id), {
+      keywords: ['辅导员'],
+      after: null,
+      before: null,
     });
+    expect(history.map((h) => h.text).join('\n')).toContain('已被取代：现在是「辅导员，姓李」');
     expect(
       (await req(b, 'DELETE', `/api/memory-files?path=${encodeURIComponent('memory/people/小王.md')}`))
         .statusCode,
@@ -193,7 +187,7 @@ describe('memory: identity pages, claims, search and dreaming', () => {
         .statusCode,
     ).toBe(204);
     expect((await fileAt(a, 'memory/people/INDEX.md'))?.body).not.toContain('小王');
-    expect((await claims(a)).filter((x) => x.page === '小王' && x.status === 'active')).toEqual([]);
+    expect(await stack.services.memory.entries(unsafeCreateUserScope(a.id), 'memory/people/小王.md')).toEqual([]);
     expect(
       (await files(b)).filter(
         (f) => f.path.startsWith('memory/people/') && f.path !== 'memory/people/INDEX.md',
@@ -205,7 +199,7 @@ describe('memory: identity pages, claims, search and dreaming', () => {
     ).toBe(404);
   });
 
-  it('every line is a claim: reinforced, superseded and removed, shown in the bank', async () => {
+  it('ADR 0051: a line is not a claim; the bank holds only what upkeep verified, never legacy rows', async () => {
     llm.push(
       toolCall('remember', {
         add: '增肌先只做到 120 斤，因为看着 130 没动力',
@@ -214,39 +208,21 @@ describe('memory: identity pages, claims, search and dreaming', () => {
       }),
     );
     await say(a, '先只做 120，130 看着没动力');
-    later(60 * 24);
-    llm.push(
-      toolCall('remember', {
-        add: '增肌先只做到 120 斤，因为看着 130 没动力',
-        section: '决定',
-        replace: null,
-      }),
-    );
-    await say(a, '还是 120');
-    later(5);
-    llm.push(toolCall('remember', { add: '晚上 10 点后别打扰', section: '偏好', replace: null }));
-    await say(a, '晚上十点后别找我');
-    later(5);
-    llm.push(toolCall('remember', { add: null, section: null, replace: '晚上 10 点后别打扰' }));
-    await say(a, '那条十点的不用了');
-
-    const c = await claims(a);
-    const decision = c.find((x) => x.text.startsWith('增肌'));
-    expect(decision).toMatchObject({
-      times: 2,
-      kind: 'experience',
-      status: 'active',
-      quote: '先只做 120，130 看着没动力',
-    });
-    expect(c.find((x) => x.text === '晚上 10 点后别打扰')?.status).toBe('removed');
-
+    expect(await claims(a)).toEqual([]);
     const experience = await fileAt(a, 'memory/bank/experience.md');
-    expect(experience?.body).toContain('- 增肌先只做到 120 斤，因为看着 130 没动力');
-    expect(experience?.body).toContain(
-      '置信高｜2026-12-07 起，提到 2 次，最近 2026-12-08｜MEMORY.md｜你说：「先只做 120，130 看着没动力」',
-    );
-    expect((await fileAt(a, 'memory/bank/opinions.md'))?.body).not.toContain('10 点');
+    expect(experience?.body).toContain('（还没有）');
     expect(experience?.editable).toBe(false);
+    // A legacy row (ADR 0048, Q1) is searchable but never in the bank.
+    await dbs.owner.db.execute(
+      sql`insert into memory_claims (user_id, file, text, kind, confidence, source, status, legacy) values (${a.id}, 'memory', '旧的一条：每天跑步', 'experience', 0.9, 'you', 'active', true)`,
+    );
+    expect((await fileAt(a, 'memory/bank/experience.md'))?.body).not.toContain('每天跑步');
+    const hits = await stack.services.memory.search(unsafeCreateUserScope(a.id), {
+      keywords: ['跑步'],
+      after: null,
+      before: null,
+    });
+    expect(hits.map((h) => h.label)).toContain('MEMORY.md（旧的逐行记录）');
     expect(await claims(b)).toEqual([]);
   });
 
@@ -362,7 +338,14 @@ describe('memory: identity pages, claims, search and dreaming', () => {
     const night = await fileAt(a, 'dreams/2026-12-07.md');
     expect(night?.body).toContain('## 出了岔子\n- 14:00 把下午写成了上午，被纠正');
     expect(night).toMatchObject({ editable: false, deletable: true });
-    expect((await fileAt(a, 'memory/bank/reflections.md'))?.body).toContain('写时间前核对上午下午');
+    // ADR 0051: dreaming makes no claims; the night is indexed as its own file.
+    expect((await fileAt(a, 'memory/bank/reflections.md'))?.body).not.toContain('写时间前核对上午下午');
+    expect(await claims(a)).toEqual([]);
+    expect(
+      (await stack.services.memory.entries(unsafeCreateUserScope(a.id), 'dreams/2026-12-07.md')).some((e) =>
+        e.body.includes('写时间前核对上午下午'),
+      ),
+    ).toBe(true);
     expect((await fileAt(a, 'dreams/alignment/ALIGNMENT_SYNTHESIS.md'))?.editable).toBe(true);
     // A retry the same night does not dream again; bob, not on the list, never dreams.
     expect(await dream()).toEqual({ kind: 'not_due' });

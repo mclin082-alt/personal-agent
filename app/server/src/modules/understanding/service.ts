@@ -2,7 +2,9 @@ import {
   ALWAYS_MEMORIES,
   backgroundItems,
   claimsSaved,
+  EXPLAIN_NOTHING_REPLY,
   type Extraction,
+  explainFallbackReply,
   extractionSchema,
   findTasksReply,
   goalProposalReply,
@@ -13,6 +15,7 @@ import {
   LUCKIN_NOT_ENABLED_REPLY,
   LUCKIN_UNAVAILABLE_REPLY,
   luckinPreviewReply,
+  MEMORY_GET_MISSING_REPLY,
   NOT_SAVED_REPLY,
   normalizeGoalPlan,
   rememberReply,
@@ -83,6 +86,7 @@ import {
 } from './replies.ts';
 import {
   chatToolsFor,
+  EXPLAIN_ANSWER_SYSTEM_PROMPT,
   itemNumberLine,
   parseToolsReplies,
   type RecentTurn,
@@ -623,6 +627,43 @@ export function createUnderstanding(opts: UnderstandingOptions): Understanding {
         if (off.length) {
           log.warn({ messageId, quotes: off.length }, 'search answer quoted words not in the results');
           return answer(searchQuotedReply(found));
+        }
+        return answer(written.answer);
+      }
+      case 'memory_explain':
+      case 'memory_get': {
+        // ADR 0051: read only, the person's own memory. A second call answers from what was found,
+        // quoting their words with the day; a quote not in it falls back to what was found.
+        if (!opts.memory) return answer(SEARCH_MEMORY_FAILED_REPLY);
+        const found =
+          chosen.kind === 'memory_explain'
+            ? await opts.memory.explain(scope, chosen.args)
+            : await opts.memory.get(scope, chosen.args);
+        if (!found)
+          return answer(chosen.kind === 'memory_explain' ? EXPLAIN_NOTHING_REPLY : MEMORY_GET_MISSING_REPLY);
+        const written = await callModel<{ answer: string }>(
+          scope,
+          llm,
+          messageId,
+          {
+            system: EXPLAIN_ANSWER_SYSTEM_PROMPT,
+            user: searchAnswerUserPrompt({
+              question: text,
+              timeIso: shanghaiIso(at),
+              results: `<found>\n${found}\n</found>`,
+            }),
+          },
+          (res) => {
+            const parsed = searchAnswerSchema.safeParse(parseJsonReply(res.text));
+            return parsed.success ? parsed.data : null;
+          },
+        );
+        if (written && 'limited' in written) return limitedOutcome(scope, messageId, written);
+        if (!written) return answer(explainFallbackReply(found));
+        const off = unverifiedQuotes(written.answer, [found, text]);
+        if (off.length) {
+          log.warn({ messageId, quotes: off.length }, 'explain answer quoted words not in what was found');
+          return answer(explainFallbackReply(found));
         }
         return answer(written.answer);
       }

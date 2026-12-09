@@ -12,6 +12,8 @@ export * from './dreaming.ts';
 export * from './goals.ts';
 export * from './luckin.ts';
 export * from './memory.ts';
+export * from './memory-claims.ts';
+export * from './memory-entries.ts';
 export * from './memory-guards.ts';
 export * from './memory-log.ts';
 export * from './memory-pages.ts';
