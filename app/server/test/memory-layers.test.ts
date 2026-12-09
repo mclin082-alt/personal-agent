@@ -187,7 +187,9 @@ describe('memory: identity pages, claims, search and dreaming', () => {
         .statusCode,
     ).toBe(204);
     expect((await fileAt(a, 'memory/people/INDEX.md'))?.body).not.toContain('小王');
-    expect(await stack.services.memory.entries(unsafeCreateUserScope(a.id), 'memory/people/小王.md')).toEqual([]);
+    expect(await stack.services.memory.entries(unsafeCreateUserScope(a.id), 'memory/people/小王.md')).toEqual(
+      [],
+    );
     expect(
       (await files(b)).filter(
         (f) => f.path.startsWith('memory/people/') && f.path !== 'memory/people/INDEX.md',

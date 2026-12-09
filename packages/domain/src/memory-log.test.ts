@@ -86,9 +86,18 @@ describe('the memory trail (ADR 0046)', () => {
       why: '对话里说了，没记',
       scope: null,
       until: null,
+      claim: null,
     });
     expect(c.map((x) => x.file as string)).not.toContain('identity');
     expect(upkeepChanges(upkeepReplySchema.parse({ note: '没什么' }))).toEqual([]);
+    // ADR 0051: a [Ln] mark copied from the numbered file is dropped; memory_changes is read too.
+    expect(
+      upkeepChanges(
+        upkeepReplySchema.parse({
+          memory_changes: [{ add: '[L3] - 早上回短一点', replace: '[L3] 早上', section: '偏好', claim: 0 }],
+        }),
+      )[0],
+    ).toMatchObject({ add: '- 早上回短一点', replace: '早上', claim: 0 });
     const page = upkeepChanges(
       upkeepReplySchema.parse({
         changes: [{ file: 'person', name: '小王', add: '室友', section: '关系', replace: null }],

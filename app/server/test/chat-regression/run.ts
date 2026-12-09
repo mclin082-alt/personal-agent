@@ -1,4 +1,11 @@
-import { type ItemsReplyView, MEMORY_PATHS, type MemoryName } from '@pa/domain';
+import {
+  changesPath,
+  type ItemsReplyView,
+  MEMORY_PATHS,
+  type MemoryLogDay,
+  type MemoryName,
+  memoryLogBody,
+} from '@pa/domain';
 import type { FastifyInstance } from 'fastify';
 import type { LlmClient } from '../../src/platform/llm.ts';
 import { type TestDatabases, testConfig } from '../db.ts';
@@ -79,6 +86,9 @@ export async function playCase(
         memory[MEMORY_PATHS[m.name]] = m.body;
       for (const f of (await get('/api/memory-files')).files as { path: string; body: string }[])
         memory[f.path] = f.body;
+      // The trail as System files shows it (ADR 0046, 0050): where a replaced line is kept (ADR 0051).
+      for (const d of (await get('/api/memory-log')).days as MemoryLogDay[])
+        memory[changesPath(d.day)] = memoryLogBody(d);
       const seen: Seen = {
         memory,
         items: ((await get('/api/tasks')).tasks as Item[]).filter((t) => t.state !== 'completed'),
