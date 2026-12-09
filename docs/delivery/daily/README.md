@@ -6,7 +6,7 @@ One file per working day, `YYYY-MM-DD.md`. Each file holds three things that bel
 
 1. **Plan**: not here any more. Since 2026-11-12 (owner decision) the day's plan lives only on the owner's Feishu daily page; files up to 2026-11-13 still have one.
 2. **Timeline**: what actually happened, in time order. Append only. Written in plain words for the owner. Under it, a generated table of the day's commits.
-3. **Review**: planned vs actual, what moved, what surprised us.
+3. **Review**: what was done by topic, whether it was right, tomorrow, rules and open questions (see below).
 
 ## Where each kind of information lives
 
@@ -30,6 +30,17 @@ pnpm log:day 2026-11-04 --write # write them into that day's file (creates the f
 ```
 
 It reads git only (all local and remote branches, merge commits left out). It cannot see chat discussions, rejected options or decisions that were not committed. Those go into the Timeline by hand, at the moment they happen.
+
+## End-of-day review
+
+The owner asks "今天干了啥" most days, and liked the layout used on 2026-12-09. Use it every time, in chat and in the Review:
+
+1. **What was done, by topic.** The first sentence says where the time went. Then topics, the one that took most time first; under each, a few short lines: what was done, what was decided, what the owner corrected. Leave out how it was done. Sources: the day's Timeline, git, and anything the owner pastes from Muse or other chats. Personal items (body, training, study) stay out of the repo.
+2. **Was it right.** Measured against the month card and this week's page in Feishu (`feishu.py plan`), not a feeling: the numbers against the targets, time spent on what the week page rules out, and what was right.
+3. **Tomorrow.** The same layout: topics, one line per task, with names (which companies, which page), so nothing is left to decide in the morning.
+4. **Rules and open questions.** Working rules that came up, with their status (decided, or Claude's suggestion) and where they belong; questions for the owner.
+
+In chat the answer is in Chinese; the Review in the file follows the file's language.
 
 ## Rules for the agent
 

@@ -16,9 +16,23 @@ Append only. One line per thing worth remembering, written when it happens: what
 
 ## Review
 
-Written at the end of the day.
+Written at the end of the day, in four parts ([README](README.md#end-of-day-review)).
 
-- **Planned vs actual:** ...
-- **Not finished, and where it moved:** ...
-- **Surprises / problems:** ...
-- **Open questions for the owner:** ...
+### What was done, by topic
+
+**Topic (when)**
+- One short line per step: what was done or decided, and what the owner corrected.
+
+### Was it right
+
+Against the month card and this week's page: the numbers, what went off plan, what was right.
+
+### Tomorrow
+
+**Topic**
+- One line per task, with names, not "decide which".
+
+### Rules and open questions
+
+- Rules that came up today, with their status and where they belong.
+- Open questions for the owner.

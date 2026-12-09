@@ -45,7 +45,7 @@ Project state (current bet, target, focus) lives in Feishu, in the main-work spa
 
 ## Daily file
 
-One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:00 to 04:00; template and rules in `docs/delivery/daily/`). In each conversation where something was done or decided, add a few plain lines to the Timeline: what, and why. It is for review, so keep it light. When the owner says to wrap up, run `pnpm log:day <date> --write` and write a short Review.
+One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:00 to 04:00; template and rules in `docs/delivery/daily/`). In each conversation where something was done or decided, add a few plain lines to the Timeline: what, and why. It is for review, so keep it light. When the owner says to wrap up, run `pnpm log:day <date> --write` and write a short Review. When the owner asks what was done today, answer in the end-of-day layout (by topic with short steps, then was it right, then tomorrow; [README](docs/delivery/daily/README.md#end-of-day-review)), and write the Review the same way.
 
 ## Shipping
 
