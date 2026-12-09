@@ -2,6 +2,7 @@ import {
   type AgentEvent,
   ALWAYS_MEMORIES,
   claimsSaved,
+  explainFallbackReply,
   findTasksReply,
   goalProposalReply,
   luckinPreviewReply,
@@ -39,6 +40,10 @@ import {
   BACKGROUND_RULES,
   CHAT_TOOLS,
   LUCKIN_TOOL,
+  MEMORY_EXPLAIN_RULES,
+  MEMORY_EXPLAIN_TOOL,
+  MEMORY_GET_RULES,
+  MEMORY_GET_TOOL,
   MEMORY_USE_RULES,
   parseToolsReply,
   REMEMBER_PROMPT_ADDITION,
@@ -99,7 +104,9 @@ const AGENT_MEMORY_ADDITION = `
 
 Memory tools:
 ${REMEMBER_PROMPT_ADDITION.replace(/^\s*Memory:\n/, '')}
-${SEARCH_MEMORY_RULES} search_memory returns the results to you: answer from them, quoting the student's words exactly in 「」 with the day; a memory line, page or review is your own summary, say so.`;
+${SEARCH_MEMORY_RULES} search_memory returns the results to you: answer from them, quoting the student's words exactly in 「」 with the day; a memory line, page or review is your own summary, say so.
+${MEMORY_EXPLAIN_RULES}
+${MEMORY_GET_RULES}`;
 
 const AGENT_LUCKIN_ADDITION = `
 
@@ -170,6 +177,8 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
       WRITE_DOCUMENT_TOOL,
       REMEMBER_TOOL,
       SEARCH_MEMORY_TOOL,
+      MEMORY_EXPLAIN_TOOL,
+      MEMORY_GET_TOOL,
     ].find((t) => t.name === name);
     if (!d) throw new Error(`no tool definition: ${name}`);
     return d;
@@ -225,7 +234,9 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
       const line = rememberReply(r, r.file);
       const done = r.kind === 'added' || r.kind === 'replaced' || r.kind === 'removed';
       if (done) await o.inbox.reply(ctx.scope, line, null);
-      return done ? ok(`Saved; the student was told: ${line}`) : error(line);
+      return done
+        ? ok(`Saved${r.citation ? ` at ${r.citation}` : ''}; the student was told: ${line}`)
+        : error(line);
     },
   });
 
@@ -243,6 +254,30 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
         sources: searchResultSources(found),
         fallback: searchQuotedReply(found),
       });
+    },
+  });
+
+  /** ADR 0051: memory_explain and memory_get; what they return is the final answer's quote source. */
+  const lookUp = (memory: Memory, name: 'memory_explain' | 'memory_get'): AgentTool => ({
+    definition: definition(name),
+    risk: 'read',
+    async run(ctx, raw) {
+      const p = parsed(name, raw);
+      if (!p) return error(BAD_ARGS);
+      const got =
+        p.kind === 'memory_explain'
+          ? await memory.explain(ctx.scope, p.args)
+          : p.kind === 'memory_get'
+            ? await memory.get(ctx.scope, p.args)
+            : null;
+      if (!got)
+        return ok(
+          name === 'memory_explain'
+            ? 'No record of where this came from. Say so plainly; do not guess.'
+            : 'No such memory file.',
+        );
+      if (typeof got === 'string') return ok(got, { sources: [got], fallback: got });
+      return ok(got.text, { sources: [got.text], fallback: explainFallbackReply(got) });
     },
   });
 
@@ -380,7 +415,8 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
         return failed && !failed.output.startsWith('Not saved') ? failed.output : NOT_SAVED_REPLY;
       }
     }
-    const searches = results.filter((e) => e.name === 'search_memory' && Array.isArray(e.data?.sources));
+    const looked = new Set(['search_memory', 'memory_explain', 'memory_get']);
+    const searches = results.filter((e) => looked.has(e.name) && Array.isArray(e.data?.sources));
     if (searches.length) {
       const question = (await o.inbox.get(scope, messageId))?.text ?? '';
       const sources = [...searches.flatMap((e) => e.data?.sources as string[]), question];
@@ -412,6 +448,7 @@ export function createChatAgentHost(o: ChatAgentHostOptions): AgentHost {
       if (o.memory) {
         tools.push(remember(o.memory));
         if (o.recall) tools.push(searchMemory(o.recall));
+        tools.push(lookUp(o.memory, 'memory_explain'), lookUp(o.memory, 'memory_get'));
         system += AGENT_MEMORY_ADDITION;
       }
       // Read path v1: the background rules may name items from the message's background.

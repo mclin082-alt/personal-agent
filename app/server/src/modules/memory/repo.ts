@@ -1,5 +1,26 @@
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
-import { memories, memoryClaims, memoryLog, memoryPages } from '../../db/schema.ts';
+import {
+  ALIGNMENT_PATH,
+  type ClaimChange,
+  claimStatusAfter,
+  dailyPath,
+  dreamPath,
+  type EntrySourceType,
+  evidenceLabel,
+  evidenceSchema,
+  indexLines,
+  MEMORY_PATHS,
+  pagePath,
+} from '@pa/domain';
+import { and, asc, desc, eq, gte, ilike, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
+import {
+  memories,
+  memoryClaims,
+  memoryEntries,
+  memoryLog,
+  memoryPages,
+  memoryRuns,
+  messages,
+} from '../../db/schema.ts';
 import type { Tx } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
 
@@ -38,11 +59,97 @@ export async function writeMemory(
   set: { body: string; data: unknown; updatedAt: Date },
 ): Promise<void> {
   await tx.update(memories).set(set).where(own(scope, name));
+  const path = memoryEntryPath(name);
+  if (path) await replaceEntries(scope, tx, path.path, path.type, set.body, set.updatedAt);
 }
 
 export async function deleteMemory(scope: UserScope, tx: Tx, name: string): Promise<boolean> {
   const rows = await tx.delete(memories).where(own(scope, name)).returning({ id: memories.id });
+  const path = memoryEntryPath(name);
+  if (path) await deleteEntries(scope, tx, path.path);
   return rows.length > 0;
+}
+
+// --- the entry index (ADR 0051): rebuilt in the transaction that changes a file -----------------
+
+export type EntryRow = typeof memoryEntries.$inferSelect;
+
+/** The indexed files among the memories rows: MEMORY.md, USER.md, AGENTS.md. */
+function memoryEntryPath(name: string): { path: string; type: EntrySourceType } | null {
+  if (name === 'memory' || name === 'user' || name === 'agents')
+    return { path: MEMORY_PATHS[name], type: name };
+  return null;
+}
+
+/** Every page kind is indexed: people and groups, daily notes, dreams, the synthesis. */
+export function pageEntryPath(kind: PageKindRow, name: string): { path: string; type: EntrySourceType } {
+  if (kind === 'daily') return { path: dailyPath(name), type: 'daily' };
+  if (kind === 'dream') return { path: dreamPath(name), type: 'dream' };
+  if (kind === 'alignment') return { path: ALIGNMENT_PATH, type: 'synthesis' };
+  return { path: pagePath(kind, name), type: 'page' };
+}
+
+async function deleteEntries(scope: UserScope, tx: Tx, path: string): Promise<void> {
+  await tx
+    .delete(memoryEntries)
+    .where(and(eq(memoryEntries.userId, scope.userId), eq(memoryEntries.path, path)));
+}
+
+/** The file's entries, replaced by its content lines now. */
+export async function replaceEntries(
+  scope: UserScope,
+  tx: Tx,
+  path: string,
+  sourceType: EntrySourceType,
+  body: string,
+  at: Date,
+): Promise<void> {
+  await deleteEntries(scope, tx, path);
+  const lines = indexLines(body);
+  if (lines.length === 0) return;
+  await tx.insert(memoryEntries).values(
+    lines.map((l) => ({
+      userId: scope.userId,
+      path,
+      line: l.line,
+      section: l.section,
+      body: l.body,
+      sourceType,
+      updatedAt: at,
+    })),
+  );
+}
+
+export async function entriesOf(scope: UserScope, tx: Tx, path: string): Promise<EntryRow[]> {
+  return tx
+    .select()
+    .from(memoryEntries)
+    .where(and(eq(memoryEntries.userId, scope.userId), eq(memoryEntries.path, path)))
+    .orderBy(asc(memoryEntries.line));
+}
+
+export async function allEntries(scope: UserScope, tx: Tx): Promise<EntryRow[]> {
+  return tx
+    .select()
+    .from(memoryEntries)
+    .where(eq(memoryEntries.userId, scope.userId))
+    .orderBy(asc(memoryEntries.path), asc(memoryEntries.line));
+}
+
+/** Entries whose line holds any keyword, MEMORY.md and USER.md first. */
+export async function searchEntries(
+  scope: UserScope,
+  tx: Tx,
+  keywords: readonly string[],
+  limit = 20,
+): Promise<EntryRow[]> {
+  const any = or(...keywords.map((k) => ilike(memoryEntries.body, like(k))));
+  return tx
+    .select()
+    .from(memoryEntries)
+    .where(and(eq(memoryEntries.userId, scope.userId), any ?? sql`false`))
+    .orderBy(asc(memoryEntries.sourceType), desc(memoryEntries.updatedAt))
+    .limit(limit);
 }
 
 // --- the trail (ADR 0046) ---------------------------------------------------------------------
@@ -148,6 +255,8 @@ export async function upsertPage(
       target: [memoryPages.userId, memoryPages.kind, memoryPages.name],
       set: { body, updatedAt: at },
     });
+  const p = pageEntryPath(kind, name);
+  await replaceEntries(scope, tx, p.path, p.type, body, at);
 }
 
 export async function deletePage(
@@ -160,41 +269,14 @@ export async function deletePage(
     .delete(memoryPages)
     .where(ownPage(scope, kind, name))
     .returning({ id: memoryPages.id });
+  await deleteEntries(scope, tx, pageEntryPath(kind, name).path);
   return rows.length > 0;
 }
 
-// --- claims (ADR 0048): the index layer --------------------------------------------------------
+// --- claims (ADR 0051): extracted by upkeep; legacy rows from ADR 0048 -------------------------
 
 export type ClaimRow = typeof memoryClaims.$inferSelect;
 export type ClaimInsert = Omit<typeof memoryClaims.$inferInsert, 'id' | 'userId'>;
-
-const pageIs = (page: string | null) =>
-  page === null ? isNull(memoryClaims.page) : eq(memoryClaims.page, page);
-
-/** The active claim of this exact line, if any. */
-export async function activeClaim(
-  scope: UserScope,
-  tx: Tx,
-  file: string,
-  page: string | null,
-  text: string,
-): Promise<ClaimRow | null> {
-  const rows = await tx
-    .select()
-    .from(memoryClaims)
-    .where(
-      and(
-        eq(memoryClaims.userId, scope.userId),
-        eq(memoryClaims.file, file),
-        pageIs(page),
-        eq(memoryClaims.text, text),
-        eq(memoryClaims.status, 'active'),
-      ),
-    )
-    .orderBy(desc(memoryClaims.lastAt))
-    .limit(1);
-  return rows[0] ?? null;
-}
 
 export async function insertClaim(scope: UserScope, tx: Tx, row: ClaimInsert): Promise<string> {
   const rows = await tx
@@ -206,31 +288,86 @@ export async function insertClaim(scope: UserScope, tx: Tx, row: ClaimInsert): P
   return id;
 }
 
-export async function updateClaim(
+/** Reinforcing keeps the row: one more time seen, now, and the new evidence added. */
+export async function reinforceClaim(
   scope: UserScope,
   tx: Tx,
   id: string,
-  set: Partial<Pick<ClaimRow, 'status' | 'supersededBy' | 'times' | 'lastAt' | 'quote'>>,
-): Promise<void> {
+  at: Date,
+  evidence: readonly unknown[],
+): Promise<boolean> {
+  const rows = await tx
+    .select()
+    .from(memoryClaims)
+    .where(and(eq(memoryClaims.userId, scope.userId), eq(memoryClaims.id, id)))
+    .for('update');
+  const c = rows[0];
+  if (c?.status !== 'active' || c.legacy) return false;
+  // Compared by label: jsonb reorders an object's keys, so the stored JSON differs from the new one.
+  const key = (e: unknown) => {
+    const parsed = evidenceSchema.safeParse(e);
+    return parsed.success ? evidenceLabel(parsed.data) : JSON.stringify(e);
+  };
+  const seen = new Set(c.evidence.map(key));
+  const more = evidence.filter((e) => {
+    const k = key(e);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
   await tx
     .update(memoryClaims)
-    .set(set)
+    .set({ times: c.times + 1, lastAt: at, evidence: [...c.evidence, ...more] })
     .where(and(eq(memoryClaims.userId, scope.userId), eq(memoryClaims.id, id)));
+  return true;
 }
 
-/** Claims of these statuses, newest first. */
+/**
+ * The one way a claim's status changes (ADR 0051): the row is locked, `claimStatusAfter`
+ * (packages/domain) decides, retracting blanks the text and the quote. False when not allowed.
+ */
+export async function changeClaimStatus(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+  change: ClaimChange,
+  by: string | null = null,
+): Promise<boolean> {
+  const rows = await tx
+    .select({ status: memoryClaims.status })
+    .from(memoryClaims)
+    .where(and(eq(memoryClaims.userId, scope.userId), eq(memoryClaims.id, id)))
+    .for('update');
+  const from = rows[0]?.status;
+  if (!from) return false;
+  const next = claimStatusAfter(from, change);
+  if (!next) return false;
+  await tx
+    .update(memoryClaims)
+    .set({
+      status: next.status,
+      ...(next.blank ? { text: '', quote: null } : {}),
+      ...(change === 'supersede' ? { supersededBy: by } : {}),
+    })
+    .where(and(eq(memoryClaims.userId, scope.userId), eq(memoryClaims.id, id)));
+  return true;
+}
+
+/** Claims of these statuses (legacy too unless `fresh`), newest first. */
 export async function listClaims(
   scope: UserScope,
   tx: Tx,
   statuses: readonly ClaimRow['status'][],
-  limit = 2000,
+  o: { readonly limit?: number; readonly fresh?: boolean } = {},
 ): Promise<ClaimRow[]> {
+  const conds: SQL[] = [eq(memoryClaims.userId, scope.userId), inArray(memoryClaims.status, [...statuses])];
+  if (o.fresh) conds.push(eq(memoryClaims.legacy, false));
   return tx
     .select()
     .from(memoryClaims)
-    .where(and(eq(memoryClaims.userId, scope.userId), inArray(memoryClaims.status, [...statuses])))
+    .where(and(...conds))
     .orderBy(desc(memoryClaims.lastAt))
-    .limit(limit);
+    .limit(o.limit ?? 2000);
 }
 
 export async function claimsByIds(scope: UserScope, tx: Tx, ids: readonly string[]): Promise<ClaimRow[]> {
@@ -241,17 +378,88 @@ export async function claimsByIds(scope: UserScope, tx: Tx, ids: readonly string
     .where(and(eq(memoryClaims.userId, scope.userId), inArray(memoryClaims.id, [...ids])));
 }
 
-/** Claims superseded by these ids: what each of them replaced. */
-export async function claimsSupersededBy(
-  scope: UserScope,
-  tx: Tx,
-  ids: readonly string[],
-): Promise<ClaimRow[]> {
-  if (ids.length === 0) return [];
+export async function claimsOfRuns(scope: UserScope, tx: Tx, runIds: readonly string[]): Promise<ClaimRow[]> {
+  if (runIds.length === 0) return [];
   return tx
     .select()
     .from(memoryClaims)
-    .where(and(eq(memoryClaims.userId, scope.userId), inArray(memoryClaims.supersededBy, [...ids])));
+    .where(and(eq(memoryClaims.userId, scope.userId), inArray(memoryClaims.runId, [...runIds])))
+    .orderBy(asc(memoryClaims.firstAt));
+}
+
+// --- upkeep runs (ADR 0051) ---------------------------------------------------------------------
+
+export type RunRow = typeof memoryRuns.$inferSelect;
+
+export async function insertRun(
+  scope: UserScope,
+  tx: Tx,
+  row: { startedAt: Date; trigger: RunRow['trigger'] },
+): Promise<string> {
+  const rows = await tx
+    .insert(memoryRuns)
+    .values({ userId: scope.userId, startedAt: row.startedAt, trigger: row.trigger, status: 'running' })
+    .returning({ id: memoryRuns.id });
+  const id = rows[0]?.id;
+  if (!id) throw new Error('run not inserted');
+  return id;
+}
+
+export async function finishRun(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+  set: Pick<RunRow, 'status' | 'counts' | 'dropped' | 'error' | 'finishedAt'>,
+): Promise<void> {
+  await tx
+    .update(memoryRuns)
+    .set(set)
+    .where(and(eq(memoryRuns.userId, scope.userId), eq(memoryRuns.id, id)));
+}
+
+export async function runsBetween(scope: UserScope, tx: Tx, from: Date, to: Date): Promise<RunRow[]> {
+  return tx
+    .select()
+    .from(memoryRuns)
+    .where(
+      and(eq(memoryRuns.userId, scope.userId), gte(memoryRuns.startedAt, from), lt(memoryRuns.startedAt, to)),
+    )
+    .orderBy(asc(memoryRuns.startedAt));
+}
+
+/** The days (Asia/Shanghai) with a run that extracted a claim: each shows its 核实摘录. */
+export async function claimDays(scope: UserScope, tx: Tx): Promise<string[]> {
+  const day = sql<string>`to_char(${memoryRuns.startedAt} at time zone 'Asia/Shanghai', 'YYYY-MM-DD')`;
+  const rows = await tx
+    .selectDistinct({ day })
+    .from(memoryRuns)
+    .innerJoin(memoryClaims, eq(memoryClaims.runId, memoryRuns.id))
+    .where(and(eq(memoryRuns.userId, scope.userId), eq(memoryClaims.userId, scope.userId)))
+    .orderBy(day);
+  return rows.map((r) => r.day);
+}
+
+export async function runsByIds(scope: UserScope, tx: Tx, ids: readonly string[]): Promise<RunRow[]> {
+  if (ids.length === 0) return [];
+  return tx
+    .select()
+    .from(memoryRuns)
+    .where(and(eq(memoryRuns.userId, scope.userId), inArray(memoryRuns.id, [...ids])));
+}
+
+/** Trail rows of one file (newest first): what memory_explain shows for a line. */
+export async function logOfFile(
+  scope: UserScope,
+  tx: Tx,
+  file: string,
+  limit = 200,
+): Promise<MemoryLogRow[]> {
+  return tx
+    .select()
+    .from(memoryLog)
+    .where(and(eq(memoryLog.userId, scope.userId), eq(memoryLog.file, file)))
+    .orderBy(desc(memoryLog.at))
+    .limit(limit);
 }
 
 const like = (k: string) => `%${k}%`;
@@ -267,7 +475,8 @@ export async function searchClaims(
   const any = or(
     ...keywords.flatMap((k) => [ilike(memoryClaims.text, like(k)), ilike(memoryClaims.quote, like(k))]),
   );
-  const conds: SQL[] = [eq(memoryClaims.userId, scope.userId)];
+  // A retracted claim has no text left, and is never shown (forget).
+  const conds: SQL[] = [eq(memoryClaims.userId, scope.userId), sql`${memoryClaims.status} <> 'retracted'`];
   if (any) conds.push(any);
   if (range.from) conds.push(gte(memoryClaims.lastAt, range.from));
   if (range.to) conds.push(lt(memoryClaims.firstAt, range.to));
@@ -300,4 +509,52 @@ export async function searchPages(
     .where(and(...conds))
     .orderBy(desc(memoryPages.updatedAt))
     .limit(limit);
+}
+
+/**
+ * One of the person's own messages, for a claim's evidence (ADR 0051): null when it is not theirs
+ * (the user filter and RLS both apply).
+ */
+export async function messageOf(
+  scope: UserScope,
+  tx: Tx,
+  id: string,
+): Promise<{ id: string; direction: 'in' | 'out'; text: string; createdAt: Date } | null> {
+  const rows = await tx
+    .select({
+      id: messages.id,
+      direction: messages.direction,
+      text: messages.text,
+      createdAt: messages.createdAt,
+    })
+    .from(messages)
+    .where(and(eq(messages.userId, scope.userId), eq(messages.id, id)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/** Trail rows whose line or old line holds any keyword, oldest first (the history of lines, ADR 0051). */
+export async function searchLog(
+  scope: UserScope,
+  tx: Tx,
+  keywords: readonly string[],
+  limit = 200,
+): Promise<MemoryLogRow[]> {
+  const any = or(...keywords.flatMap((k) => [ilike(memoryLog.line, like(k)), ilike(memoryLog.old, like(k))]));
+  return tx
+    .select()
+    .from(memoryLog)
+    .where(and(eq(memoryLog.userId, scope.userId), any ?? sql`false`))
+    .orderBy(asc(memoryLog.at))
+    .limit(limit);
+}
+
+/** Trail rows that replaced or removed one of these lines (as written), oldest first. */
+export async function logEnding(scope: UserScope, tx: Tx, olds: readonly string[]): Promise<MemoryLogRow[]> {
+  if (olds.length === 0) return [];
+  return tx
+    .select()
+    .from(memoryLog)
+    .where(and(eq(memoryLog.userId, scope.userId), inArray(memoryLog.old, [...olds])))
+    .orderBy(asc(memoryLog.at));
 }

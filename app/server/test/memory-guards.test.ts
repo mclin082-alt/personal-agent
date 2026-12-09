@@ -149,9 +149,8 @@ describe('memory guards', () => {
     later(5);
     llm.push(toolCall('remember', { add: '在成都读研二', section: '关于我', replace: null }));
     await say('验证码 482913 先别管，我在成都读研二');
-    const c = (await claims()).find((x) => x.text === '在成都读研二');
-    expect(c?.quote).toContain('[已隐去]');
-    expect(c?.quote).not.toContain('482913');
+    // ADR 0051: no claim per line; the trail keeps the words, masked.
+    expect(await claims()).toEqual([]);
     const log = JSON.stringify((await req(a, 'GET', '/api/memory-log')).json());
     expect(log).not.toContain('482913');
 
@@ -301,7 +300,7 @@ describe('memory guards', () => {
     expect(await pageBody('memory/people/小王.md')).toBe('## 关系\n- 室友（12月8日）');
   });
 
-  it('1.5: an edit in System files supersedes the old line, so the chain reads back', async () => {
+  it('1.5: an edit in System files keeps the old line in the trail, so the chain reads back', async () => {
     llm.push(toolCall('remember', { add: '目标 130 斤', section: '决定', replace: null }));
     await say('目标 130 斤');
     const body = await file('memory');
@@ -310,11 +309,13 @@ describe('memory guards', () => {
       body: body.replace('目标 130 斤', '目标 120 斤'),
       version,
     });
-    const c = await claims();
-    expect(c.find((x) => x.text === '目标 130 斤')).toMatchObject({
-      status: 'superseded',
-      supersededBy: '目标 120 斤',
+    const hits = await stack.services.memory.search(unsafeCreateUserScope(a.id), {
+      keywords: ['130'],
+      after: null,
+      before: null,
     });
-    expect(c.filter((x) => x.status === 'active').map((x) => x.text)).toEqual(['目标 120 斤']);
+    expect(hits.map((h) => h.text).join('\n')).toContain('- 目标 130 斤');
+    expect(hits.map((h) => h.text).join('\n')).toContain('已被取代：现在是「目标 120 斤」');
+    expect(await claims()).toEqual([]);
   });
 });

@@ -68,8 +68,13 @@ describe('PostgreSQL row-level security', () => {
       await dbs.owner.db.execute(sql`
         insert into memory_pages (user_id, kind, name, body) values (${u}, 'person', 'fixture', 'fixture')`);
       await dbs.owner.db.execute(sql`
-        insert into memory_claims (user_id, file, text, kind, confidence, source, status)
-        values (${u}, 'memory', 'fixture', 'world', 'high', 'chat', 'active')`);
+        insert into memory_claims (user_id, kind, salience, text, quote, speaker, evidence, confidence, status)
+        values (${u}, 'fact', 'medium', 'fixture', 'fixture', 'user', '[]', 0.9, 'active')`);
+      await dbs.owner.db.execute(sql`
+        insert into memory_entries (user_id, path, line, body, source_type)
+        values (${u}, 'MEMORY.md', 1, 'fixture', 'memory')`);
+      await dbs.owner.db.execute(sql`
+        insert into memory_runs (user_id, trigger, status) values (${u}, 'quiet', 'ok')`);
       await dbs.owner.db.execute(sql`
         insert into artifacts (user_id, message_id, kind, title, body, sources)
         values (${u}, ${messageId}, 'report', 'fixture', 'fixture', '[]')`);

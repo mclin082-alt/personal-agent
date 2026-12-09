@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -460,6 +461,8 @@ export const memoryLog = pgTable(
     source: text('source', { enum: ['chat', 'you', 'upkeep'] }).notNull(),
     /** The person's words (chat) or the pass's reason (upkeep); at most 200 characters. */
     note: text('note'),
+    /** The claim an upkeep change consolidated (ADR 0051), for memory_explain. */
+    claimId: uuid('claim_id'),
   },
   (t) => [index('memory_log_user_at_idx').on(t.userId, t.at)],
 );
@@ -488,9 +491,11 @@ export const memoryPages = pgTable(
 );
 
 /**
- * ADR 0048: the index layer. One claim per memory line, kept by the server in the same
- * transaction as the change (the model never writes it): where it is, what kind, how sure, the
- * person's words, when first and last seen, and what superseded it.
+ * Claims (ADR 0051, memory spec 2.2): what upkeep learned from a message or a note, with the words
+ * it rests on (quote, speaker) and its evidence, written only after the server checked it. Status
+ * changes only through `claimStatusAfter` in packages/domain. Rows from the ADR 0048 per-line
+ * model are `legacy` (owner, Q1): searchable history, never in the bank; only they use file, page,
+ * section and source, and only they may be `removed`.
  */
 export const memoryClaims = pgTable(
   'memory_claims',
@@ -499,27 +504,87 @@ export const memoryClaims = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** memory, user, agents, person, group or dream. */
-    file: text('file').notNull(),
-    /** The page's name for person, group and dream; null otherwise. */
-    page: text('page'),
-    section: text('section'),
+    /** The upkeep run that made it. */
+    runId: uuid('run_id').references(() => memoryRuns.id, { onDelete: 'set null' }),
+    /** event, fact, preference, boundary, correction; legacy rows: world, experience, opinions, reflections. */
+    kind: text('kind').notNull(),
+    salience: text('salience', { enum: ['low', 'medium', 'high'] }),
+    /** One sentence in Chinese, third person; blanked when retracted. */
     text: text('text').notNull(),
-    kind: text('kind', { enum: ['world', 'experience', 'opinions', 'reflections'] }).notNull(),
-    confidence: text('confidence', { enum: ['high', 'medium', 'low'] }).notNull(),
-    source: text('source', { enum: ['chat', 'you', 'upkeep', 'dream'] }).notNull(),
-    /** The person's words (chat) or the reason (upkeep, dream); at most 120 characters. */
+    /** Verbatim words from the cited message, at most 120 characters; blanked when retracted. */
     quote: text('quote'),
-    status: text('status', { enum: ['active', 'superseded', 'removed'] }).notNull(),
+    speaker: text('speaker', { enum: ['user', 'assistant'] }),
+    /** [{type: 'message', id} | {type: 'line', path, line}], at least one for a new claim. */
+    evidence: jsonb('evidence').$type<unknown[]>().notNull().default([]),
+    /** The claim this one replaces, and (kept on the old row) the one that replaced it. */
+    supersedes: uuid('supersedes'),
     supersededBy: uuid('superseded_by'),
+    status: text('status', { enum: ['active', 'superseded', 'expired', 'retracted', 'removed'] }).notNull(),
+    confidence: numeric('confidence', { precision: 3, scale: 2, mode: 'number' }).notNull(),
     times: integer('times').notNull().default(1),
+    /** First seen; last reinforced. */
     firstAt: timestamp('first_at', { withTimezone: true }).notNull().defaultNow(),
     lastAt: timestamp('last_at', { withTimezone: true }).notNull().defaultNow(),
+    validUntil: date('valid_until', { mode: 'string' }),
+    legacy: boolean('legacy').notNull().default(false),
+    // Legacy rows only (ADR 0048): where the line was and who wrote it.
+    file: text('file'),
+    page: text('page'),
+    section: text('section'),
+    source: text('source'),
   },
   (t) => [
     index('memory_claims_user_status_idx').on(t.userId, t.status, t.lastAt),
     index('memory_claims_user_file_idx').on(t.userId, t.file, t.page),
+    index('memory_claims_user_run_idx').on(t.userId, t.runId),
   ],
+);
+
+/**
+ * The entry index (ADR 0051, memory spec 2.1): one row per content line of a memory file
+ * (MEMORY.md, USER.md, AGENTS.md, people and group pages, daily notes, dreams, the synthesis),
+ * rebuilt per file in the transaction that changes it. Citation: `path#L<line>`.
+ */
+export const memoryEntries = pgTable(
+  'memory_entries',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    path: text('path').notNull(),
+    line: integer('line').notNull(),
+    section: text('section'),
+    body: text('body').notNull(),
+    sourceType: text('source_type', {
+      enum: ['memory', 'user', 'agents', 'page', 'daily', 'dream', 'synthesis'],
+    }).notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('memory_entries_user_path_line_idx').on(t.userId, t.path, t.line)],
+);
+
+/** One row per upkeep run (ADR 0051, memory spec 2.3): what it did, and what it dropped and why. */
+export const memoryRuns = pgTable(
+  'memory_runs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp('finished_at', { withTimezone: true }),
+    trigger: text('trigger', { enum: ['quiet', 'hourly', 'manual'] }).notNull(),
+    /** Claims added, reinforced, superseded; lines added, changed, demoted. */
+    counts: jsonb('counts').$type<Record<string, number>>().notNull().default({}),
+    /** Items the server refused: [{index, op, reason}]. */
+    dropped: jsonb('dropped').$type<unknown[]>().notNull().default([]),
+    status: text('status', {
+      enum: ['running', 'ok', 'skipped_budget', 'skipped_no_model', 'failed'],
+    }).notNull(),
+    error: text('error'),
+  },
+  (t) => [index('memory_runs_user_started_idx').on(t.userId, t.startedAt)],
 );
 
 /**

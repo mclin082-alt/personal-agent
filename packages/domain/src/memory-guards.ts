@@ -262,3 +262,19 @@ export function relationSaidFor(name: string, said: readonly string[]): string |
   }
   return null;
 }
+
+/**
+ * Relation words in `text` (a claim's sentence) that none of `said` (the person's own messages)
+ * holds: a claim may name who someone is to them only in their words (Muse 1.1, ADR 0051).
+ */
+export function unsaidRelations(text: string, said: readonly string[]): string[] {
+  const words = said.map(squash).join('\n');
+  const t = squash(text);
+  const found: string[] = [];
+  for (const w of RELATION_WORDS) {
+    // The longest word first, so 「好朋友」 is not also counted as 「朋友」.
+    if (!t.includes(w) || found.some((f) => f.includes(w))) continue;
+    found.push(w);
+  }
+  return found.filter((w) => !words.includes(w));
+}

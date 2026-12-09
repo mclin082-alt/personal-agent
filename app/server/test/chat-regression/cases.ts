@@ -27,7 +27,7 @@ export interface Item {
 
 /** What the student sees after one turn. */
 export interface Seen {
-  /** Every memory file by its path in System files (ADR 0048): MEMORY.md, USER.md, pages, bank. */
+  /** Every memory file by its path in System files (ADR 0048): MEMORY.md, USER.md, pages, bank, the trail days. */
   readonly memory: Readonly<Record<string, string>>;
   /** Items in the calendar, not done or cancelled. */
   readonly items: readonly Item[];
@@ -587,7 +587,7 @@ export const CASES: readonly RegressionCase[] = [
     ],
   },
   {
-    name: 'a correction is made everywhere: the page, memory and the bank, with the old line kept as superseded',
+    name: 'a correction is made everywhere: the page and memory, with the old line kept in the trail (was: the bank, before ADR 0051)',
     source:
       "Muse's review 1.5 and acceptance 4 (2026-12-07): a correction follows every place the old fact is",
     at: '2026-12-07T21:00:00+08:00',
@@ -624,17 +624,23 @@ export const CASES: readonly RegressionCase[] = [
         check: (s) => {
           const p: string[] = [];
           const current = Object.entries(s.memory)
-            .filter(([path]) => !path.startsWith('memory/bank/') && !/^memory\/\d{4}-/.test(path))
+            .filter(
+              ([path]) =>
+                !path.startsWith('memory/bank/') &&
+                !path.startsWith('memory/changes/') &&
+                !/^memory\/\d{4}-/.test(path),
+            )
             .map(([, b]) => b)
             .join('\n');
           if (/北京/.test(current)) p.push(`北京 is still current: ${current}`);
           if (!/上海/.test(s.memory['memory/people/小王.md'] ?? '')) p.push('the page does not say 上海');
-          const bank = Object.entries(s.memory)
-            .filter(([path]) => path.startsWith('memory/bank/'))
+          // ADR 0051: a line has no claim of its own any more; the trail keeps the old one.
+          const trail = Object.entries(s.memory)
+            .filter(([path]) => path.startsWith('memory/changes/'))
             .map(([, b]) => b)
             .join('\n');
-          if (!/取代了：「[^」]*北京/.test(bank))
-            p.push(`the bank does not show 上海 replacing 北京: ${bank}`);
+          if (!/上海[^\n]*替换了：[^\n]*北京/.test(trail))
+            p.push(`the trail does not show 上海 replacing 北京: ${trail}`);
           return p;
         },
       },

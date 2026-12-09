@@ -4,7 +4,7 @@
 
 中文摘要：这一版照 Muse 的**原件**重写（system prompt、内部 docs、muse.db schema、真实记忆文件，见 [research](../research/muse-memory-mechanism.md)），替换上一版照二手资料拼出来的规格。我们已经做了大半（MEMORY.md 三节、daily note、USER.md、人物页、upkeep、dreaming、search_memory），**差的是四处**：(1) claim 不该是"MEMORY.md 每行一条"，而是 upkeep 每小时**从对话和笔记里抽出来**、带原话和出处的事实（kind 是 event / fact / preference / boundary / correction，加 salience）；(2) 每个记忆文件的每一行进一个**索引**（entry），带 `MEMORY.md#L7` 这样的引用，搜索和追出处都靠它；(3) upkeep 除了往 MEMORY.md 加，还要**降级**（把过时的行挪到当天笔记），并重新渲染 bank；(4) 新工具 **memory_explain**（这条记忆从哪来、取代了谁）和 **forget**（先列范围、确认一次、再删干净）。dreaming 改成只评估关系、不产 claim。分三期做，每期有验收。开工前有五个问题要 owner 定（文末），每个都给了建议。
 
-**Status:** proposed, nothing built from this version. What is built now is in [design: memory](../design/agent/memory.md) (ADR 0043 to 0050). The route change is [ADR 0051](../decisions/0051-memory-follows-muse-originals.md) (proposed). Evidence for every Muse fact is in [How Muse's memory really works](../research/muse-memory-mechanism.md); its evidence levels are reused here: `[L1]` seen in Muse's files, `[L2]` Muse's shipped text, `[L5]` inference, `[Ours]` our own choice where Muse's is not visible.
+**Status:** phase 1 built, not on the host ([delivery](../delivery/memory-phase-1.md)); phases 2 and 3 not started, phase 2 waits for the owner. The five questions in section 10 are decided. What is built is in [design: memory](../design/agent/memory.md). The route change is [ADR 0051](../decisions/0051-memory-follows-muse-originals.md) (accepted). Evidence for every Muse fact is in [How Muse's memory really works](../research/muse-memory-mechanism.md); its evidence levels are reused here: `[L1]` seen in Muse's files, `[L2]` Muse's shipped text, `[L5]` inference, `[Ours]` our own choice where Muse's is not visible.
 
 ## At a glance: what changes against what we have
 
@@ -267,7 +267,7 @@ Each phase before it ships: `pnpm check`, the owner test as a simulation, a scre
 
 Online, once on the host (designed, no data yet): share of `correction` claims per week (down), claims reinforced versus added (up as memory settles), demotions undone by the person (near zero), forget requests that left something behind (zero, sampled).
 
-## 10. Open questions for the owner (before phase 1)
+## 10. Questions for the owner, decided before phase 1
 
 | # | Question | Recommendation |
 | --- | --- | --- |
@@ -277,6 +277,8 @@ Online, once on the host (designed, no data yet): share of `correction` claims p
 | Q4 | Forget honesty: say that chat history keeps the original words (differs from Muse) | Say it |
 | Q5 | Extraction for whom: `PROACTIVE_USER_IDS` only, like upkeep now | List only (owner, 2026-12-08: upkeep not for everyone yet) |
 
+The owner took every recommendation: legacy kept and searchable, out of the bank; no embeddings, `pg_trgm` in phase 3; 6,000 characters; forget says chat history keeps the words; extraction for the list only.
+
 ## 11. What we still cannot copy
 
 Muse's extraction prompt and model, how it sets salience and confidence, its demotion criteria, its ranking and fusion, its embedding model, and its scheduler are server-side and not in any file we have `[unknown]`. Every `[Ours]` above fills one of those gaps and is a choice to revisit when real use shows a problem. A few read-only queries against the owner's own Muse database would close some of them (listed in the [research](../research/muse-memory-mechanism.md), last section).
@@ -285,3 +287,4 @@ Muse's extraction prompt and model, how it sets salience and confidence, its dem
 
 - 2026-12-08 · First version, from OpenClaw, Hindsight, Meta pages and Muse's self-description.
 - 2026-12-08 · Rewritten from Muse's originals (system prompt, docs, muse.db schema, real files): claims extracted with quote and sources instead of one per line; entry index with citations; demotion; memory_explain, memory_get, forget; dreaming without claims; three phases with acceptance; five questions for the owner. The first version's six stores, OpenClaw ranking numbers and LongMemEval targets are dropped where Muse's originals show otherwise.
+- 2026-12-09 · Q1 to Q5 decided by the owner (all as recommended); phase 1 built ([delivery](../delivery/memory-phase-1.md)); what phase 1 does differently is in ADR 0051's amendment.

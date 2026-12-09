@@ -6,43 +6,58 @@ import {
   applyRemember,
   assistantName,
   BANK_FILES,
+  BANK_NAMES,
   bankBody,
-  CLAIM_KINDS,
-  type ClaimSource,
+  bigramOverlap,
   type ClaimView,
-  claimConfidence,
-  claimKind,
+  citation,
+  claimHex,
   claimLine,
+  claimPlainText,
   currentLines,
   DAILY_MAX_CHARS,
   DATED_MEMORIES,
   type DreamReply,
   dailyPath,
   dreamBody,
-  dreamItems,
   dreamPath,
   type EditableMemory,
+  type Evidence,
+  type Explained,
+  type ExplainedChange,
+  type ExplainedEvidence,
+  evidenceLabel,
+  explainClaimText,
+  explainLineText,
+  extractionSection,
   fileLabel,
   hasSensitive,
   INDEX_LINES_IN_PROMPT,
+  indexLines,
   indexPath,
+  isUuid,
   keywordScore,
+  linePlainText,
   MAX_PAGES,
   MEMORY_DEFAULTS,
+  MEMORY_GET_DEFAULT_LINES,
   MEMORY_LOG_DAYS_SHOWN,
   MEMORY_LOG_NOTE_MAX_CHARS,
   MEMORY_MAX_CHARS,
   MEMORY_NAMES,
   MEMORY_PATHS,
   MEMORY_TITLES,
+  type MemoryExplainArgs,
   type MemoryFile,
   type MemoryFileView,
+  type MemoryGetArgs,
   type MemoryLogDay,
   type MemoryLogEntry,
   type MemoryName,
   type MemoryView,
   memoryFactOf,
   memorySection,
+  numberedLines,
   type OtherHit,
   PAGE_MAX_CHARS,
   type PageKind,
@@ -50,6 +65,9 @@ import {
   pageIndexBody,
   pagePath,
   pagesNamedIn,
+  parseCitation,
+  parseClaimId,
+  parseLayerPath,
   RELATION_SECTION,
   type RememberArgs,
   type RememberOutcome,
@@ -63,7 +81,9 @@ import {
   shanghaiDate,
   shanghaiDayRange,
   snippet,
+  type ValidClaimOp,
 } from '@pa/domain';
+import type { memoryRuns } from '../../db/schema.ts';
 import { type AppDb, type Tx, withUserScope } from '../../platform/db.ts';
 import type { UserScope } from '../../platform/scope.ts';
 import * as repo from './repo.ts';
@@ -74,7 +94,9 @@ import * as repo from './repo.ts';
  * - identity: `user` (USER.md, who the person is) and one page per person or group in their life,
  *   each kind with a generated INDEX.md;
  * - trail: every change, with where it came from (ADR 0046);
- * - index: one claim per line, kept here in the same transaction as the change;
+ * - index (ADR 0051): every content line of a file is an entry with a citation, rebuilt in the
+ *   transaction that changes the file (repo); claims are extracted by upkeep with their words and
+ *   evidence, checked by the server, never mirrored from lines;
  * - synthesis: the nightly reflection and ALIGNMENT_SYNTHESIS.md (dreaming).
  * Also the assistant's own files (`identity`, `soul`, `agents`) and files written from evidence
  * (coffee, LK01-E03). The model edits a file one line at a time through `remember`; the person
@@ -149,7 +171,7 @@ export interface Memory {
     body: string,
     version: string | null,
   ): Promise<{ readonly ok: boolean; readonly file: MemoryFileView | null }>;
-  /** Deletes a page, a night's reflection or the synthesis; their claims are marked removed. */
+  /** Deletes a page, a night's reflection or the synthesis (and its entries). */
   removePage(
     scope: UserScope,
     kind: PageKind | 'dream' | 'alignment' | 'daily',
@@ -157,11 +179,11 @@ export interface Memory {
   ): Promise<boolean>;
   /** The files of the new layers as System files lists them. */
   files(scope: UserScope): Promise<MemoryFileView[]>;
-  /** Claims (the index layer), newest first, with what they replaced. */
-  claims(scope: UserScope, statuses?: readonly ('active' | 'superseded' | 'removed')[]): Promise<ClaimView[]>;
-  /** The search over claims (any status), pages and reflections, for `search_memory`. */
+  /** Claims (ADR 0051 and legacy), newest first, with what they replaced. */
+  claims(scope: UserScope, statuses?: readonly ClaimView['status'][]): Promise<ClaimView[]>;
+  /** The search over claims (any status but retracted, legacy too), pages and reflections, for `search_memory`. */
   search(scope: UserScope, args: SearchMemoryArgs): Promise<OtherHit[]>;
-  /** The night's reflection and, when given, the new synthesis; reflection items become claims. */
+  /** The night's reflection and, when given, the new synthesis (no claims, ADR 0051). */
   saveDream(scope: UserScope, day: string, reply: DreamReply): Promise<void>;
   /** The current synthesis text, or ''. */
   alignment(scope: UserScope): Promise<string>;
@@ -169,6 +191,45 @@ export interface Memory {
   dreams(scope: UserScope, n: number): Promise<{ readonly day: string; readonly body: string }[]>;
   /** When the last reflection was written, or null. */
   lastDream(scope: UserScope): Promise<Date | null>;
+
+  // --- ADR 0051 ---------------------------------------------------------------------------------
+  /** The entries (indexed lines) of one file, as citations see them. */
+  entries(
+    scope: UserScope,
+    path: string,
+  ): Promise<{ readonly line: number; readonly section: string | null; readonly body: string }[]>;
+  /** An upkeep run starts; its id. */
+  startRun(scope: UserScope, trigger: RunTrigger): Promise<string>;
+  finishRun(scope: UserScope, id: string, r: RunEnd): Promise<void>;
+  /**
+   * A run's checked claim items, written in one transaction: add, reinforce, supersede (the old
+   * one marked superseded in the same transaction). The new or reinforced claim id per item index.
+   */
+  applyClaims(scope: UserScope, runId: string, ops: readonly ValidClaimOp[]): Promise<AppliedClaims>;
+  /** Active claims (not legacy) for an upkeep run, the most relevant to `about` first. */
+  activeClaims(scope: UserScope, about: string, limit: number): Promise<ClaimView[]>;
+  /**
+   * memory_explain (memory spec 4.4): a claim (its words, evidence, chain both ways, run), a line
+   * (its file, who wrote or changed it, the claim behind it), or, by keywords, the claims and lines
+   * that match. Null when nothing matches.
+   */
+  explain(scope: UserScope, args: MemoryExplainArgs): Promise<Explained | null>;
+  /** memory_get (memory spec 4.3): lines of a file by path or citation, numbered. Null when there is no such file. */
+  get(scope: UserScope, args: MemoryGetArgs): Promise<string | null>;
+}
+
+export type RunTrigger = (typeof memoryRuns.$inferSelect)['trigger'];
+export interface RunEnd {
+  readonly status: Exclude<(typeof memoryRuns.$inferSelect)['status'], 'running'>;
+  readonly counts: Record<string, number>;
+  readonly dropped: readonly unknown[];
+  readonly error: string | null;
+}
+export interface AppliedClaims {
+  readonly ids: ReadonlyMap<number, string>;
+  readonly added: number;
+  readonly reinforced: number;
+  readonly superseded: number;
 }
 
 export type RememberInput = Pick<RememberArgs, 'add' | 'section' | 'replace'> & {
@@ -181,8 +242,14 @@ export type RememberInput = Pick<RememberArgs, 'add' | 'section' | 'replace'> & 
   readonly until?: string | null;
 };
 
-/** What happened, and in which file (USER.md when 关于我 was routed there). */
-export type RememberResult = RememberOutcome & { readonly file: MemoryFile };
+/**
+ * What happened, and in which file (USER.md when 关于我 was routed there); the new line's citation
+ * when there is one (ADR 0051, memory spec 3.1).
+ */
+export type RememberResult = RememberOutcome & {
+  readonly file: MemoryFile;
+  readonly citation?: string | null;
+};
 
 /** Where a change came from (ADR 0046). */
 export interface MemorySource {
@@ -194,6 +261,8 @@ export interface MemorySource {
    * upkeep, the conversation it read): a relation is written only in these words (Muse 1.1).
    */
   readonly said?: readonly string[];
+  /** The claim an upkeep change consolidates (ADR 0051): kept with the trail row. */
+  readonly claimId?: string | null;
 }
 
 /** The person's words as kept in the trail and claims: never with a password, code or ID (Muse 1.6). */
@@ -206,7 +275,7 @@ function logRow(
   source: MemorySource,
   at: Date,
 ): repo.MemoryLogInsert | null {
-  const base = { at, file, source: source.kind, note: clip(source.note) };
+  const base = { at, file, source: source.kind, note: clip(source.note), claimId: source.claimId ?? null };
   switch (o.kind) {
     case 'added':
       return { ...base, kind: 'added', line: o.line, old: null };
@@ -221,6 +290,25 @@ function logRow(
   }
 }
 
+/**
+ * What a person's save changed, kept on its trail row when it is one line (ADR 0051): the new
+ * line and the one it replaced, so the history of a line survives an edit in System files (Muse
+ * 1.5) without a claim per line. Null and null when the save changed more, or nothing line-wise.
+ */
+function editedLines(before: string, after: string): { line: string | null; old: string | null } {
+  const facts = (b: string) =>
+    indexLines(b)
+      .map((l) => memoryFactOf(l.body))
+      .filter(Boolean);
+  const was = facts(before);
+  const is = facts(after);
+  const gone = was.filter((f) => !is.includes(f));
+  const fresh = is.filter((f) => !was.includes(f));
+  if (fresh.length === 1 && gone.length <= 1) return { line: fresh[0] ?? null, old: gone[0] ?? null };
+  if (fresh.length === 0 && gone.length === 1) return { line: null, old: gone[0] ?? null };
+  return { line: null, old: null };
+}
+
 const isName = (n: string): n is MemoryName => (MEMORY_NAMES as readonly string[]).includes(n);
 const hasContent = (r: { body: string }) => r.body.trim() !== '';
 const viewOf = (r: repo.MemoryRow & { name: MemoryName }): MemoryView => ({
@@ -230,32 +318,13 @@ const viewOf = (r: repo.MemoryRow & { name: MemoryName }): MemoryView => ({
   updatedAt: r.updatedAt.toISOString(),
 });
 
-const HEADING = /^#{1,6}\s+(.+?)\s*$/;
-/** Every fact line of a text, with the heading it is under. */
-function factsOf(body: string): { readonly fact: string; readonly section: string | null }[] {
-  let section: string | null = null;
-  const out: { fact: string; section: string | null }[] = [];
-  for (const line of body.split('\n')) {
-    const h = HEADING.exec(line);
-    if (h) {
-      section = h[1] ?? null;
-      continue;
-    }
-    if (line.trim() === '') continue;
-    const fact = memoryFactOf(line);
-    if (fact) out.push({ fact, section });
-  }
-  return out;
-}
-const sectionOf = (body: string, fact: string) => factsOf(body).find((f) => f.fact === fact)?.section ?? null;
-
 const FILE_HINTS = {
-  bank: '记忆的底稿：每一条记在哪、多确定、从哪来、取代了什么。由系统维护，只能查看。',
+  bank: '后台整理从对话和笔记里核实出来的记忆：每条带原话的出处，取代了什么。由系统维护，只能查看。',
   index: '按提到的次数和最近一次排。助理每次聊天都会看这份索引；提到谁，就带上谁的那一页。',
   person: '这个人的一页：只记你亲口说过的关系和事。助理会自己记，也可以在这里改、删。',
   group: '这个群体的一页（班级、社团、团队）。助理会自己记，也可以在这里改、删。',
   daily:
-    '这一天的笔记：当天发生的、只在这一两天成立的事。助理在对话里自己记，今天和昨天的每次聊天都会带上；以后还成立的会记进 MEMORY.md。这里可以改、删。',
+    '这一天的笔记：当天发生的、只在这一两天成立的事。助理在对话里自己记，今天和昨天的每次聊天都会带上；以后还成立的会记进 MEMORY.md。这里可以改、删。下面的「核实摘录」是后台整理从对话里核实出来的记忆，每条带原话和出处，只能查看。',
   dream: '这一夜的复盘：哪里做对了、哪里出了岔子、下次要修补什么。只能查看或删除。',
   alignment:
     '助理对「你是谁、该怎么对你」的判断，每晚复盘后更新，每次聊天都会带上。是判断就会错：这里可以改、删。',
@@ -267,177 +336,187 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
   const live = (r: repo.MemoryRow): r is repo.MemoryRow & { name: MemoryName } =>
     isName(r.name) && hasContent(r);
 
-  // --- claims, kept with every change -----------------------------------------------------------
+  // --- claims (ADR 0051): extracted by upkeep, shown with their chain ---------------------------
 
-  interface ClaimWhere {
-    readonly file: string;
-    readonly page: string | null;
-  }
-  const claimSource = (s: MemorySource | 'you'): ClaimSource => (s === 'you' ? 'you' : s.kind);
-
-  /** The index after one `remember` outcome. */
-  async function claimOutcome(
-    scope: UserScope,
-    tx: Tx,
-    where: ClaimWhere,
-    o: RememberOutcome,
-    body: string,
-    meta: { readonly source: MemorySource; readonly inferred: boolean; readonly at: Date },
-  ) {
-    const source = claimSource(meta.source);
-    const quote = clip(meta.source.note);
-    const fresh = async (text: string) => {
-      const section = sectionOf(body, text);
-      return repo.insertClaim(scope, tx, {
-        file: where.file,
-        page: where.page,
-        section,
-        text,
-        kind: claimKind(where.file, section),
-        confidence: claimConfidence(source, meta.inferred),
-        source,
-        quote,
-        status: 'active',
-        firstAt: meta.at,
-        lastAt: meta.at,
-      });
-    };
-    const reinforce = async (text: string) => {
-      const c = await repo.activeClaim(scope, tx, where.file, where.page, text);
-      if (c) await repo.updateClaim(scope, tx, c.id, { times: c.times + 1, lastAt: meta.at });
-      else await fresh(text);
-    };
-    /** The old line's claim ends; when there is none (a line older than the index), its history is kept. */
-    const end = async (text: string, status: 'superseded' | 'removed', by: string | null) => {
-      const c = await repo.activeClaim(scope, tx, where.file, where.page, text);
-      if (c) return repo.updateClaim(scope, tx, c.id, { status, supersededBy: by });
-      await repo.insertClaim(scope, tx, {
-        file: where.file,
-        page: where.page,
-        section: null,
-        text,
-        kind: claimKind(where.file, sectionOf(body, text)),
-        confidence: 'medium',
-        source,
-        quote: null,
-        status,
-        supersededBy: by,
-        firstAt: meta.at,
-        lastAt: meta.at,
-      });
-    };
-    switch (o.kind) {
-      case 'added':
-        return reinforce(memoryFactOf(o.line));
-      case 'replaced': {
-        const line = memoryFactOf(o.line);
-        if (o.old === line) return reinforce(line);
-        const id = await fresh(line);
-        return end(o.old, 'superseded', id);
-      }
-      case 'removed':
-        return end(o.old, 'removed', null);
-      default:
-        return;
-    }
-  }
-
-  /**
-   * The index after the person saved a whole text: lines gone are removed, new lines are new. In
-   * a section where as many lines went as came, each new line supersedes the old one in its place
-   * (an edit), so the chain stays readable (Muse 1.5).
-   */
-  async function claimDiff(
-    scope: UserScope,
-    tx: Tx,
-    where: ClaimWhere,
-    before: string,
-    after: string,
-    at: Date,
-  ) {
-    const was = factsOf(before);
-    const is = factsOf(after);
-    const wasSet = new Set(was.map((f) => f.fact));
-    const isSet = new Set(is.map((f) => f.fact));
-    const gone = was.filter((f) => !isSet.has(f.fact));
-    const fresh = is.filter((f) => !wasSet.has(f.fact));
-    const key = (s: string | null) => s ?? '';
-    const pairs = new Map<string, string>();
-    for (const section of new Set(gone.map((f) => key(f.section)))) {
-      const g = gone.filter((f) => key(f.section) === section);
-      const n = fresh.filter((f) => key(f.section) === section);
-      if (g.length !== n.length) continue;
-      g.forEach((f, i) => {
-        pairs.set(f.fact, (n[i] as { fact: string }).fact);
-      });
-    }
-    const ids = new Map<string, string>();
-    for (const f of fresh) {
-      if (await repo.activeClaim(scope, tx, where.file, where.page, f.fact)) continue;
-      ids.set(
-        f.fact,
-        await repo.insertClaim(scope, tx, {
-          file: where.file,
-          page: where.page,
-          section: f.section,
-          text: f.fact,
-          kind: claimKind(where.file, f.section),
-          confidence: 'high',
-          source: 'you',
-          quote: null,
-          status: 'active',
-          firstAt: at,
-          lastAt: at,
-        }),
-      );
-    }
-    for (const f of gone) {
-      const c = await repo.activeClaim(scope, tx, where.file, where.page, f.fact);
-      if (!c) continue;
-      const by = ids.get(pairs.get(f.fact) ?? '');
-      await repo.updateClaim(
-        scope,
-        tx,
-        c.id,
-        by ? { status: 'superseded', supersededBy: by } : { status: 'removed' },
-      );
-    }
-  }
-
-  async function endPageClaims(scope: UserScope, tx: Tx, file: string, page: string) {
-    for (const c of await repo.listClaims(scope, tx, ['active'])) {
-      if (c.file === file && c.page === page) await repo.updateClaim(scope, tx, c.id, { status: 'removed' });
-    }
-  }
+  const viewOf2 = (r: repo.ClaimRow, texts: ReadonlyMap<string, string>): ClaimView => ({
+    id: r.id,
+    kind: r.kind,
+    salience: r.salience,
+    text: r.text,
+    quote: r.quote,
+    speaker: r.speaker,
+    evidence: r.evidence as Evidence[],
+    status: r.status,
+    confidence: Number(r.confidence),
+    supersedes: r.supersedes,
+    supersededBy: r.supersededBy,
+    supersedesText: r.supersedes ? (texts.get(r.supersedes) ?? null) : null,
+    supersededByText: r.supersededBy ? (texts.get(r.supersededBy) ?? null) : null,
+    times: r.times,
+    firstSeen: r.firstAt.toISOString(),
+    reinforcedAt: r.lastAt.toISOString(),
+    validUntil: r.validUntil,
+    runId: r.runId,
+    legacy: r.legacy,
+    file: r.file,
+    page: r.page,
+    section: r.section,
+    source: r.source,
+  });
 
   async function claimViews(scope: UserScope, tx: Tx, rows: readonly repo.ClaimRow[]): Promise<ClaimView[]> {
-    const by = await repo.claimsByIds(
+    const ids = [
+      ...new Set(rows.flatMap((r) => [r.supersedes, r.supersededBy].filter((x): x is string => !!x))),
+    ];
+    const related = await repo.claimsByIds(scope, tx, ids);
+    const texts = new Map(related.map((r) => [r.id, r.text]));
+    return rows.map((r) => viewOf2(r, texts));
+  }
+
+  /** Today's note view: one 核实摘录 section per run of that day that made claims. */
+  async function noteAppendix(scope: UserScope, tx: Tx, day: string): Promise<string | null> {
+    const { from, to } = shanghaiDayRange(day);
+    const runs = await repo.runsBetween(scope, tx, from, to);
+    if (runs.length === 0) return null;
+    const claims = await claimViews(
       scope,
       tx,
-      rows.flatMap((r) => (r.supersededBy ? [r.supersededBy] : [])),
+      await repo.claimsOfRuns(
+        scope,
+        tx,
+        runs.map((r) => r.id),
+      ),
     );
-    const replaced = await repo.claimsSupersededBy(
-      scope,
-      tx,
-      rows.map((r) => r.id),
-    );
-    return rows.map((r) => ({
-      id: r.id,
-      file: r.file,
-      page: r.page,
-      section: r.section,
-      text: r.text,
-      kind: r.kind,
-      confidence: r.confidence,
-      source: r.source,
-      quote: r.quote,
-      status: r.status,
-      supersededBy: by.find((b) => b.id === r.supersededBy)?.text ?? null,
-      replaced: replaced.filter((x) => x.supersededBy === r.id).map((x) => x.text),
-      times: r.times,
-      firstAt: r.firstAt.toISOString(),
-      lastAt: r.lastAt.toISOString(),
-    }));
+    const parts = runs
+      .map((r) =>
+        extractionSection(
+          { id: r.id, startedAt: r.startedAt.toISOString() },
+          claims.filter((c) => c.runId === r.id),
+        ),
+      )
+      .filter(Boolean);
+    return parts.length ? parts.join('\n\n') : null;
+  }
+
+  /** The text of a file by its path as System files shows it, or null. */
+  async function fileText(scope: UserScope, tx: Tx, path: string): Promise<string | null> {
+    const fixed = (Object.keys(MEMORY_PATHS) as MemoryName[]).find((n) => MEMORY_PATHS[n] === path);
+    if (fixed) {
+      const row = await repo.getMemory(scope, tx, fixed);
+      if (row && hasContent(row)) return row.body;
+      return isName(fixed) && fixed in MEMORY_DEFAULTS
+        ? (MEMORY_DEFAULTS[fixed as EditableMemory] ?? null)
+        : null;
+    }
+    const where = parseLayerPath(path);
+    if (where) return (await repo.getPage(scope, tx, where.kind, where.name))?.body ?? null;
+    return null;
+  }
+
+  /** The trail's name of the file at this path (MEMORY.md → memory, a person's page → person:名字). */
+  const trailFileOf = (path: string): string | null => {
+    const fixed = (Object.keys(MEMORY_PATHS) as MemoryName[]).find((n) => MEMORY_PATHS[n] === path);
+    if (fixed) return fixed;
+    const where = parseLayerPath(path);
+    return where && (where.kind === 'person' || where.kind === 'group')
+      ? `${where.kind}:${where.name}`
+      : null;
+  };
+
+  async function explainClaim(scope: UserScope, tx: Tx, id: string): Promise<Explained | null> {
+    const row = (await repo.claimsByIds(scope, tx, [id]))[0];
+    if (!row) return null;
+    const [claim] = await claimViews(scope, tx, [row]);
+    if (!claim) return null;
+    // The chain both ways, a few steps.
+    const older: ClaimView[] = [];
+    const newer: ClaimView[] = [];
+    let back = claim.supersedes;
+    let forward = claim.supersededBy;
+    for (let i = 0; i < 5 && (back || forward); i++) {
+      const got = await repo.claimsByIds(
+        scope,
+        tx,
+        [back, forward].filter((x): x is string => !!x),
+      );
+      const views = await claimViews(scope, tx, got);
+      const b = views.find((v) => v.id === back);
+      const f = views.find((v) => v.id === forward);
+      if (b) older.push(b);
+      if (f) newer.push(f);
+      back = b?.supersedes ?? null;
+      forward = f?.supersededBy ?? null;
+    }
+    const evidence: ExplainedEvidence[] = [];
+    for (const e of claim.evidence) {
+      if (e.type === 'message') {
+        const m = isUuid(e.id) ? await repo.messageOf(scope, tx, e.id) : null;
+        evidence.push({
+          label: evidenceLabel(e),
+          at: m?.createdAt.toISOString() ?? null,
+          speaker: m ? (m.direction === 'in' ? 'user' : 'assistant') : null,
+          text: m ? m.text.replace(/\s+/g, ' ').slice(0, 300) : null,
+        });
+      } else {
+        const entry = (await repo.entriesOf(scope, tx, e.path)).find((x) => x.line === e.line);
+        evidence.push({
+          label: evidenceLabel(e),
+          at: entry?.updatedAt.toISOString() ?? null,
+          speaker: null,
+          text: entry?.body ?? null,
+        });
+      }
+    }
+    const run = claim.runId ? (await repo.runsByIds(scope, tx, [claim.runId]))[0] : undefined;
+    return {
+      text: explainClaimText({
+        claim,
+        evidence,
+        older,
+        newer,
+        run: run ? { id: run.id, startedAt: run.startedAt.toISOString() } : null,
+      }),
+      plain: [claimPlainText(claim, newer.at(-1) ?? null)],
+    };
+  }
+
+  async function explainEntry(scope: UserScope, tx: Tx, e: repo.EntryRow): Promise<Explained> {
+    const file = trailFileOf(e.path);
+    const fact = memoryFactOf(e.body);
+    const rows = file
+      ? (await repo.logOfFile(scope, tx, file)).filter((r) => r.line && memoryFactOf(r.line) === fact)
+      : [];
+    const changes: ExplainedChange[] = rows
+      .slice(0, 3)
+      .map((r) => ({ at: r.at.toISOString(), source: r.source, kind: r.kind, note: r.note }));
+    const claimId = rows.find((r) => r.claimId)?.claimId ?? null;
+    let claim: string | null = null;
+    let behind: ClaimView | null = null;
+    if (claimId) {
+      const c = (await claimViews(scope, tx, await repo.claimsByIds(scope, tx, [claimId])))[0];
+      if (c && c.status !== 'retracted') {
+        behind = c;
+        claim = `这一行由后台整理从 claim ${claimHex(c.id)} 整理进来：[${c.kind}|${c.salience ?? 'medium'}] ${c.text}；原话：「${c.quote ?? ''}」（${shanghaiDate(new Date(c.firstSeen))}）`;
+      }
+    }
+    return {
+      text: explainLineText({
+        cite: citation(e.path, e.line),
+        section: e.section,
+        body: e.body,
+        changes,
+        claim,
+      }),
+      plain: [linePlainText(e.path, e.line, e.body, behind)],
+    };
+  }
+
+  /** The citation of the line an outcome wrote (ADR 0051, memory spec 3.1), or null. */
+  async function citeOf(scope: UserScope, tx: Tx, path: string, o: RememberOutcome): Promise<string | null> {
+    if (o.kind !== 'added' && o.kind !== 'replaced') return null;
+    const fact = memoryFactOf(o.line);
+    const e = (await repo.entriesOf(scope, tx, path)).find((x) => memoryFactOf(x.body) === fact);
+    return e ? citation(path, e.line) : null;
   }
 
   // --- one remember call ----------------------------------------------------------------------
@@ -503,15 +582,22 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
   async function pageSummaries(scope: UserScope, tx: Tx): Promise<PageSummary[]> {
     const rows = await repo.listPages(scope, tx, ['person', 'group']);
     if (rows.length === 0) return [];
-    const active = await repo.listClaims(scope, tx, ['active']);
-    return rows.map((r) => ({
-      kind: r.kind as PageKind,
-      name: r.name,
-      body: r.body,
-      updatedAt: r.updatedAt.toISOString(),
-      mentions: active.filter((c) => (c.file === r.kind && c.page === r.name) || c.text.includes(r.name))
-        .length,
-    }));
+    // ADR 0051: lines on the page and elsewhere that name them, and active claims that do (was:
+    // one claim per line, ADR 0048).
+    const entries = await repo.allEntries(scope, tx);
+    const active = await repo.listClaims(scope, tx, ['active'], { fresh: true });
+    return rows.map((r) => {
+      const own = repo.pageEntryPath(r.kind, r.name).path;
+      return {
+        kind: r.kind as PageKind,
+        name: r.name,
+        body: r.body,
+        updatedAt: r.updatedAt.toISOString(),
+        mentions:
+          entries.filter((e) => e.path === own || e.body.includes(r.name)).length +
+          active.filter((c) => c.text.includes(r.name)).length,
+      };
+    });
   }
 
   const pageFile = (r: repo.PageRow): MemoryFileView => {
@@ -582,19 +668,9 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
           file: name,
           kind: 'edited',
           source: 'you',
-          line: null,
-          old: null,
+          ...editedLines(hasContent(row) ? row.body : (MEMORY_DEFAULTS[name] ?? ''), text),
           note: null,
         } as const;
-        const before = hasContent(row) ? row.body : (MEMORY_DEFAULTS[name] ?? '');
-        await claimDiff(
-          scope,
-          tx,
-          { file: name, page: null },
-          before,
-          text || (MEMORY_DEFAULTS[name] ?? ''),
-          at,
-        );
         if (!text) {
           await repo.deleteMemory(scope, tx, name);
           if (current !== null) await repo.insertLog(scope, tx, edited);
@@ -638,7 +714,6 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
           ? memorySection(args.section)
           : args.section;
       const call = { ...args, add, section: memorySectioned };
-      const meta = { source, inferred, at };
       const opts = { start: scoped };
       return withUserScope(db, scope, async (tx): Promise<RememberResult> => {
         if (args.file === 'daily') {
@@ -653,7 +728,7 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
             if (r.body.trim() === '') await repo.deletePage(scope, tx, 'daily', day);
             else await repo.upsertPage(scope, tx, 'daily', day, r.body, at);
           }
-          return { ...r.outcome, file };
+          return { ...r.outcome, file, citation: await citeOf(scope, tx, dailyPath(day), r.outcome) };
         }
         if (args.file === 'person' || args.file === 'group') {
           const name = args.name;
@@ -680,10 +755,6 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
               if (rel.changed) {
                 const entry = logRow(file, rel.outcome, source, at);
                 if (entry) await repo.insertLog(scope, tx, entry);
-                await claimOutcome(scope, tx, { file: args.file, page: name }, rel.outcome, rel.body, {
-                  ...meta,
-                  inferred: false,
-                });
                 relation = word;
               }
             }
@@ -692,12 +763,12 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
           if (r.changed) {
             const entry = logRow(file, r.outcome, source, at);
             if (entry) await repo.insertLog(scope, tx, entry);
-            await claimOutcome(scope, tx, { file: args.file, page: name }, r.outcome, r.body, meta);
           }
+          const cite = await citeOf(scope, tx, pagePath(args.file, name), r.outcome);
           // The reply names the relation line too, so no save is silent.
           if (relation && r.outcome.kind === 'added')
-            return { ...r.outcome, line: `${r.outcome.line}（关系：${relation}）`, file };
-          return { ...r.outcome, file };
+            return { ...r.outcome, line: `${r.outcome.line}（关系：${relation}）`, file, citation: cite };
+          return { ...r.outcome, file, citation: cite };
         }
         const asked = args.file ?? 'memory';
         // 关于我 lives in USER.md (ADR 0048); MEMORY.md and USER.md are one family for replace.
@@ -725,9 +796,13 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
         if (r.changed) {
           const entry = logRow(chosen, r.outcome, source, at);
           if (entry) await repo.insertLog(scope, tx, entry);
-          await claimOutcome(scope, tx, { file: chosen, page: null }, r.outcome, r.body, meta);
         }
-        return { ...r.outcome, file: chosen };
+        // ADR 0051: no claim per line any more; the line is indexed with the file (repo).
+        return {
+          ...r.outcome,
+          file: chosen,
+          citation: await citeOf(scope, tx, MEMORY_PATHS[chosen], r.outcome),
+        };
       });
     },
 
@@ -803,9 +878,6 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
 
     remove: (scope, name) =>
       withUserScope(db, scope, async (tx) => {
-        const row = await repo.getMemory(scope, tx, name);
-        if (row && name !== 'coffee')
-          await claimDiff(scope, tx, { file: name, page: null }, row.body, '', now());
         return repo.deleteMemory(scope, tx, name);
       }),
 
@@ -866,10 +938,12 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
         const row = await repo.lockPage(scope, tx, kind, name);
         const current = row && hasContent(row) ? row.updatedAt.toISOString() : null;
         if (current !== version) return { ok: false, file: row ? pageFile(row) : null };
-        if (kind === 'person' || kind === 'group') {
-          if (!row && (await repo.countPages(scope, tx, kind)) >= MAX_PAGES) return { ok: false, file: null };
-          await claimDiff(scope, tx, { file: kind, page: name }, row?.body ?? '', text, now());
-        }
+        if (
+          (kind === 'person' || kind === 'group') &&
+          !row &&
+          (await repo.countPages(scope, tx, kind)) >= MAX_PAGES
+        )
+          return { ok: false, file: null };
         const at = now();
         if (!text) {
           await repo.deletePage(scope, tx, kind, name);
@@ -882,8 +956,7 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
             file: `${kind}:${name}`,
             kind: 'edited',
             source: 'you',
-            line: null,
-            old: null,
+            ...editedLines(row?.body ?? '', text),
             note: null,
           });
         const saved = await repo.getPage(scope, tx, kind, name);
@@ -892,28 +965,29 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
     },
 
     removePage: (scope, kind, name) =>
-      withUserScope(db, scope, async (tx) => {
-        if (kind !== 'alignment' && kind !== 'daily') await endPageClaims(scope, tx, kind, name);
-        return repo.deletePage(scope, tx, kind, name);
-      }),
+      withUserScope(db, scope, (tx) => repo.deletePage(scope, tx, kind, name)),
 
     async files(scope) {
       return withUserScope(db, scope, async (tx) => {
         const rows = await repo.listPages(scope, tx, ['daily', 'person', 'group', 'dream', 'alignment']);
-        const claims = await claimViews(scope, tx, await repo.listClaims(scope, tx, ['active']));
+        // ADR 0051: the bank from extracted claims; legacy rows never (Q1).
+        const claims = await claimViews(
+          scope,
+          tx,
+          await repo.listClaims(scope, tx, ['active', 'superseded', 'expired'], { fresh: true }),
+        );
         const pages = await pageSummaries(scope, tx);
         const latest = (xs: readonly { updatedAt: string }[]) =>
           xs
             .map((x) => x.updatedAt)
             .sort()
             .at(-1) ?? null;
-        const bank: MemoryFileView[] = CLAIM_KINDS.map((kind) => ({
-          path: BANK_FILES[kind],
-          body: bankBody(kind, claims),
+        const bank: MemoryFileView[] = BANK_NAMES.map((name) => ({
+          path: BANK_FILES[name],
+          body: bankBody(name, claims),
           updatedAt:
             claims
-              .filter((c) => c.kind === kind)
-              .map((c) => c.lastAt)
+              .map((c) => c.reinforcedAt)
               .sort()
               .at(-1) ?? null,
           editable: false,
@@ -928,11 +1002,33 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
           deletable: false,
           hint: FILE_HINTS.index,
         }));
-        return [...bank, ...indexes, ...rows.map(pageFile)];
+        const files: MemoryFileView[] = [];
+        for (const r of rows)
+          files.push(
+            r.kind === 'daily'
+              ? { ...pageFile(r), appendix: await noteAppendix(scope, tx, r.name) }
+              : pageFile(r),
+          );
+        // A day whose runs extracted claims but that has no note of its own still shows its 核实摘录.
+        for (const day of await repo.claimDays(scope, tx)) {
+          if (rows.some((r) => r.kind === 'daily' && r.name === day)) continue;
+          const appendix = await noteAppendix(scope, tx, day);
+          if (appendix)
+            files.push({
+              path: dailyPath(day),
+              body: '',
+              updatedAt: null,
+              editable: true,
+              deletable: false,
+              hint: FILE_HINTS.daily,
+              appendix,
+            });
+        }
+        return [...bank, ...indexes, ...files];
       });
     },
 
-    async claims(scope, statuses = ['active', 'superseded', 'removed']) {
+    async claims(scope, statuses = ['active', 'superseded', 'expired', 'retracted', 'removed']) {
       return withUserScope(db, scope, async (tx) =>
         claimViews(scope, tx, await repo.listClaims(scope, tx, statuses)),
       );
@@ -948,12 +1044,23 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
         const pages = (await repo.searchPages(scope, tx, args.keywords)).filter(
           (p) => (!range.from || p.updatedAt >= range.from) && (!range.to || p.createdAt < range.to),
         );
+        const state = (c: ClaimView) =>
+          c.status === 'active'
+            ? ''
+            : c.status === 'superseded'
+              ? '（已被取代）'
+              : c.status === 'expired'
+                ? '（已过期）'
+                : '（已划掉）';
         const fromClaims: OtherHit[] = claims
-          .filter((c) => c.file !== 'dream')
+          .filter((c) => c.file !== 'dream' && c.status !== 'retracted')
           .map((c) => ({
             where: 'memory',
-            label: `${fileLabel(c.file, c.page)}${c.status === 'active' ? '' : c.status === 'superseded' ? '（已被取代）' : '（已划掉）'}`,
-            at: c.lastAt,
+            // ADR 0051: an extracted claim is cited by its id; a legacy row (Q1) by its old file.
+            label: c.legacy
+              ? `${fileLabel(c.file ?? 'memory', c.page)}（旧的逐行记录）${state(c)}`
+              : `核实摘录 claim ${claimHex(c.id).slice(0, 8)}${state(c)}`,
+            at: c.reinforcedAt,
             text: claimLine(c),
             score: keywordScore(`${c.text} ${c.quote ?? ''}`, args.keywords),
           }));
@@ -969,29 +1076,53 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
           text: snippet(p.body, args.keywords, 400),
           score: keywordScore(`${p.name} ${p.body}`, args.keywords),
         }));
-        return [...fromClaims, ...fromPages];
+        // ADR 0051: a line has no claim behind it any more; its history is the trail's. Each line
+        // the trail wrote that holds a keyword, with the words it came from and what came after it.
+        const rows = (await repo.searchLog(scope, tx, args.keywords)).filter(
+          (r) => r.line !== null && (!range.from || r.at >= range.from) && (!range.to || r.at < range.to),
+        );
+        const enders = await repo.logEnding(
+          scope,
+          tx,
+          rows.flatMap((r) => (r.line ? [memoryFactOf(r.line), r.line] : [])),
+        );
+        const fromTrail: OtherHit[] = rows.map((r) => {
+          const fact = memoryFactOf(r.line ?? '');
+          const end = enders.find(
+            (e) => e.file === r.file && e.at >= r.at && e.old !== null && memoryFactOf(e.old) === fact,
+          );
+          const from =
+            r.source === 'chat'
+              ? `你说${r.note ? `：「${r.note}」` : ''}`
+              : r.source === 'you'
+                ? '你写的'
+                : `后台整理${r.note ? `：${r.note}` : ''}`;
+          const lines = [`- ${fact}`, `  ${shanghaiDate(r.at)}｜${from}`];
+          if (r.kind === 'replaced' && r.old) lines.push(`  取代了：「${memoryFactOf(r.old)}」`);
+          if (end)
+            lines.push(
+              (end.kind === 'replaced' || end.kind === 'edited') && end.line
+                ? `  已被取代：现在是「${memoryFactOf(end.line)}」`
+                : '  已划掉',
+            );
+          const [kind, page] = r.file.includes(':') ? r.file.split(':') : [r.file, null];
+          return {
+            where: 'memory',
+            label: `${fileLabel(kind ?? r.file, page ?? null)}${end ? (end.line ? '（已被取代）' : '（已划掉）') : ''}`,
+            at: r.at.toISOString(),
+            text: lines.join('\n'),
+            score: keywordScore(`${r.line ?? ''} ${r.note ?? ''}`, args.keywords),
+          };
+        });
+        return [...fromClaims, ...fromTrail, ...fromPages];
       });
     },
 
     async saveDream(scope, day, reply) {
       const at = now();
       await withUserScope(db, scope, async (tx) => {
+        // ADR 0051: dreaming makes no claims; the reflection is indexed with its page.
         await repo.upsertPage(scope, tx, 'dream', day, dreamBody(day, reply), at);
-        await endPageClaims(scope, tx, 'dream', day);
-        for (const item of dreamItems(reply))
-          await repo.insertClaim(scope, tx, {
-            file: 'dream',
-            page: day,
-            section: item.section,
-            text: item.text,
-            kind: 'reflections',
-            confidence: 'low',
-            source: 'dream',
-            quote: null,
-            status: 'active',
-            firstAt: at,
-            lastAt: at,
-          });
         if (reply.synthesis)
           await repo.upsertPage(scope, tx, 'alignment', ALIGNMENT_NAME, reply.synthesis, at);
       });
@@ -1015,6 +1146,132 @@ export function createMemory(opts: { appDb: AppDb; now?: () => Date }): Memory {
     async lastDream(scope) {
       const rows = await withUserScope(db, scope, (tx) => repo.listPages(scope, tx, ['dream']));
       return rows[0]?.updatedAt ?? null;
+    },
+
+    entries: (scope, path) =>
+      withUserScope(db, scope, async (tx) =>
+        (await repo.entriesOf(scope, tx, path)).map((e) => ({
+          line: e.line,
+          section: e.section,
+          body: e.body,
+        })),
+      ),
+
+    startRun: (scope, trigger) =>
+      withUserScope(db, scope, (tx) => repo.insertRun(scope, tx, { startedAt: now(), trigger })),
+
+    finishRun: (scope, id, r) =>
+      withUserScope(db, scope, (tx) =>
+        repo.finishRun(scope, tx, id, {
+          status: r.status,
+          counts: r.counts,
+          dropped: [...r.dropped],
+          error: r.error,
+          finishedAt: now(),
+        }),
+      ),
+
+    async applyClaims(scope, runId, ops) {
+      const at = now();
+      return withUserScope(db, scope, async (tx) => {
+        const ids = new Map<number, string>();
+        let added = 0;
+        let reinforced = 0;
+        let superseded = 0;
+        for (const op of ops) {
+          if (op.op === 'reinforce') {
+            if (await repo.reinforceClaim(scope, tx, op.claim, at, op.evidence)) {
+              ids.set(op.index, op.claim);
+              reinforced++;
+            }
+            continue;
+          }
+          const id = await repo.insertClaim(scope, tx, {
+            runId,
+            kind: op.kind,
+            salience: op.salience,
+            text: op.text,
+            quote: op.quote,
+            speaker: op.speaker,
+            evidence: [...op.evidence],
+            supersedes: op.op === 'supersede' ? op.claim : null,
+            status: 'active',
+            confidence: op.confidence,
+            validUntil: op.validUntil,
+            firstAt: at,
+            lastAt: at,
+            legacy: false,
+          });
+          ids.set(op.index, id);
+          if (op.op === 'supersede') {
+            // The old one ends in the same transaction, through the domain's status rule.
+            await repo.changeClaimStatus(scope, tx, op.claim, 'supersede', id);
+            superseded++;
+          } else added++;
+        }
+        return { ids, added, reinforced, superseded };
+      });
+    },
+
+    async activeClaims(scope, about, limit) {
+      return withUserScope(db, scope, async (tx) => {
+        const rows = await repo.listClaims(scope, tx, ['active'], { fresh: true, limit: 400 });
+        const views = await claimViews(scope, tx, rows);
+        return views
+          .map((c, i) => ({ c, score: bigramOverlap(`${c.text}${c.quote ?? ''}`, about), i }))
+          .sort((a, b) => b.score - a.score || a.i - b.i)
+          .slice(0, limit)
+          .map((x) => x.c);
+      });
+    },
+
+    async explain(scope, args) {
+      return withUserScope(db, scope, async (tx) => {
+        const target = args.target?.trim() ?? '';
+        const id = parseClaimId(target);
+        if (id) return explainClaim(scope, tx, id);
+        const cited = target ? parseCitation(target) : null;
+        if (cited?.from) {
+          const e = (await repo.entriesOf(scope, tx, cited.path)).find((x) => x.line === cited.from);
+          return e ? explainEntry(scope, tx, e) : null;
+        }
+        // By its words: the matching claims (active first) and lines, a few of each.
+        const keywords = args.keywords?.length ? args.keywords : target ? [target] : [];
+        if (keywords.length === 0) return null;
+        const claims = (await repo.searchClaims(scope, tx, keywords, { from: null, to: null }, 20))
+          .filter((c) => !c.legacy)
+          .sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active'))
+          .slice(0, 3);
+        const entries = (await repo.searchEntries(scope, tx, keywords, 20))
+          .filter((e) => e.sourceType !== 'dream')
+          .slice(0, 3);
+        const parts: Explained[] = [];
+        for (const c of claims) {
+          const t = await explainClaim(scope, tx, c.id);
+          if (t) parts.push(t);
+        }
+        for (const e of entries) parts.push(await explainEntry(scope, tx, e));
+        return parts.length
+          ? { text: parts.map((p) => p.text).join('\n\n'), plain: parts.flatMap((p) => p.plain) }
+          : null;
+      });
+    },
+
+    async get(scope, args) {
+      const cited = parseCitation(args.path);
+      if (!cited) return null;
+      return withUserScope(db, scope, async (tx) => {
+        const text = await fileText(scope, tx, cited.path);
+        if (text === null) return null;
+        const from = args.from ?? cited.from ?? 1;
+        const count =
+          args.lines ??
+          (cited.from !== null && cited.to !== null ? cited.to - cited.from + 1 : MEMORY_GET_DEFAULT_LINES);
+        const total = text.split('\n').length;
+        if (from > total) return `${cited.path}：只有 ${total} 行。`;
+        const to = Math.min(total, from + count - 1);
+        return `${citation(cited.path, from)}${to > from ? `-L${to}` : ''}（共 ${total} 行）\n${numberedLines(text, from, count)}`;
+      });
     },
   };
 }

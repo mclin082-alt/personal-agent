@@ -171,6 +171,8 @@ describe('agent runtime', () => {
         'write_document',
         'remember',
         'search_memory',
+        'memory_explain',
+        'memory_get',
       ]),
     );
 

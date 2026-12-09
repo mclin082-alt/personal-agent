@@ -8,6 +8,8 @@
 #      of MEMORY.md is still there exactly once (MEMORY.md and USER.md together), USER.md holds only
 #      the 关于我 section, one claim per line of MEMORY.md and AGENTS.md, other files untouched; for
 #      0023 (three sections) the same line check: every line of MEMORY.md kept exactly once,
+#      for 0024 (memory index, ADR 0051) every claim kept and marked legacy, and every content line of
+#      MEMORY.md, USER.md, AGENTS.md, the pages, notes, dreams and the synthesis indexed exactly once,
 #   5. drops the scratch database. The live database is only read. Prints counts, never contents.
 #
 # On the host (update.sh runs it after the backup):   deploy/migration-rehearsal.sh [backup] [migrations dir]
@@ -60,6 +62,8 @@ for tag in $pending; do
   [ -f "$f" ] || { echo "FAIL: $f is missing"; exit 1; }
   # Before 0022 (memory layers), what it starts from: for its claim and USER.md checks.
   [ "$tag" != 0022_memory_layers ] || s "create table rehearsal.before_0022 as select * from public.memories" >/dev/null
+  # Before 0024 (memory index): the claims it marks legacy.
+  [ "$tag" != 0024_memory_index_and_claims ] || s "create table rehearsal.claims_before_0024 as select id, user_id from public.memory_claims" >/dev/null
   # On stdin: on the host psql runs inside the postgres container, which cannot see this file.
   q -d "$scratch" --single-transaction -f - <"$f" >/dev/null || { echo "FAIL: migration $tag did not apply"; exit 1; }
   echo "applied: $tag"
@@ -124,6 +128,28 @@ if grep -qx '0023_memory_three_sections' <<<"$pending"; then
     where name = 'memory' and body ~ '(^|\\n)#{1,6}\\s+(近况|没办完的事|决定)\\s*(\\n|$)'"
   echo "counts:  $(s "select count(*) from public.memories where name = 'memory'") MEMORY.md;" \
     "$(s "select count(*) from public.memories where name = 'memory' and body ~ '(^|\\n)## 事实'") with 事实"
+fi
+
+if grep -qx '0024_memory_index_and_claims' <<<"$pending"; then
+  check "0024: every claim kept, every one legacy" "select count(*) from rehearsal.claims_before_0024 b
+    left join public.memory_claims c on c.id = b.id where c.id is null or not c.legacy"
+  check "0024: no claim that is not legacy" "select count(*) from public.memory_claims where not legacy"
+  # The files as indexLines (packages/domain) sees them, by path as System files shows it.
+  files="select user_id, case name when 'memory' then 'MEMORY.md' when 'user' then 'USER.md' else 'AGENTS.md' end as path, body
+      from public.memories where name in ('memory', 'user', 'agents')
+    union all
+    select user_id, case kind when 'person' then 'memory/people/' || name || '.md' when 'group' then 'memory/groups/' || name || '.md'
+      when 'daily' then 'memory/' || name || '.md' when 'dream' then 'dreams/' || name || '.md'
+      else 'dreams/alignment/ALIGNMENT_SYNTHESIS.md' end, body from public.memory_pages"
+  want="select f.user_id, f.path, t.n::int as line, t.line as body from ($files) f,
+      regexp_split_to_table(f.body, E'\\n') with ordinality as t(line, n)
+    where t.line !~ '^\\s*\$' and t.line !~ '^#{1,6}\\s' and t.line !~ '^\\s*<!--'"
+  have="select user_id, path, line, body from public.memory_entries"
+  check "0024: every content line indexed exactly once, nothing else" "select count(*) from (
+    ($want except all $have) union all ($have except all $want)) d"
+  echo "counts:  $(s "select count(*) from public.memory_claims") claims (legacy);" \
+    "$(s "select count(*) from public.memory_entries") entries for" \
+    "$(s "select count(distinct user_id) from public.memory_entries") people"
 fi
 
 if [ "$fail" = 0 ]; then echo "REHEARSAL OK: the new migrations keep every row and every memory line"; else

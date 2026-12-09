@@ -301,6 +301,12 @@ export function SystemFiles() {
         {entry.layer?.editable ? (
           <>
             <FileEditor entry={entry} onSave={(text) => save(entry, text)} />
+            {entry.layer.appendix && (
+              // ADR 0051: a day's 核实摘录, rendered from the claims upkeep verified; read only.
+              <section className="sf-appendix-box" aria-label="核实摘录">
+                <pre className="sf-read sf-appendix">{entry.layer.appendix}</pre>
+              </section>
+            )}
             {entry.layer.deletable && (
               <button
                 type="button"

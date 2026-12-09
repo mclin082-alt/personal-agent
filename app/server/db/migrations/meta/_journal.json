@@ -169,6 +169,13 @@
       "when": 1796738313252,
       "tag": "0023_memory_three_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796742888979,
+      "tag": "0024_memory_index_and_claims",
+      "breakpoints": true
     }
   ]
 }

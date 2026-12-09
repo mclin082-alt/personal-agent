@@ -88,6 +88,8 @@ export const UPKEEP_MAX_CHANGES = 5;
 
 const oneLine = (s: string | null | undefined, max: number) =>
   s?.replace(/\s+/g, ' ').trim().slice(0, max) || null;
+/** Upkeep reads files with line numbers (`[L3] `, ADR 0051); a number copied into a line is dropped. */
+const unnumbered = (s: string | null | undefined) => s?.replace(/^\s*\[L\d+\]\s*/, '');
 
 export const upkeepChangeSchema = z
   .object({
@@ -107,7 +109,7 @@ export const upkeepChangeSchema = z
     add: z
       .string()
       .nullish()
-      .transform((s) => oneLine(s, MEMORY_LINE_MAX_CHARS)),
+      .transform((s) => oneLine(unnumbered(s), MEMORY_LINE_MAX_CHARS)),
     section: z
       .string()
       .nullish()
@@ -124,7 +126,15 @@ export const upkeepChangeSchema = z
     replace: z
       .string()
       .nullish()
-      .transform((s) => oneLine(s, 200)),
+      .transform((s) => oneLine(unnumbered(s), 200)),
+    /**
+     * The claim this change consolidates (ADR 0051): an active claim's id, or the position (0-based)
+     * of a claim in this reply's `claims`. Kept with the trail row, so memory_explain can show it.
+     */
+    claim: z
+      .union([z.string(), z.number().int().min(0)])
+      .nullish()
+      .transform((c) => c ?? null),
     why: z
       .string()
       .nullish()
@@ -134,10 +144,19 @@ export const upkeepChangeSchema = z
   .refine((c) => (c.file !== 'person' && c.file !== 'group') || c.name !== null);
 export type UpkeepChange = z.infer<typeof upkeepChangeSchema>;
 
-export const upkeepReplySchema = z.object({
-  changes: z.array(z.unknown()).max(20).default([]),
-  note: z.string().nullish(),
-});
+export const upkeepReplySchema = z
+  .object({
+    /** Claims extracted from the conversation and today's note (ADR 0051); checked by the server. */
+    claims: z.array(z.unknown()).max(60).default([]),
+    changes: z.array(z.unknown()).max(20).default([]),
+    /** The spec's name for `changes`; either is read. */
+    memory_changes: z.array(z.unknown()).max(20).optional(),
+    note: z.string().nullish(),
+  })
+  .transform(({ memory_changes, ...r }) => ({
+    ...r,
+    changes: r.changes.length ? r.changes : (memory_changes ?? []),
+  }));
 
 /** The usable changes of a reply, at most UPKEEP_MAX_CHANGES; a bad entry is dropped, not the pass. */
 export function upkeepChanges(reply: z.infer<typeof upkeepReplySchema>): UpkeepChange[] {

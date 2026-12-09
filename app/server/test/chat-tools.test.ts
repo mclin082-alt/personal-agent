@@ -81,6 +81,7 @@ describe('chat tools', () => {
       'write_document',
       'remember',
       'search_memory',
+      'memory_explain',
     ]);
     expect(call?.user).toContain('<message>\n你好\n</message>');
   });

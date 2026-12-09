@@ -2,9 +2,9 @@
 
 > Language: English.
 
-中文摘要：ADR 0048 的 claim 是照 Muse 的自述做的（MEMORY.md 每行一条，kind 是 world / experience / opinions / reflections，reflections 来自 dreaming）。拿到 Muse 的原件后看清：真实的 claim 是 upkeep 每小时从对话和笔记里**抽出来**的，带原话、说话人和出处，kind 是 event / fact / preference / boundary / correction 加 salience；MEMORY.md 的行只是被索引，背后没有 claim；upkeep 还会把过时的行移出 MEMORY.md；reflections 不是 dreaming 的产物，dreaming 只评估关系。本 ADR 提议照原件改：每行进索引、claim 改为抽取、加降级、加 memory_explain / memory_get / forget、dreaming 不再产 claim。分三期，规格见 [memory spec](../product/memory-spec.md)。**状态：提议，等 owner 定文末五个问题。**
+中文摘要：ADR 0048 的 claim 是照 Muse 的自述做的（MEMORY.md 每行一条，kind 是 world / experience / opinions / reflections，reflections 来自 dreaming）。拿到 Muse 的原件后看清：真实的 claim 是 upkeep 每小时从对话和笔记里**抽出来**的，带原话、说话人和出处，kind 是 event / fact / preference / boundary / correction 加 salience；MEMORY.md 的行只是被索引，背后没有 claim；upkeep 还会把过时的行移出 MEMORY.md；reflections 不是 dreaming 的产物，dreaming 只评估关系。本 ADR 提议照原件改：每行进索引、claim 改为抽取、加降级、加 memory_explain / memory_get / forget、dreaming 不再产 claim。分三期，规格见 [memory spec](../product/memory-spec.md)。**状态：已接受。** owner 转发第 1 期任务时确认了五个问题（旧 claim 留作 legacy 可搜不进 bank；不上向量，第 3 期只用 pg_trgm；MEMORY.md 仍 6,000 字；忘记时如实说聊天记录里原话还在；抽取只给 PROACTIVE_USER_IDS）。第 1 期已做完，未上线；第 2 期等 owner 发话。
 
-Date: 2026-12-08. Status: **Proposed**. Changes [ADR 0048](0048-memory-layers-and-search.md) (claims, dreaming, search) and [ADR 0046](0046-memory-trail-and-upkeep.md) (upkeep gains extraction and demotion). Keeps [ADR 0043](0043-memory-one-document.md), [0049](0049-memory-facts-commitments-preferences.md) and [0050](0050-daily-notes.md).
+Date: 2026-12-08. Status: **Accepted** (2026-12-09: the owner confirmed Q1 to Q5 when forwarding the phase 1 task; phase 1 built, not on the host; phase 2 waits for the owner). Changes [ADR 0048](0048-memory-layers-and-search.md) (claims, dreaming, search) and [ADR 0046](0046-memory-trail-and-upkeep.md) (upkeep gains extraction and demotion). Keeps [ADR 0043](0043-memory-one-document.md), [0049](0049-memory-facts-commitments-preferences.md) and [0050](0050-daily-notes.md).
 
 ## Context
 
@@ -44,6 +44,23 @@ Adopt [the memory spec](../product/memory-spec.md), in three phases, each shippe
 - Real use: the owner asks 「你怎么知道的」 and gets the words and the day; a correction supersedes the old claim; a forget leaves nothing behind (sampled).
 - Revisit the `[Ours]` choices (salience rule, demotion criteria, bank mapping, ranking) when real use shows a problem, or when a read-only query on the owner's Muse database shows Muse's own numbers.
 
-## Open questions for the owner
+## Owner decisions
 
-Q1 to Q5 in the spec's section 10: legacy claims, embeddings, the MEMORY.md limit, the forget wording, extraction for whom. Each has a recommendation.
+Q1 to Q5 in the spec's section 10, confirmed by the owner when forwarding the phase 1 task:
+
+- Q1: the per-line claims of ADR 0048 stay, marked `legacy`: searchable, not in the bank.
+- Q2: no embeddings; `pg_trgm` only, in phase 3.
+- Q3: MEMORY.md stays at 6,000 characters.
+- Q4: forget tells the person plainly that the original words remain in the chat history.
+- Q5: extraction only for `PROACTIVE_USER_IDS`.
+
+## Amendment: phase 1 as built
+
+What phase 1 does differently from the text above, found while building and replaying it ([delivery](../delivery/memory-phase-1.md)):
+
+- **`memory_get` is offered only in the agent runtime.** In the one-call chat a read ends the turn; the real-model replay showed the model choosing it over `remember` for 「不对，是上海」 and 「复试改一下」, so those corrections were never written. The agent runtime can read and then act.
+- **`memory_explain` falls back to plain sentences.** When the written answer quotes words not in what was found, the person gets one sentence per item (the day, their words, whether it still holds), not the raw record with ids and scores.
+- **Dreaming writes no claims from phase 1 on** (the reshaped kinds have no `reflections`); its metrics and Muse's synthesis sections are phase 2.
+- **The bank is rendered from extracted claims only** in phase 1; MEMORY.md lines join it in phase 2.
+- **A day whose runs extracted claims shows its note** in System files even without a note of its own, so its 核实摘录 can be read.
+- **A new reason reads to the model as a change.** 「早上还是简短一点，我看不过来」 after 「早上简短点，我在赶公交」 was superseded, not reinforced, in all 7 replays where the old claim was there, despite two prompt rules; the same preference with no new reason was reinforced in every replay (5 of 5). Left as is: the text and the old claim both stay, and the chain is shown.
