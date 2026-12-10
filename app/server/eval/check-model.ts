@@ -86,7 +86,7 @@ for (const [role, name] of [
     console.log(`${role} "${name}": FAILED ${e.kind ?? e.name}${e.status ? ` HTTP ${e.status}` : ''}`);
     if (e.status === 400)
       console.log(
-        '  400 usually means a parameter this model rejects (try MODEL_EXTRA_BODY={"enable_thinking":false}) or JSON mode unsupported.',
+        '  400 usually means a parameter this model rejects (on DeepSeek, thinking left on; elsewhere try MODEL_EXTRA_BODY={"enable_thinking":false}) or JSON mode unsupported.',
       );
     if (e.status === 401)
       console.log('  401: the key does not match this endpoint (mainland vs international).');

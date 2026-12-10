@@ -30,13 +30,13 @@ describe.skipIf(!key)('memory claims, E1 to E4 (real model)', () => {
   let a: TestUser;
   let clock: Date;
   const real: LlmClient = createOpenAiCompatibleClient({
-    baseUrl: process.env.REPLAY_MODEL_BASE_URL ?? 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    baseUrl: process.env.REPLAY_MODEL_BASE_URL ?? 'https://api.deepseek.com',
     apiKey: key ?? '',
-    model: process.env.REPLAY_MODEL_NAME ?? 'deepseek-v4.1-flash-1017',
+    model: process.env.REPLAY_MODEL_NAME ?? 'deepseek-flash',
     timeoutMs: 90_000,
     extraBody: process.env.REPLAY_MODEL_EXTRA_BODY
       ? JSON.parse(process.env.REPLAY_MODEL_EXTRA_BODY)
-      : { enable_thinking: false },
+      : { thinking: { type: 'disabled' } },
   });
   // The tools the model asked for, to see that the answer came from memory_explain.
   const called: string[] = [];

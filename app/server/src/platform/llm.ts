@@ -106,6 +106,7 @@ export interface OpenAiCompatibleOptions {
   /**
    * Extra top-level request fields some models need (for example `enable_thinking: false` on
    * Qwen3). Applied first, so it can never replace the fields this client sets itself.
+   * On DeepSeek's API, `thinking` is set to disabled unless this object sets it (ADR 0052).
    */
   readonly extraBody?: Readonly<Record<string, unknown>>;
   readonly fetch?: typeof fetch;
@@ -132,10 +133,28 @@ const completionSchema = z.object({
     .optional(),
 });
 
-/** Chat Completions with JSON output (DashScope compatible mode and others). */
+/**
+ * DeepSeek turns thinking on by default, and then a request with tools fails with 400 unless every
+ * earlier `reasoning_content` is sent back, which this client does not keep (ADR 0052).
+ */
+const DEEPSEEK_THINKING_OFF = { thinking: { type: 'disabled' } } as const;
+
+function isDeepSeek(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).hostname === 'api.deepseek.com';
+  } catch {
+    return false;
+  }
+}
+
+/** Chat Completions with JSON output (DeepSeek, DashScope compatible mode and others). */
 export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions): LlmClient {
   const doFetch = opts.fetch ?? fetch;
   const url = `${opts.baseUrl.replace(/\/$/, '')}/chat/completions`;
+  const extraBody =
+    isDeepSeek(opts.baseUrl) && !(opts.extraBody && 'thinking' in opts.extraBody)
+      ? { ...opts.extraBody, ...DEEPSEEK_THINKING_OFF }
+      : opts.extraBody;
   return {
     model: opts.model,
     async complete(req) {
@@ -145,7 +164,7 @@ export function createOpenAiCompatibleClient(opts: OpenAiCompatibleOptions): Llm
           method: 'POST',
           headers: { 'content-type': 'application/json', authorization: `Bearer ${opts.apiKey}` },
           body: JSON.stringify({
-            ...opts.extraBody,
+            ...extraBody,
             model: opts.model,
             messages: [
               { role: 'system', content: req.system },

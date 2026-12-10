@@ -21,13 +21,13 @@ describe.skipIf(!key)('read path (real model)', () => {
   let a: TestUser;
   let clock: Date;
   const llm: LlmClient = createOpenAiCompatibleClient({
-    baseUrl: process.env.REPLAY_MODEL_BASE_URL ?? 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    baseUrl: process.env.REPLAY_MODEL_BASE_URL ?? 'https://api.deepseek.com',
     apiKey: key ?? '',
-    model: process.env.REPLAY_MODEL_NAME ?? 'deepseek-v4.1-flash-1017',
+    model: process.env.REPLAY_MODEL_NAME ?? 'deepseek-flash',
     timeoutMs: 60_000,
     extraBody: process.env.REPLAY_MODEL_EXTRA_BODY
       ? JSON.parse(process.env.REPLAY_MODEL_EXTRA_BODY)
-      : { enable_thinking: false },
+      : { thinking: { type: 'disabled' } },
   });
   const sh = (iso: string) => new Date(`${iso}+08:00`);
   const req = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>

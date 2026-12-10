@@ -97,20 +97,20 @@ const configSchema = z.object({
   /** Used by the admin CLI to print password-reset links, and in WeChat replies that point to the App. */
   PUBLIC_BASE_URL: z.url().default('http://localhost:5173'),
 
-  // Model (architecture §7). OpenAI-compatible endpoint; DashScope (Qwen) by default.
+  // Model (architecture §7, ADR 0052). OpenAI-compatible endpoint; DeepSeek's own API by default.
   // Without MODEL_API_KEY messages are still saved, but understanding replies "unavailable".
-  MODEL_BASE_URL: z.url().default('https://dashscope.aliyuncs.com/compatible-mode/v1'),
+  MODEL_BASE_URL: z.url().default('https://api.deepseek.com'),
   MODEL_API_KEY: z
     .string()
     .optional()
     .transform((v) => v || undefined),
-  MODEL_NAME: z.string().min(1).default('deepseek-v4.1-flash-1017'),
-  /** Used when a message has images or scanned PDF pages (ADR 0017). */
-  MODEL_VISION_NAME: z.string().min(1).default('qwen3.8-omni-flash'),
+  MODEL_NAME: z.string().min(1).default('deepseek-flash'),
+  /** Used when a message has images or scanned PDF pages (ADR 0017). deepseek-flash reads images. */
+  MODEL_VISION_NAME: z.string().min(1).default('deepseek-flash'),
   /**
    * Optional JSON object merged into every model request, for fields a model needs that this
-   * client does not send (N09), e.g. {"enable_thinking":false}. Cannot replace model, messages,
-   * max_tokens, temperature or response_format.
+   * client does not send (N09). Cannot replace model, messages, max_tokens, temperature or
+   * response_format. On DeepSeek the client turns thinking off by itself (ADR 0052).
    */
   MODEL_EXTRA_BODY: z
     .string()
@@ -133,9 +133,12 @@ const configSchema = z.object({
   MODEL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   /** Chat reply cap. 800 cut off a five-item write_items call (N17, 2026-11-16); up to 10 items fit in 2500. */
   MODEL_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().max(4000).default(2500),
-  /** Price in fen per million tokens, for the cost estimate; defaults are the high end of §15.2. */
-  MODEL_PRICE_INPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(600),
-  MODEL_PRICE_OUTPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(2000),
+  /**
+   * Price in fen per million tokens, for the cost estimate. Defaults: deepseek-flash at peak,
+   * cache miss ($0.30 in, $1.20 out, at about ¥7.2 per $); off-peak and cache hits cost less.
+   */
+  MODEL_PRICE_INPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(220),
+  MODEL_PRICE_OUTPUT_FEN_PER_MTOK: z.coerce.number().nonnegative().default(860),
 
   /** Local directory for uploaded files (S3). Deployment: an encrypted volume or private object storage (S7). */
   STORAGE_DIR: z.string().min(1).default('./data/uploads'),
