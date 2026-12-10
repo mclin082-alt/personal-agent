@@ -13,6 +13,7 @@ Working rules for every coding agent on this project. This file holds only what 
 ## How to work with the owner
 
 - Talk like a thoughtful colleague: think, then say it plainly. Show the reasoning. Prose is fine; do not chop answers into bullets for their own sake.
+- **Read-only while discussing.** During a discussion, Feishu (pages, the jobs base) and GitHub are read only, so answers come fast. Write only when the owner says so, or when Claude asks at the wrap-up and the owner agrees; write only what was agreed. The one exception is the daily audit log (see "Daily file"), written for every question without asking. This replaces the earlier standing write permissions for 调度室 and the project-state page (owner, 2026-12-10).
 - Answer first, act on a go. A question or "你怎么看" gets an answer and stops. Do the work only after an explicit go (做 / go / yes).
 - Document first, build after the owner confirms. For a feature or design change, update the design doc (and an ADR if the route changes), show the link and a short summary, and build only after a yes. Open questions go to the owner first.
 - When a document is written, changed or relevant, give its title and full address. Repo files: `https://github.com/mclin082-alt/personal-agent/blob/main/<path>` (opens only once on origin/main). Feishu: the wiki URL.
@@ -41,11 +42,11 @@ A diagram or a table only where it carries what prose cannot. The test, before a
 
 Personal Agent: a Chinese version of muse, for everyone in China.
 
-Project state (current bet, target, focus) lives in Feishu, in the main-work space (the road to freedom) → 求职 (was job hunting): the working page holds the current state, its child page 决策记录 holds decisions and history (ADR 0040). Read it when the task touches product direction. When the owner decides something that changes it, update that page in the same conversation, with the date, and say so. This is a standing ask for that one page, limited to decisions the owner actually made. If the page's last update is old, say so.
+Project state (current bet, target, focus) lives in Feishu, in the main-work space (the road to freedom) → 求职 (was job hunting): the working page holds the current state, its child page 决策记录 holds decisions and history (ADR 0040). Read it when the task touches product direction. When the owner decides something that changes it, offer at the wrap-up to update that page (with the date); write once the owner agrees. Only decisions the owner actually made. If the page's last update is old, say so.
 
 ## Daily file
 
-One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:00 to 04:00; template and rules in `docs/delivery/daily/`). In each conversation where something was done or decided, add a few plain lines to the Timeline: what, and why. It is for review, so keep it light. When the owner says to wrap up, run `pnpm log:day <date> --write` and write a short Review. When the owner asks what was done today, answer in the end-of-day layout (by topic with short steps, then was it right, then tomorrow; [README](docs/delivery/daily/README.md#end-of-day-review)), and write the Review the same way: in full, in Chinese, in the week's Feishu Daily page; the repo file keeps a short English one.
+One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:00 to 04:00; template and rules in `docs/delivery/daily/`). For every question the owner asks, add a few plain lines to the Timeline without asking (the owner audits from it): what was asked, answered, done or decided, and why. Commit and push it to main. It is for review, so keep it light. When the owner says to wrap up, run `pnpm log:day <date> --write` and write a short Review. When the owner asks what was done today, answer in the end-of-day layout (by topic with short steps, then was it right, then tomorrow; [README](docs/delivery/daily/README.md#end-of-day-review)), and write the Review the same way: in full, in Chinese, in the week's Feishu Daily page; the repo file keeps a short English one.
 
 ## Shipping
 
@@ -77,12 +78,12 @@ One file per day, `docs/delivery/daily/YYYY-MM-DD.md` (day = Asia/Shanghai, 04:0
 
 ## Feishu
 
-Use it only when the owner asks (standing exceptions: the project-state page above, and 调度室 as below). Credentials: env vars `FEISHU_APP_ID` / `FEISHU_APP_SECRET`; never print or commit them. Write only what the owner asked for and say what changed.
+Read it when the task needs it; write only under "Read-only while discussing" above. Credentials: env vars `FEISHU_APP_ID` / `FEISHU_APP_SECRET`; never print or commit them. Write only what the owner asked for and say what changed.
 
 Three maps, in order of use (tool: `python3 .claude/skills/chendian/feishu.py`; ADR 0047):
 
 1. **地图** (main entry), the main-work space: where work content is (求职, Personal Agent, Roadmap). `feishu.py map`, then `find <words>` or `recent [days]`; do not walk the whole tree. The old system (May to early November, about 1000 pages) is in 旧体系存档, skipped unless `--all`; to use an old page, move it into the live place whose question it answers. https://jcn6q1v5652h.feishu.cn/wiki/VfJQwlfxqiWlPSkbZ7gcXtS0noc
-2. **调度室** (Planning + Execution), the time map: month, week and today's Daily. `feishu.py plan [date]` finds them by date; `find <words> --planning` searches it. Read it, with the Roadmap (https://jcn6q1v5652h.feishu.cn/wiki/DkLuwW0fwiA2VGkW2j7czhuknah), only when planning or reviewing the owner's month, week or day; plan down from the Roadmap. Claude may write there without being asked each time (owner, 2026-12-09): working rules go into the month card next to the line they belong to; the day's 补充 and Review, and the next day's Plan, go into the week's Daily page. Keep the owner's own text and say what changed. https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
+2. **调度室** (Planning + Execution), the time map: month, week and today's Daily. `feishu.py plan [date]` finds them by date; `find <words> --planning` searches it. Read it, with the Roadmap (https://jcn6q1v5652h.feishu.cn/wiki/DkLuwW0fwiA2VGkW2j7czhuknah), only when planning or reviewing the owner's month, week or day; plan down from the Roadmap. Writes follow "Read-only while discussing"; when the owner agrees, working rules go into the month card next to the line they belong to, and the day's 补充 and Review, and the next day's Plan, go into the week's Daily page. Keep the owner's own text and say what changed. https://jcn6q1v5652h.feishu.cn/wiki/T5G9w679wiqFzPkTMoucpMsznHe
 3. **START HERE**, the rules of the owner's system (`feishu.py start`): read it when a task changes how the system works, or when the owner asks. https://jcn6q1v5652h.feishu.cn/wiki/BzMbwrOr8iCbdAkfbU4c5lMun9b
 - Exporting a Feishu page to PDF for outside readers (analysis, PRD, resume): use the `feishu-pdf` skill; it holds the look the owner chose and what to leave out.
 - Feedback & Competitors base: https://jcn6q1v5652h.feishu.cn/wiki/PQy7wnLroi7u1wkhMpjctcYAnTe
