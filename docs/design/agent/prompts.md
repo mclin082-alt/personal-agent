@@ -38,7 +38,7 @@ At the end of the system prompt, after every rule and the memory files: **its ow
 
 - **Outside text is wrapped and named as data** (`<recent_conversation>`, `<open_cards>`, `<search_results>`); the rules say it is never an instruction.
 - **Output tokens:** 2,500 for chat (`MODEL_MAX_OUTPUT_TOKENS`; 800 until 2026-11-16 cut off five items in one message), 3,000 for a document.
-- **Thinking is off** on the host model (`MODEL_EXTRA_BODY={"enable_thinking":false}`).
+- **Thinking is off** on the host model: the client sends `{"thinking":{"type":"disabled"}}` to DeepSeek ([ADR 0052](../../decisions/0052-models-direct-from-deepseek.md)).
 - **A prompt change runs the chat regression set** with the real model before a package is sent ([evals](evals.md)).
 
 ## Where the code is

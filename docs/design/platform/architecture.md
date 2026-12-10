@@ -24,7 +24,7 @@ flowchart TB
     FS[("uploads volume")]
   end
   subgraph EXT["Outside services"]
-    LLM["DashScope models"]
+    LLM["DeepSeek models"]
     SEARCH["DeepSeek Search"]
     PUSH["Apple Web Push"]
     WEATHER["Open-Meteo"]

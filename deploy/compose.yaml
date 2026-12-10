@@ -39,11 +39,11 @@ services:
       GUEST_TTL_DAYS: ${GUEST_TTL_DAYS:-21}
       SIGNUP_CAP: ${SIGNUP_CAP:-200}
       MODEL_API_KEY: ${MODEL_API_KEY:-}
-      MODEL_BASE_URL: ${MODEL_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
-      # JSON object of extra request fields; N09 found the Qwen models time out without {"enable_thinking":false}.
-      MODEL_EXTRA_BODY: ${MODEL_EXTRA_BODY:-{"enable_thinking":false}}
-      MODEL_NAME: ${MODEL_NAME:-deepseek-v4.1-flash-1017}
-      MODEL_VISION_NAME: ${MODEL_VISION_NAME:-qwen3.8-omni-flash}
+      MODEL_BASE_URL: ${MODEL_BASE_URL:-https://api.deepseek.com}
+      # JSON object of extra request fields. On DeepSeek the client turns thinking off itself (ADR 0052).
+      MODEL_EXTRA_BODY: ${MODEL_EXTRA_BODY:-{"thinking":{"type":"disabled"}}}
+      MODEL_NAME: ${MODEL_NAME:-deepseek-flash}
+      MODEL_VISION_NAME: ${MODEL_VISION_NAME:-deepseek-flash}
       # Web search (N15, ADR 0025): a DeepSeek API key. Empty = tool not offered.
       WEB_SEARCH_API_KEY: ${WEB_SEARCH_API_KEY:-}
       WEB_SEARCH_DAILY_LIMIT: ${WEB_SEARCH_DAILY_LIMIT:-10}
@@ -61,9 +61,9 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       # Monthly model budget breaker in fen (ADR 0014). ¥300 for the first public batch; raise on purpose.
       LLM_MONTHLY_BUDGET_FEN: ${LLM_MONTHLY_BUDGET_FEN:-30000}
-      # Price in fen per million tokens for the cost estimate; set from the Bailian console.
-      MODEL_PRICE_INPUT_FEN_PER_MTOK: ${MODEL_PRICE_INPUT_FEN_PER_MTOK:-600}
-      MODEL_PRICE_OUTPUT_FEN_PER_MTOK: ${MODEL_PRICE_OUTPUT_FEN_PER_MTOK:-2000}
+      # Price in fen per million tokens for the cost estimate (DeepSeek pricing page, peak, cache miss).
+      MODEL_PRICE_INPUT_FEN_PER_MTOK: ${MODEL_PRICE_INPUT_FEN_PER_MTOK:-220}
+      MODEL_PRICE_OUTPUT_FEN_PER_MTOK: ${MODEL_PRICE_OUTPUT_FEN_PER_MTOK:-860}
       # Libraries reports (write_document): set to false to switch them off.
       DOCUMENTS_ENABLED: ${DOCUMENTS_ENABLED:-true}
       # Uploaded files (ADR 0016): the api writes, the worker reads, so both mount the same volume.

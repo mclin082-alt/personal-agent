@@ -170,6 +170,33 @@ describe('OpenAI-compatible client', () => {
     expect(body.temperature).toBe(0);
   });
 
+  it('turns thinking off on DeepSeek unless extraBody sets it (ADR 0052)', async () => {
+    const bodyFor = async (baseUrl: string, extraBody?: Record<string, unknown>) => {
+      const r = recorder(() => ok({ choices: [{ message: { content: '{}' } }] }));
+      const client = createOpenAiCompatibleClient({
+        baseUrl,
+        apiKey: 'k',
+        model: 'deepseek-flash',
+        timeoutMs: 1_000,
+        ...(extraBody ? { extraBody } : {}),
+        fetch: r.fetchFn,
+      });
+      await client.complete({ system: 's', user: 'u', maxOutputTokens: 5 });
+      return JSON.parse(String(r.calls[0]?.init.body));
+    };
+    const off = { type: 'disabled' };
+    expect((await bodyFor('https://api.deepseek.com')).thinking).toEqual(off);
+    // A leftover DashScope setting does not stop it.
+    const leftover = await bodyFor('https://api.deepseek.com/', { enable_thinking: false });
+    expect(leftover.thinking).toEqual(off);
+    expect(leftover.enable_thinking).toBe(false);
+    // An explicit choice wins.
+    const on = { type: 'enabled' };
+    expect((await bodyFor('https://api.deepseek.com', { thinking: on })).thinking).toEqual(on);
+    // Other providers get nothing added.
+    expect((await bodyFor('https://example.test/v1')).thinking).toBeUndefined();
+  });
+
   it('estimates cost in fen', () => {
     expect(estimateCostFen({ inputFenPerMTok: 600, outputFenPerMTok: 2000 }, 3000, 400)).toBeCloseTo(2.6);
   });
