@@ -254,9 +254,10 @@ def _week_range(title, year):
 
 
 def plan(day=None):
-    """Find the month page, the week page and that week's Daily page for a day, by rule:
-    a month page is a child of 调度室 named after the month; a week page sits under the
-    month it starts in; the Daily page is the week page's child whose title starts with Daily."""
+    """Find the month page and that week's Daily page for a day, by rule: a month page is a
+    child of 调度室 named after the month. From 12-14 there are no week pages: the week's
+    Daily page ("Daily 调度室 | Dec 14 ~ 20, 2026") sits under the month it starts in.
+    Older weeks have a week page under the month, with the Daily page as its child."""
     day = day or _today()
     months = [n for n in children(PLANNING_ROOT) if n["title"][:3].lower() in _MONTHS]
     month = next((n for n in months if _MONTHS.index(n["title"][:3].lower()) + 1 == day.month), None)
@@ -266,13 +267,18 @@ def plan(day=None):
     for m in [n for n in months if _MONTHS.index(n["title"][:3].lower()) + 1 in (day.month, prev)]:
         for w in children(m["node_token"]):
             r = _week_range(w["title"], day.year)
-            if r and r[0] <= day <= r[1]:
-                print("本周页", w["title"], WIKI + w["node_token"], sep="\t")
-                for c in children(w["node_token"]) if w.get("has_child") else []:
-                    tag = "Daily" if c["title"].lower().startswith("daily") else "本周下"
-                    print(tag, c["title"], WIKI + c["node_token"], sep="\t")
+            if not (r and r[0] <= day <= r[1]):
+                continue
+            if w["title"].lower().startswith("daily"):
+                # From 12-14 there is no week page: the week's Daily sits under the month page.
+                print("Daily", w["title"], WIKI + w["node_token"], sep="\t")
                 return
-    print("本周页", "没找到（当月和上个月的页下面都没有包含今天的周页）")
+            print("本周页", w["title"], WIKI + w["node_token"], sep="\t")
+            for c in children(w["node_token"]) if w.get("has_child") else []:
+                tag = "Daily" if c["title"].lower().startswith("daily") else "本周下"
+                print(tag, c["title"], WIKI + c["node_token"], sep="\t")
+            return
+    print("Daily", "没找到（当月和上个月的页下面都没有包含今天的 Daily 或周页）")
 
 
 def read(tok):
@@ -368,7 +374,7 @@ def retitle(tok, title):
 
 USAGE = """usage (flags: --all also walks the archive; --fresh skips the 30-minute cache):
   feishu.py map                            read 地图: where work content is (the main entry; read it first)
-  feishu.py plan [YYYY-MM-DD]              调度室: this month's, this week's and today's Daily page, found by date
+  feishu.py plan [YYYY-MM-DD]              调度室: this month's page and this week's Daily page, found by date
   feishu.py start                          read START HERE: the rules of the owner's system
   feishu.py tree [node|root] [depth]       page tree (default: space root, depth 3; archive not opened)
   feishu.py find <word> [word...]          pages whose title holds every word: title, path, last edit, URL

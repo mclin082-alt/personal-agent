@@ -52,7 +52,7 @@ This skill counts as the owner asking for Feishu (AGENTS.md, "Feishu"). Write on
 
 ```bash
 python3 .claude/skills/chendian/feishu.py map                        # read 地图, the main-work space's front page (first)
-python3 .claude/skills/chendian/feishu.py plan [YYYY-MM-DD]          # 调度室: month, week and Daily page for a day
+python3 .claude/skills/chendian/feishu.py plan [YYYY-MM-DD]          # 调度室: month page and the week's Daily page for a day
 python3 .claude/skills/chendian/feishu.py start                      # read START HERE (system rules)
 python3 .claude/skills/chendian/feishu.py find <word> [word...]      # pages whose title holds every word: title, path, last edit, URL
 python3 .claude/skills/chendian/feishu.py recent [days]              # pages edited in the last N days (--planning: the 调度室 tree)

@@ -36,7 +36,7 @@ It reads git only (all local and remote branches, merge commits left out). It ca
 The owner asks "今天干了啥" most days, and liked the layout used on 2026-12-09. Use it every time, in chat and in the Review:
 
 1. **What was done, by topic.** The first sentence says where the time went. Then topics, the one that took most time first; under each, a few short lines: what was done, what was decided, what the owner corrected. Leave out how it was done. Sources: the day's Timeline, git, and anything the owner pastes from Muse or other chats. Personal items (body, training, study) stay out of the repo.
-2. **Was it right.** Measured against the month card and this week's page in Feishu (`feishu.py plan`), not a feeling: the numbers against the targets, time spent on what the week page rules out, and what was right.
+2. **Was it right.** Measured against the month card and the three week lines at the top of the week's Daily page in Feishu (`feishu.py plan`; there are no week pages from 12-14), not a feeling: the numbers against the targets, time spent on what those lines rule out, and what was right.
 3. **Tomorrow.** The same layout: topics, one line per task, with names (which companies, which page), so nothing is left to decide in the morning.
 4. **Rules and open questions.** Working rules that came up, with their status (decided, or Claude's suggestion) and where they belong; questions for the owner.
 
