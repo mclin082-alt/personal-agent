@@ -59,6 +59,8 @@ All removed by the owner's rule that nothing private stays (2026-12-15): job hun
 | Read at | Views | Likes | Saves | Comments | Shares | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-15 22:04 | 0 | 0 | 0 | 0 | 0 | under review (creator console) |
+| 2026-12-16 evening (time not noted) | 32 | – | – | – | – | owner's reading |
+| 2026-12-17 00:39 | 32 | 0 | 0 | 0 | 0 | owner screenshot of the creator console; passed review (public, no 仅自己可见 tag); views flat since the evening |
 
 ## Next
 
