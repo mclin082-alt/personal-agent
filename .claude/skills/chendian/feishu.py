@@ -256,8 +256,9 @@ def _week_range(title, year):
 def plan(day=None):
     """Find the month page and that week's Daily page for a day, by rule: a month page is a
     child of 调度室 named after the month. From 12-14 there are no week pages: the week's
-    Daily page ("Daily 调度室 | Dec 14 ~ 20, 2026") sits under the month it starts in.
-    Older weeks have a week page under the month, with the Daily page as its child."""
+    Daily page sits under the month it starts in, titled by its dates ("Dec 14 ~ 20, 2026";
+    the "Daily 调度室 |" prefix was dropped on 12-19), with that week's Review as its child.
+    Older weeks have a week page under the month, with a "Daily ..." page as its child."""
     day = day or _today()
     months = [n for n in children(PLANNING_ROOT) if n["title"][:3].lower() in _MONTHS]
     month = next((n for n in months if _MONTHS.index(n["title"][:3].lower()) + 1 == day.month), None)
@@ -269,12 +270,17 @@ def plan(day=None):
             r = _week_range(w["title"], day.year)
             if not (r and r[0] <= day <= r[1]):
                 continue
-            if w["title"].lower().startswith("daily"):
-                # From 12-14 there is no week page: the week's Daily sits under the month page.
+            kids = children(w["node_token"]) if w.get("has_child") else []
+            if w["title"].lower().startswith("daily") or not any(
+                c["title"].lower().startswith("daily") for c in kids
+            ):
+                # From 12-14 there is no week page: the dated page under the month is the Daily.
                 print("Daily", w["title"], WIKI + w["node_token"], sep="\t")
+                for c in kids:
+                    print("本周下", c["title"], WIKI + c["node_token"], sep="\t")
                 return
             print("本周页", w["title"], WIKI + w["node_token"], sep="\t")
-            for c in children(w["node_token"]) if w.get("has_child") else []:
+            for c in kids:
                 tag = "Daily" if c["title"].lower().startswith("daily") else "本周下"
                 print(tag, c["title"], WIKI + c["node_token"], sep="\t")
             return
