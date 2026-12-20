@@ -18,6 +18,7 @@
 - [Apple Calendar and Reminders forms](apple-calendar/README.md): the rows of the event and reminder forms from the owner's screenshots, what we keep and leave out (2026-11-16).
 - [Today: how it writes to Apple Calendar and Reminders](today/2026-11-16-calendar-write/README.md): through the user's Mac, preview before every write, read-back after; the owner's test (2026-11-16).
 - [Hosting after the trial credit](hosting-renewal-2026-12.md): what the host must do (in Muse and agent terms), the three filings (ICP filing, ICP licence, generative-AI registration), host options and prices, decision deferred (2026-12-05; prices third-party).
+- [成都 AI 初级岗位市场扫描](chengdu-ai-junior-jobs-2026-12.md): BOSS直聘, Chengdu, under 3 years' experience, about 350 posts by keyword (AI, 大模型, 算法, Agent, AIGC); three tiers, Agent roles, big-company roles, red flags; top pages only (2026-12-20).
 - [Model pricing for the pilot](model-pricing-2026-11-04.md): DeepSeek Flash price list as pasted by the owner, token measurements from N09 and the per-message cost estimate (2026-11-04; Bailian price not yet seen).
 
 ## 本目录负责
