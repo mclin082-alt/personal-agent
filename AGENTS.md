@@ -88,6 +88,7 @@ Three maps, in order of use (tool: `python3 .claude/skills/chendian/feishu.py`; 
 - Exporting a Feishu page to PDF for outside readers (analysis, PRD, resume): use the `feishu-pdf` skill; it holds the look the owner chose and what to leave out.
 - Jobs base (岗位 table): the one place where applications are tracked, one row per job from start to end. The owner opens only the 进行中 view, so keep it right: https://jcn6q1v5652h.feishu.cn/wiki/RCwNwrHhCihfJTk1GDmcSP1KnJD?table=tblFL823rTbJ2Z1V&view=vewOW2k9SB (owner, 2026-12-22)
   - When the owner says a job was sent, answered, tested or closed, update that row (状态, 下一步, 下一步日期, and the date fields 投递日期, 简历送达日期, 笔试面试日期) without asking again, and say what changed. Anything else in the base still needs a go.
+  - 状态 says whose turn it is. The owner acts: 想投, 准备笔试 / 面试. The other side acts: 等回复 (sent, or the resume is with them), 等结果 (test or interview done). Then 结束 or 观察. When a test or interview is done, move the row to 等结果.
   - A job gets a row, with its link, once the owner decides to send; scan results stay in the scan doc.
   - Every row in 进行中 has a next step that starts with a verb and a date that is not past. Follow up once 3 days after sending; after 7 days without a reply, propose 结束 (结束原因: 没回音). 观察 and 结束 are hidden from the view.
   - The week page's progress table holds only numbers, counted from the three date fields; 投递日期 is the first-contact date for jobs that came to the owner.
