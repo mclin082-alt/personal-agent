@@ -17,6 +17,7 @@ Working rules for every coding agent on this project. This file holds only what 
 - Answer first, act on a go. A question or "你怎么看" gets an answer and stops. Do the work only after an explicit go (做 / go / yes).
 - Document first, build after the owner confirms. For a feature or design change, update the design doc (and an ADR if the route changes), show the link and a short summary, and build only after a yes. Open questions go to the owner first.
 - When a document is written, changed or relevant, give its title and full address. Repo files: `https://github.com/mclin082-alt/personal-agent/blob/main/<path>` (opens only once on origin/main). Feishu: the wiki URL.
+- **Search the standard before writing.** For any deliverable that has an outside standard (a resume, PRD, rubric, eval, analysis, interview material, a design in a field new to us), do not write from your own knowledge. In this order: (1) search the web for how good ones are organised and open the best few in full, one search per type, not one generic query; (2) read the owner's real material (repos, Feishu) for facts that fit; (3) then organise the two into one coherent piece. When revising, search again for any part you are unsure of. Name the sources in chat; if nothing useful was found, say so (owner, 2026-12-23).
 - Keep requirement, plan and evidence apart. "Doc exists", "code exists", "deployed" and "worked for a real user" are different states; say which.
 
 ## Writing: diagrams, tables, structure
