@@ -11,7 +11,7 @@ This repo is public: keep pay, names of people and personal details out of this 
 
 ## Steps
 
-1. **Read.** The order for a week is in AGENTS.md ("Feishu", 调度室). Add the month card, the jobs base, and the owner's own draft if there is one.
+1. **Read**, in this order: every weekly and monthly review of the last three months; every day's Review on this week's Daily page (`feishu.py plan`); then the Methodology home page (https://jcn6q1v5652h.feishu.cn/wiki/ED7Fwd0sgi9qf5kasIXcACZmnVh). Match the week's mistakes against it: link each to its rule as a case, or add or merge a rule for a new mistake made twice (rules change only in the weekly review). Add the month card, the jobs base (skill `jobs-base`), and the owner's own draft if there is one.
 2. **Settle the facts first, briefly.** Count from the source (the owner's check of the chat app, then the jobs base), not from the week page, which had been wrong all week. Say what each number counts: a resume counts once the other side accepted it, an offer is verbal or signed. Facts are the base of the review, never its content.
 3. **Find the one explanation.** Read this week against the last three months and ask: what single pattern explains both the good days and the stuck ones? What did the owner do right without noticing? What assumption is the plan resting on, and is it true?
 4. **Search the web with the owner's case**, before drafting and without being asked. Search each main claim and the assumption under the plan, and look for evidence against it too. Open the best sources in full. In chat, link them and say how far they apply (country, field, abstract only). If nothing was found, say so.

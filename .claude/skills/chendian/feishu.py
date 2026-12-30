@@ -23,6 +23,10 @@ ARCHIVE_NODE = "C0bGwRTdqiG7R8k5humcd9dAnVe"  # 旧体系存档: skipped unless 
 # The owner's Planning + Execution space: the time map (month, week, day pages).
 PLANNING_ROOT = "T5G9w679wiqFzPkTMoucpMsznHe"  # 调度室
 START_HERE = "BzMbwrOr8iCbdAkfbU4c5lMun9b"  # system rules
+# The jobs base (岗位 table), one row per application (skill jobs-base).
+JOBS_NODE = "RCwNwrHhCihfJTk1GDmcSP1KnJD"
+JOBS_TABLE = "tblFL823rTbJ2Z1V"
+JOBS_CLOSED = {"结束", "我们不要", "观察"}
 CACHE_TTL = 1800
 _token = None
 
@@ -291,6 +295,59 @@ def read(tok):
     return api("GET", f"/docx/v1/documents/{doc_of(tok)}/raw_content")["content"]
 
 
+def _cell(v):
+    """A Base cell as one line of text."""
+    if isinstance(v, list):
+        return "".join(_cell(x) for x in v)
+    if isinstance(v, dict):
+        return str(v.get("link") or v.get("text") or "")
+    if isinstance(v, (int, float)) and v > 1e11:  # a date, in ms
+        tz = datetime.timezone(datetime.timedelta(hours=8))
+        return datetime.datetime.fromtimestamp(v / 1000, tz).date().isoformat()
+    return "" if v is None else str(v)
+
+
+def _clip(text, width):
+    text = " ".join(text.split())
+    return text if len(text) <= width else text[: width - 1] + "…"
+
+
+def jobs(words=()):
+    """No words: the open rows, one short line each, by next-step date. With words: every
+    field of the rows whose 岗位 holds all of them, ended rows included."""
+    app = node(JOBS_NODE)["obj_token"]
+    rows, page = [], ""
+    while True:
+        d = api("GET", f"/bitable/v1/apps/{app}/tables/{JOBS_TABLE}/records?page_size=500{page}")
+        rows += [
+            (r["record_id"], {k: _cell(v) for k, v in r["fields"].items()}) for r in d.get("items") or []
+        ]
+        if not d.get("has_more"):
+            break
+        page = "&page_token=" + d["page_token"]
+    if words:
+        hits = [r for r in rows if all(w.lower() in r[1].get("岗位", "").lower() for w in words)]
+        for rid, f in hits:
+            print("##", f.get("岗位", ""), rid)
+            for k, v in f.items():
+                if v and k != "岗位":
+                    print(f"{k}: {v}")
+        print(f"{len(hits)} 行匹配")
+        return
+    live = [f for _, f in rows if f.get("状态") and f["状态"] not in JOBS_CLOSED]
+    for f in sorted(live, key=lambda f: f.get("下一步日期") or "9999"):
+        print(
+            f["状态"],
+            _clip(f.get("岗位", ""), 40),
+            f.get("判断") or "-",
+            f.get("下一步日期") or "没有日期",
+            _clip(f.get("下一步", ""), 50),
+            sep="\t",
+        )
+    blank = sum(1 for _, f in rows if not f.get("状态"))
+    print(f"进行中 {len(live)} 行，全表 {len(rows)} 行" + (f"，{blank} 行没填状态" if blank else ""))
+
+
 def blocks(tok):
     doc = doc_of(tok)
     out, page = [], ""
@@ -386,6 +443,7 @@ USAGE = """usage (flags: --all also walks the archive; --fresh skips the 30-minu
   feishu.py find <word> [word...]          pages whose title holds every word: title, path, last edit, URL
                                            (--planning searches the 调度室 tree instead)
   feishu.py recent [days]                  pages edited in the last N days (default 7), newest first
+  feishu.py jobs [word...]                 岗位表: open jobs, one line each; with words, every field of those rows
   feishu.py list <node>                    child pages
   feishu.py read <node>                    plain text
   feishu.py blocks <node>                  block ids, types, text
@@ -408,6 +466,8 @@ def main(argv):
     cmd = argv[1]
     flags = {a for a in argv[2:] if a.startswith("--")}
     args = [a for a in argv[2:] if not a.startswith("--")]
+    # A page may be given as its full link: keep the token only.
+    args = [a[len(WIKI) :].split("?")[0] if a.startswith(WIKI) else a for a in args]
     every, fresh, planning = "--all" in flags, "--fresh" in flags, "--planning" in flags
     if cmd == "map":
         print(read(MAP_NODE))
@@ -421,6 +481,8 @@ def main(argv):
         find(args, every, fresh, planning)
     elif cmd == "recent":
         recent(float(args[0]) if args else 7, every, fresh, planning)
+    elif cmd == "jobs":
+        jobs(args)
     elif cmd == "list":
         for n in children(args[0]):
             print(n["node_token"], n["obj_token"], n["title"], WIKI + n["node_token"], sep="\t")
